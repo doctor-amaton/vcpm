@@ -1,0 +1,170 @@
+.TH VCPM 1 "2026" "vcpm 0.15" "User Commands"
+.SH NAME
+vcpm \- package-aware build orchestrator for C and C++ projects
+.SH SYNOPSIS
+.B vcpm
+[\fB\-\-help\fR] [\fB\-\-version\fR] \fIcommand\fR [\fIargs\fR]
+.SH DESCRIPTION
+.B vcpm
+builds C and C++ projects from a single declarative manifest,
+.BR vcpm.json (5).
+It resolves dependencies through vcpkg into
+.IR .dependencies/ ,
+generates deterministic Ninja build files in
+.IR .build/ ,
+and wires targets, tests, and custom build steps together. The manifest is
+the single source of truth; generated files are never hand-edited.
+.SH COMMANDS
+.SS The daily loop
+.TP
+.B vcpm init [--app | \-\-lib]
+Scaffold a project in the current directory (manifest, starter source,
+smoke test, editor config). Refuses to overwrite.
+.TP
+.B vcpm build [\fIvcpm.json\fR]
+Generate \fI.build/build.ninja\fR and run Ninja.
+.TP
+.B vcpm run [\fIname\fR]
+Build, then run the \fBstart\fR script, or any named script.
+.TP
+.B vcpm test [\fIarg\fR]
+Build, then run the \fBtest\fR script. An argument is either a manifest
+path or a substring filtering which test binaries run. Output is shown
+through a 40-line tail.
+.SS Dependencies
+.TP
+.B vcpm install [\fIvcpm.json\fR]
+Resolve and build dependencies into \fI.dependencies/\fR via vcpkg, with a
+project-local binary cache. Runs a host-prerequisite preflight
+(\fB\-\-no-preflight\fR skips it). With \fB\-\-prefix\fR \fIdir\fR, also
+stages the manifest's install block into \fIdir\fR with a SHA-256 receipt
+(\fB\-\-dry-run\fR announces only).
+.TP
+.B vcpm add \fIname\fR[@\fIspec\fR] [\fIvcpm.json\fR]
+Declare a dependency, preserving the manifest's formatting. Options:
+\fB\-\-git\fR \fIurl\fR [\fB\-\-tag\fR | \fB\-\-rev\fR],
+\fB\-\-path\fR \fIdir\fR,
+\fB\-\-registry\fR \fIreg\fR \fB\-\-package\fR \fIpkg\fR,
+\fB\-\-scope\fR \fIname\fR | \fB\-\-dev\fR.
+.TP
+.B vcpm remove \fIname\fR [\fIvcpm.json\fR]
+Excise a declared dependency; the result re-validates before the write.
+.TP
+.B vcpm doctor [\fIvcpm.json\fR]
+Report the host prerequisites the dependency graph demands. Exits nonzero
+when one is missing.
+.TP
+.B vcpm uninstall [\fIvcpm.json\fR]
+Remove what a previous \fBinstall \-\-prefix\fR placed; every file is
+hash-verified against the receipt first. Prefix from \fB\-\-prefix\fR or
+.BR VCPM_PREFIX .
+.SS Editor integration
+.TP
+.B vcpm compdb [\fB\-\-link\fR] [\fIvcpm.json\fR]
+Generate \fI.build/compile_commands.json\fR; \fB\-\-link\fR also places a
+root-relative symlink.
+.TP
+.B vcpm export \fIide\fR \fB\-\-out\fR \fIdir\fR [\fIvcpm.json\fR]
+Lower the resolved graph into a deterministic JSON IR and render an IDE
+template bundle. \fIide\fR: vs2022 | xcode. Templates resolve via
+\fB\-\-template-dir\fR, \fBVCPM_TEMPLATE_PATH\fR, then
+\fI~/.local/share/vcpm/templates/\fR.
+.SS Shipping
+.TP
+.B vcpm package [\fB\-\-format tar.zst | zip\fR] [\fB\-\-prefix\fR \fIdir\fR]
+Bundle a staged install tree into a release archive; every file verified
+against the receipt first. The tar.zst channel is byte-identical across
+runs.
+.TP
+.B vcpm sbom [\fB\-\-format cyclonedx | spdx\fR] [\fB\-\-out\fR \fIfile\fR]
+Emit a software bill of materials. \fB\-\-check-licenses\fR runs the
+license policy gate; \fB\-\-full-closure\fR widens to the full transitive
+graph.
+.TP
+.B vcpm validate \fIvcpm.json\fR
+Parse and schema-check a manifest; exits nonzero on any diagnostic.
+.TP
+.B vcpm config [\fB\-\-check\fR | \fB\-\-non-interactive\fR] [\fIvcpm.json\fR]
+Resolve the manifest's config block into \fI.vcpmrc\fR. Prompts on a TTY;
+never blocks in CI.
+.SH OPTIONS
+.TP
+.BR \-\-target " " \fItriple|path\fR
+The platform identity for \fBwhen\fR blocks: a builtin triple or a
+toolchain JSON path. Overrides
+.BR VCPM_TARGET .
+Cross builds land under \fI.build/\fRtriple/\fR.
+.TP
+.B \-\-system-deps
+Install declared system dependencies through the host package manager.
+.TP
+.B \-\-offline
+Never reach the network; fail honestly instead.
+.TP
+.B \-\-respect-env
+Honor environment overrides for build settings.
+.TP
+.BR \-\-sanitize " [" list ]
+Enable sanitizers.
+.TP
+.BR \-\-version , " \-\-help"
+Print the version stamp, or the usage text.
+.SH ENVIRONMENT
+.TP
+.B VCPKG_ROOT
+Path to a vcpkg checkout.
+.TP
+.B VCPM_CACHE_HOME
+Location of the dependency binary cache.
+.TP
+.B VCPM_DISTRO_MODE
+Enable distro mode (system package installation).
+.TP
+.B VCPM_PREFIX
+Default prefix for install/uninstall/package.
+.TP
+.B VCPM_TARGET
+Default target axis; the \-\-target flag wins.
+.TP
+.B VCPM_TEMPLATE_PATH
+Base directory for export template bundles.
+.TP
+.BR CC , " " CXX , " " AR
+Compiler and archiver overrides.
+.SH FILES
+.TP
+.I vcpm.json
+the project manifest (see
+.BR vcpm.json (5))
+.TP
+.I vcpm.lock
+resolved versions, git revisions, and digests
+.TP
+.I .build/
+generated build files, objects, binaries
+.TP
+.I .dependencies/
+resolved dependencies (vcpkg layout)
+.TP
+.I .vcpmrc
+machine-local settings from the config block
+.SH EXAMPLES
+.SS A new project
+.nf
+vcpm init --app
+vcpm install
+vcpm build
+vcpm test
+.fi
+.SS Cross-compiling
+.nf
+vcpm build \-\-target x86_64-w64-mingw32
+.fi
+.SS Staging and shipping
+.nf
+vcpm install \-\-prefix /opt/hello
+vcpm package \-\-prefix /opt/hello \-\-format tar.zst
+.fi
+.SH SEE ALSO
+.BR vcpm.json (5)
+Project documentation: https://github.com/miguelamaton/vcpm

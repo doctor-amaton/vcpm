@@ -1,0 +1,140 @@
+.TH VCPM.JSON 5 "2026" "vcpm 0.15" "File Formats"
+.SH NAME
+vcpm.json \- the vcpm project manifest
+.SH DESCRIPTION
+.B vcpm.json
+is the single source of truth for a vcpm project: what it builds, what it
+depends on, and what commands it offers. It is JSON; multi-word keys are
+camelCase; unknown fields are rejected at parse time with
+.IR file:line:col " diagnostics. Globs are allowed in source and asset paths."
+.SH TOP-LEVEL FIELDS
+.TP
+.B name
+The project name (required).
+.TP
+.B version
+The project's version.
+.TP
+.B std
+The language standard, e.g. \fB"c++20"\fR, \fB"c17"\fR.
+.TP
+.B warnings
+Boolean; \fBtrue\fR enables the compiler's warning set.
+.TP
+.B optimize
+\fB"debug"\fR, \fB"release"\fR, or \fB"relwithdebinfo"\fR.
+.TP
+.B profile
+Per-profile build settings.
+.TP
+.B defines
+Preprocessor definitions, e.g. \fB["FOO=1"]\fR.
+.TP
+.B license
+The project's license (SPDX).
+.TP
+.B licensePolicy
+The copyleft gate for dependencies.
+.TP
+.B deps
+Project dependencies (see DEPENDENCIES below).
+.TP
+.B sdks
+External SDKs the build may need.
+.TP
+.B targets
+What the project builds (see TARGETS below).
+.TP
+.B scripts
+Named shell commands, run from the project root. \fBstart\fR and
+\fBtest\fR are the conventions used by \fBvcpm run\fR and \fBvcpm test\fR.
+The tokens \fB{deps_inc}\fR and \fB{deps_lib}\fR expand to the resolved
+dependency flags.
+.TP
+.B systemDependencies
+Host packages the project needs (installed with \fB\-\-system-deps\fR).
+.TP
+.B plugins
+Declared build plugins; a bare name resolves to
+\fIvcpm-plugin-\fRname on PATH, a path entry is repo-relative.
+.TP
+.B install
+What \fBvcpm install \-\-prefix\fR stages: \fB{ "targets": [...],
+"assets": [{ "from": ..., "to": ... }] }\fR.
+.TP
+.B registries
+Private package registries.
+.TP
+.B probes
+Capability probes for the host environment.
+.TP
+.B config
+Machine-local settings resolved into \fI.vcpmrc\fR by \fBvcpm config\fR.
+.TP
+.B favoriteColor
+The easter egg; \fBvcpm colors\fR knows it.
+.SH TARGETS
+Each entry maps a target name to an object with a \fBtype\fR:
+.TP
+.B app
+An executable. \fBsrc\fR lists sources or globs.
+.TP
+.B lib
+A library. \fBlinkage\fR: \fB"static"\fR (default) or \fB"shared"\fR.
+\fBpublicIncludeDirs\fR propagates to consumers.
+.TP
+.B test
+A test binary, run by \fBvcpm test\fR.
+.TP
+.B custom
+Any declared command: \fBcmd\fR, \fBinputs\fR, \fBoutputs\fR. The command
+template speaks \fB{{in}}\fR, \fB{{out}}\fR, \fB{{stem}}\fR. Outputs
+containing \fB{{stem}}\fR build one edge per input; literal outputs batch.
+.TP
+.I plugin-name
+A target type supplied by a declared plugin (e.g. \fBglsl\fR). The
+plugin's fields are forwarded verbatim.
+.PP
+Target fields: \fBtype\fR, \fBsrc\fR, \fBdeps\fR (other targets in this
+project), \fBincludeDirs\fR, \fBpublicIncludeDirs\fR, \fBlinkage\fR,
+\fBpch\fR, \fBunity\fR, \fBmodules\fR, \fBasmFlags\fR, \fBnasmFormat\fR,
+\fBoptimize\fR, \fBexports\fR, \fBafter\fR, \fBdefines\fR, \fBwhen\fR.
+.SH DEPENDENCIES
+Top-level \fBdeps\fR maps names to sources:
+.TP
+.I version string
+A vcpkg dependency, e.g. \fB"\"fmt\": \"^10.0.0\""\fR; \fB"*"\fR accepts
+any version.
+.TP
+.B path
+\fB{ "path": "../sibling" }\fR — a directory with its own manifest.
+.TP
+.B git
+\fB{ "git": url, "tag" | "rev": pin }\fR.
+.TP
+.B registry
+\fB{ "registry": name, "package": pkg }\fR.
+.TP
+.B prebuilt
+A prebuilt binary archive, verified by SHA-256.
+.SH PLATFORM CONDITIONS
+A target may carry \fBwhen\fR: an array of blocks, each with optional
+\fBos\fR, \fBarch\fR, or \fBtriple\fR predicates (arrays of strings) and
+merge fields (\fBsrc\fR, \fBdefines\fR, \fBdeps\fR, \fBsystemLibs\fR).
+A matching block merges into the target; conditions are data, never
+control flow.
+.SH EXAMPLES
+.nf
+{
+  "name": "hello",
+  "std": "c++20",
+  "targets": {
+    "hello": { "type": "app", "src": ["src/*.cpp"] },
+    "tests": { "type": "test", "src": ["tests/*.cpp"] }
+  },
+  "deps": { "fmt": "^10.0.0" },
+  "scripts": { "start": ".build/bin/hello" }
+}
+.fi
+.SH SEE ALSO
+.BR vcpm (1)

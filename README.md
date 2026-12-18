@@ -5,6 +5,9 @@ declarative `vcpm.json` describes your build targets, tests, and custom build
 steps; vcpm resolves dependencies through vcpkg, generates Ninja build files,
 and wires everything together.
 
+Think of it as npm for C++: one manifest, one command to fetch dependencies,
+one command to build.
+
 ## Features
 
 - **Declarative project definition** — one `vcpm.json` describes apps,
@@ -45,7 +48,9 @@ By default this installs to `/usr/local/bin`. To choose a prefix:
 make install PREFIX=/usr
 ```
 
-Two binaries are installed: `vcpm` and `vcpm-plugin-glsl`.
+Two binaries are installed: `vcpm` and `vcpm-plugin-glsl`. Man pages are
+installed alongside: `man vcpm` (commands) and `man vcpm.json` (manifest
+format).
 
 ## Quick start
 
@@ -58,12 +63,18 @@ vcpm test         # run the test suite
 
 ## Documentation
 
-Guides are in progress and will cover getting started, the manifest format,
-dependencies, custom targets, plugins, cross-compilation, and packaging.
+- [Getting started](docs/getting-started.md) — your first project, the
+  workflow, where things live.
+- [The manifest](docs/the-manifest.md) — `vcpm.json` field by field, with
+  working examples.
+- [CLI reference](docs/cli.md) — every command, grouped by what you're
+  trying to do.
+- [Dependencies](docs/dependencies.md) — how resolution works, the five
+  dependency sources, the lockfile.
 
 ## License
 
 Copyright 2026 Miguel Amaton.
 
 Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) for
-the full text and [NOTICE](NOTICE) for attribution.
+the full text.

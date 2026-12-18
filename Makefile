@@ -223,14 +223,18 @@ check: $(BUILD)/test_manifest $(BUILD)/test_ninja $(BUILD)/test_install $(BUILD)
 
 # Single-binary install — the npm `install -g` moment. The product
 # pair (vcpm + vcpm-plugin-glsl) lands in $(PREFIX)/bin; nothing else, ever.
-# The sacred law extends here: install/uninstall touch ONLY $(PREFIX)/bin —
-# never the source tree, never .git.
+# The sacred law extends here: install/uninstall touch ONLY $(PREFIX)/bin
+# and $(PREFIX)/share/man — never the source tree, never .git.
 install: $(BUILD)/vcpm $(BUILD)/vcpm-plugin-glsl
 	mkdir -p $(PREFIX)/bin
 	install -m 755 $(BUILD)/vcpm $(BUILD)/vcpm-plugin-glsl $(PREFIX)/bin/
+	mkdir -p $(PREFIX)/share/man/man1 $(PREFIX)/share/man/man5
+	install -m 644 man/vcpm.1 $(PREFIX)/share/man/man1/
+	install -m 644 man/vcpm.json.5 $(PREFIX)/share/man/man5/
 
 uninstall:
 	rm -f $(PREFIX)/bin/vcpm $(PREFIX)/bin/vcpm-plugin-glsl
+	rm -f $(PREFIX)/share/man/man1/vcpm.1 $(PREFIX)/share/man/man5/vcpm.json.5
 
 clean:
 	rm -rf $(BUILD)
