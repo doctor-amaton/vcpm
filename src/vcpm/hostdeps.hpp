@@ -1,4 +1,4 @@
-// src/vcpm/hostdeps.hpp — the V6 knowledge table: graph features in, host
+// src/vcpm/hostdeps.hpp — the knowledge table: graph features in, host
 // prerequisites out.
 //
 // WHY THIS FILE EXISTS (Commander's doctrine, 2026-12-13): vcpkg intentionally

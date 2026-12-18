@@ -2,7 +2,7 @@
 //
 // The laws pinned here, each a claim the implementation must honor:
 //   1. POLYMORPHIC DEPS — a deps value is EITHER a string (vcpkg version
-//      spec; the V3/V10 channel, unchanged) OR an object naming a SOURCE:
+//      spec; the channel, unchanged) OR an object naming a SOURCE:
 //      {"path": "..."} (a sibling vcpm package, linked in-place),
 //      {"git": "...", "tag"|"rev": "..."} (a Git package; neither pin =
 //      HEAD tracking, locked by vcpm.lock; BOTH pins = contradictory,
@@ -123,7 +123,7 @@ static std::string wrap_full(const std::string& deps_json,
 // ---------------------------------------------------------------------------
 
 static void test_dep_string_channel_unchanged() {
-    // Regression law: the V3/V10 wire shapes still parse.
+    // Regression law: the wire shapes still parse.
     accept(wrap_deps(R"({"fmt": ">=10.2.0", "zlib": "*", "yoga": {"libs": ["yogacore"]}})"),
            "string + libs-channel deps");
     accept(wrap_deps("{}"), "empty deps");
@@ -373,7 +373,7 @@ static std::string lock_dep_version(const std::string& root,
     return it->second;
 }
 
-// The fake-vcpkg shim (slim sibling of the V10 one): copies the generated
+// The fake-vcpkg shim (slim sibling of the one): copies the generated
 // vcpkg.json out of the cwd (the wire oracle) and fabricates the status file
 // claiming fakelib 1.2.3 installed (the lock's evidence, verbatim from the
 // shim — the same lie reality tells).

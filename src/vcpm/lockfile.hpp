@@ -41,13 +41,13 @@ namespace vcpm::lockfile {
 struct git_pin {
     std::string url;
     std::string rev;
-    // V21-R4: the transitive deps edges (lockfileVersion 2's addition —
+    // The transitive deps edges (lockfileVersion 2's addition —
     // the package's own demands, cache names). EMPTY = v1's exact shape:
     // the writer's conditional law (no edges, no member, byte-identical v1).
     std::vector<std::string> deps;
 };
 
-// V25-R5: a prebuilt-channel pin: the evidence of a VERIFIED prebuilt
+// A prebuilt-channel pin: the evidence of a VERIFIED prebuilt
 // resolution — the version, the RESOLVED (substituted) url, and the
 // verified digest. Closed shape: all three required and non-empty; the
 // parse enforces it positionally. Evidence, not hope (the lockfile law):
@@ -120,7 +120,7 @@ inline parse_result parse(std::string_view text) {
         return pr;
     }
 
-    // V21-R4: the version pre-scan — the git-pin shape check below gates
+    // The version pre-scan — the git-pin shape check below gates
     // "deps" on the version (nlohmann's object iteration is alphabetical:
     // "dependencies" walks BEFORE "lockfileVersion" — the walk needs the
     // version in hand, not hope). 0 = absent or non-integer: the walk's own
@@ -198,7 +198,7 @@ inline parse_result parse(std::string_view text) {
                                         "\" must be a non-empty string");
                             }
                         } else if (mkey == "deps") {
-                            // V21-R4: the v2 shape — the transitive edges.
+                            // The v2 shape — the transitive edges.
                             // v1 pins carry exactly url and rev: "deps" on
                             // a v1 lock dies HERE, naming the version (the
                             // closed-shape law, version-gated).
@@ -247,7 +247,7 @@ inline parse_result parse(std::string_view text) {
                 }
             }
         } else if (key == "prebuilt") {
-            // V25-R5: the prebuilt channel — the verified evidence of
+            // The prebuilt channel — the verified evidence of
             // prebuilt resolutions. Closed shape per pin: {version, url,
             // sha256}, all required and non-empty strings; unknown members
             // die HERE, at parse time, not in some future vcpm.
@@ -440,7 +440,7 @@ inline std::map<std::string, std::string> extract_from_status(
 // write deterministic even if it ever did.
 inline bool write(const std::filesystem::path& path, const model& m) {
     nlohmann::json gen;
-    // V21-R4: THE CONDITIONAL LAW — version 2 IFF any git pin carries
+    // THE CONDITIONAL LAW — version 2 IFF any git pin carries
     // transitive edges; no edges, byte-identical v1 (V10's pins live).
     bool has_edges = false;
     for (const auto& kv : m.git)
@@ -460,7 +460,7 @@ inline bool write(const std::filesystem::path& path, const model& m) {
         deps[kv.first] = std::move(pin);
     }
     gen["dependencies"] = deps;
-    // V25-R5: the prebuilt channel rides the SAME lock — only when pins
+    // The prebuilt channel rides the SAME lock — only when pins
     // exist (an empty channel is never born: the no-prebuilt resolution's
     // bytes stay byte-identical).
     if (!m.prebuilt.empty()) {

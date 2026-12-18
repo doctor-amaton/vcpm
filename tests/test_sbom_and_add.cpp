@@ -10,7 +10,7 @@
 // emission and pre-install license gating are exact BY CONSTRUCTION.
 //
 // ---------------------------------------------------------------------------
-// V23-R1 — THE `license` / `licensePolicy` SCHEMA (the foundation).
+// THE `license` / `licensePolicy` SCHEMA (the foundation).
 // ---------------------------------------------------------------------------
 // Every later rung (the `add` pre-check, the evidence extractor, the SBOM
 // emitters, the --check-licenses gate) reads these two fields. Without the
@@ -281,7 +281,7 @@ static void test_cli_validate() {
 }
 
 // ---------------------------------------------------------------------------
-// V23-R6 — THE `vcpm sbom` CLI: fill the document model from the resolved
+// THE `vcpm sbom` CLI: fill the document model from the resolved
 // graph + license evidence, emit deterministic CycloneDX/SPDX.
 // ---------------------------------------------------------------------------
 // The R5 emitters (src/vcpm/sbom.hpp) are pure functions over a document
@@ -568,7 +568,7 @@ static void test_sbom_cli_bad_format() {
 }
 
 // ---------------------------------------------------------------------------
-// V23-R7 — THE `vcpm sbom --check-licenses` COPYLEFT GATE.
+// THE `vcpm sbom --check-licenses` COPYLEFT GATE.
 // ---------------------------------------------------------------------------
 // The licensePolicy (R1) and the evidence channels (R2–R6) are live; the gate
 // is composition: evaluate each dep's license against the policy. THE FAILURE
@@ -690,7 +690,7 @@ static void test_sbom_check_licenses_unknown_lenient() {
 }
 
 // ---------------------------------------------------------------------------
-// V23-R12 — THE TRANSITIVE PROVENANCE CHAIN: the gate walks the RESOLVED
+// THE TRANSITIVE PROVENANCE CHAIN: the gate walks the RESOLVED
 // graph — the lock's git-pin edges AND `.dependencies/vcpm-graph.json`, the
 // vcpkg channel's depend-info closure cached at install — and names the FULL
 // chain for a BURIED violation: `myapp -> mid -> gpl`. A copyleft dep two
@@ -839,7 +839,7 @@ static void test_gate_transitive_deep_chain() {
 }
 
 // ---------------------------------------------------------------------------
-// V23-R13 — THE FULL-CLOSURE SBOM: `vcpm sbom --full-closure` emits the
+// THE FULL-CLOSURE SBOM: `vcpm sbom --full-closure` emits the
 // transitive closure (the bean-counters' full graph); the default SBOM stays
 // top-level. The closure rides the SAME graph cache the gate walks — one
 // resolution, two consumers.
@@ -860,7 +860,7 @@ static void test_sbom_full_closure() {
 }
 
 // ---------------------------------------------------------------------------
-// V23-R8 — THE `vcpm add` MUTATOR: declare a dep in vcpm.json with the
+// THE `vcpm add` MUTATOR: declare a dep in vcpm.json with the
 // licensePolicy pre-check BEFORE any byte lands, rewriting the manifest
 // deterministically (every original byte preserved; ONE contiguous insertion
 // carries the new member).
@@ -1112,7 +1112,7 @@ static void test_add_git() {
         CHECK_EQ(d.source_git, std::string("https://github.com/dacap/clip.git"));
         CHECK_EQ(d.source_pin, std::string("v1.9"));
         CHECK_MSG(d.source_pin_is_tag,
-                  "a --tag pin must ride as a tag (the V13-R2 hierarchy)");
+                  "a --tag pin must ride as a tag (the hierarchy)");
     } else {
         CHECK_MSG(false, "the mutated manifest must carry clip");
     }
@@ -1121,7 +1121,7 @@ static void test_add_git() {
 
 // ---------------------------------------------------------------------------
 // R8.7 — THE SOURCE LAW (git + rev): a --rev pin is immutable commit intent
-// (source_pin_is_tag false — the V13-R2 hierarchy's other half).
+// (source_pin_is_tag false — the hierarchy's other half).
 // ---------------------------------------------------------------------------
 
 static void test_add_git_rev() {
@@ -1317,7 +1317,7 @@ static void test_add_explicit_manifest() {
 }
 
 // ---------------------------------------------------------------------------
-// V23-R9 — THE `vcpm remove` MUTATOR: the twin of `add`. Remove a declared
+// THE `vcpm remove` MUTATOR: the twin of `add`. Remove a declared
 // dependency from vcpm.json SURGICALLY: the member's byte range — its comma
 // and the whitespace that would dangle — excised, every OTHER byte preserved.
 // ---------------------------------------------------------------------------
@@ -1560,7 +1560,7 @@ static void test_remove_no_name() {
 }
 
 // ---------------------------------------------------------------------------
-// V23-R10 — THE `--registry`/`--package` SOURCE FLAGS: the V13 declared-
+// THE `--registry`/`--package` SOURCE FLAGS: the declared-
 // registry channel joins the mutator. The wire shape EXISTS
 // ({"registry": ..., "package": ...}), so this is pure mutator extension.
 // ---------------------------------------------------------------------------
@@ -1812,7 +1812,7 @@ static void test_add_registry_undeclared() {
 }
 
 // ---------------------------------------------------------------------------
-// V23-R11 — THE SCOPE MEMBER: the Commander's ruling (stone tablet, 2026-12-16)
+// THE SCOPE MEMBER: the Commander's ruling (stone tablet, 2026-12-16)
 // — a dep carries an open-vocabulary `scope` (dev/ci/qa/staging/whatever), and
 // the licensePolicy exempts WHICH scopes it likes. Not npm's binary
 // devDependencies — a spectrum, Mew-cartridge minimal but extensible.

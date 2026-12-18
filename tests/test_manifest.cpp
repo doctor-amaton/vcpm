@@ -1,4 +1,4 @@
-// tests/test_manifest.cpp — the V1 contract: TOTAL JSON frontend + schema.
+// tests/test_manifest.cpp — the contract: TOTAL JSON frontend + schema.
 //
 // The laws pinned here (AGENTS.md "Inherited invariants", MILESTONES.md V1):
 //
@@ -333,7 +333,7 @@ static void test_schema_accepts_valid_manifest() {
     CHECK_MSG(vr.ok, "valid manifest must validate");
     CHECK_MSG(vr.errors.empty(), "no errors on a valid manifest");
     CHECK_EQ(vr.manifest.name, std::string("fixture"));
-    // targets sorted by name (nlohmann objects are ordered maps; the V2 emitter
+    // targets sorted by name (nlohmann objects are ordered maps; the emitter
     // depends on deterministic order)
     CHECK_EQ(vr.manifest.targets.size(), 4u);
     if (vr.manifest.targets.size() == 4) {

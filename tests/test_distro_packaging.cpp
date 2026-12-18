@@ -135,7 +135,7 @@ int main() {
     // THE ORACLE'S SANITY: a RECORDING vcpkg shim shadows the real one at
     // the head of PATH — any invocation writes the record and dies. This
     // box PROBED: /usr/bin/vcpkg EXISTS, so a "stripped PATH" is folklore;
-    // the recording shim is the honest oracle (the V14-R4 law, re-earned:
+    // the recording shim is the honest oracle (the law, re-earned:
     // a fabricating shim is a lie, a recording shim is the truth).
     write_file(bindir + "/vcpkg",
                "#!/bin/sh\necho \"$@\" >> '" + record + "'\nexit 1\n");
@@ -330,7 +330,7 @@ int main() {
                         : std::string("<absent>")));
 
     // t6 LDFLAGS ride the link rule (appended after the semantic flags —
-    // the V14-R3 order law: distro hardening wins cleanly).
+    // the order law: distro hardening wins cleanly).
     std::ifstream in(root + "/.build/build.ninja");
     const std::string ninja((std::istreambuf_iterator<char>(in)),
                             std::istreambuf_iterator<char>());
@@ -426,7 +426,7 @@ int main() { std::printf("r3 says %d\n", r3_answer()); return 0; }
     CHECK_MSG(!receipt.empty() && !contains(receipt, img),
               "the receipt never leaks the staging root — got: " + receipt);
 
-    // t5 NO DESTDIR = UNCHANGED (the V12 contract): files land directly
+    // t5 NO DESTDIR = UNCHANGED (the contract): files land directly
     // under the prefix; the .pc records that prefix; no image anywhere.
     const auto b2 = run("cd '" + root + "' && '" + g_vcpm +
                         "' install --prefix usr2");

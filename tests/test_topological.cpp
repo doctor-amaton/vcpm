@@ -9,7 +9,7 @@
 // but only lib-b references core_add: the scan pulls b.o from libb_lib.a
 // AFTER libcore.a was already scanned (nothing had demanded core.o yet) —
 // "undefined reference to core_add", the classic static-link order trap.
-// V21-R3: the merger's ambient order becomes TOPOLOGICAL — every package's
+// The merger's ambient order becomes TOPOLOGICAL — every package's
 // archives come BEFORE the archives they reference (dependents first),
 // deterministic (merge-order tiebreak — V15's order law untouched where
 // no cross-edges exist).

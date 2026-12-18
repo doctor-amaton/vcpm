@@ -238,7 +238,7 @@ inline verify_result verify_file(const std::string& path,
 }
 
 // ---------------------------------------------------------------------------
-// V25-R3: THE EXTRACTION — zip-slip-safe unpacking into the prebuilt root.
+// THE EXTRACTION — zip-slip-safe unpacking into the prebuilt root.
 // ---------------------------------------------------------------------------
 
 // The drawn format set — the four channels upstream release archives ride.
@@ -290,7 +290,7 @@ struct list_result {
 
 // THE LISTING: stdout ONLY — tar's "Removing leading `../` from member
 // names" warning rides STDERR, and folding it into the entry list would
-// fabricate entries (the V11 capture_stdout law, one channel over).
+// fabricate entries (the capture_stdout law, one channel over).
 inline list_result list_entries(const std::string& archive, format fmt) {
     list_result r;
     std::string cmd;
@@ -348,7 +348,7 @@ struct extract_result {
 // fresh root -> extract. The validation precedes the FIRST byte written (a
 // tainted archive is never touched on disk); the fresh-root law (rm -rf,
 // then extract) keeps the tree deterministic — an update-in-place tree is
-// an idempotence lie (the V18-R3 precedent). The unknown format dies
+// an idempotence lie (the precedent). The unknown format dies
 // naming the basename AND the closed set (the lying-oracle guard).
 inline extract_result extract(const std::string& archive,
                               const std::string& root) {

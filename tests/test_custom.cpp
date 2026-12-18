@@ -1,4 +1,4 @@
-// tests/test_custom.cpp — the V4 contract: custom targets, the universal escape hatch.
+// tests/test_custom.cpp — the contract: custom targets, the universal escape hatch.
 //
 // The laws pinned here (MILESTONES.md V4, AGENTS.md invariants):
 //
@@ -468,7 +468,7 @@ static void test_emit_placeholder_law() {
         CHECK_MSG(message_contains(r.errors, "input"),
                   "each mode with zero inputs must be diagnosed");
     }
-    // Zero-match input glob: the V2 law, extended to custom inputs.
+    // Zero-match input glob: the law, extended to custom inputs.
     {
         auto json = custom_manifest("true",
                                     "\"ghosts/*.vert\"",

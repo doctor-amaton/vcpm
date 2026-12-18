@@ -1,20 +1,8 @@
 // src/vcpm/main.cpp — the vcpm CLI.
 //
-// Verbs (contract pinned by tests/test_manifest.cpp + test_ninja.cpp
-// + test_install.cpp):
-//   --help / -h        usage, exit 0
-//   validate <file>     parse + schema-check; exit 0/1, path:line:col: error:
-//   install [vcpm.json] fetch + build top-level deps into .dependencies/ via
-//                       vcpkg; normalize the triplet; propagate vcpkg's exit
-//   build [vcpm.json]   generate .build/build.ninja, run ninja, propagate exit
-//   test [vcpm.json]    build, then run the "test" script (tail -n 40)
-//   run [vcpm.json]     build, then run the "start" script
-//
 // The CLI owns the origin name in diagnostics; the parser owns totality; the
-// emitter owns the ninja text. Link flags for top-level deps come from
-// pkg-config (V3 law): PKG_CONFIG_PATH pointed at
-// .dependencies/installed/<triplet>/lib/pkgconfig, queried per dep at
-// generation time. Semantics in, flags out.
+// emitter owns the ninja text. Link flags come from pkg-config, not filename
+// archaeology. Semantics in, flags out.
 #include "vcpm/caps_cache.hpp"
 #include "vcpm/cli_state.hpp"
 #include "vcpm/cli_util.hpp"
@@ -58,14 +46,10 @@ namespace fs = std::filesystem;
 
 namespace {
 
-// The CLI's shared input helpers live in cli_util now; these using-
-// declarations keep this file's call sites unchanged.
 using vcpm::cli::print_diagnostics;
 using vcpm::cli::read_lockfile;
 using vcpm::cli::scan_triplets;
 
-// The resolution terrain (the when-fold, the target axis, and the seven
-// kernels) lives in resolution now; same deal: call sites unchanged.
 using vcpm::cli::merge_when_blocks;
 using vcpm::cli::resolve_target_axis;
 using vcpm::cli::probe_registry_baseline;
@@ -80,8 +64,6 @@ using vcpm::cli::merge_path_deps;
 using vcpm::cli::resolve_prebuilt_deps;
 using vcpm::cli::env_get;
 
-// The host-probe cluster (PATH probes, capture helpers, the platform
-// axis) lives in cli_util now; same deal: call sites unchanged.
 using vcpm::cli::have_command;
 using vcpm::cli::captured_run;
 using vcpm::cli::capture;
@@ -94,10 +76,8 @@ using vcpm::cli::probe_platform;
 using vcpm::cli::target_platform_identity;
 using vcpm::cli::current_platform_identity;
 
-// V10-R1: the version stamp — the single source of truth every build path
-// (Makefile bootstrap AND self-hosted vcpm.json) compiles from. Semver,
-// because npm's first command after install is `--version`, and a
-// distributed binary that cannot say WHO IT IS is a mystery.
+// The version stamp — the single source of truth every build path compiles
+// from. Semver, because `--version` is the first command a user runs.
 static constexpr const char* k_version = "0.15.59";
 
 void usage(std::FILE* out) {
@@ -210,10 +190,7 @@ int cmd_validate(int argc, char** argv) {
     return print_diagnostics(path, vr.errors);
 }
 
-// --- config verb: V24-R5 ---------------------------------------------------
-
-// The stdin prompt the CLI injects into the config loader (the injection
-// law: tests fake everything, the CLI wires the real world).
+// --- config verb ---
 
 std::string stdin_prompt(const vcpm::manifest::config_entry& entry) {
     std::printf("%s: ", entry.prompt.c_str());
@@ -265,7 +242,6 @@ int cmd_config(int argc, char** argv) {
         return 0;
     }
 
-    // root = the manifest's directory; .vcpmrc lives beside it.
     std::error_code ec;
     const fs::path manifest_abs = fs::absolute(manifest, ec);
     const fs::path root =
@@ -273,8 +249,8 @@ int cmd_config(int argc, char** argv) {
     const std::string root_s = root.empty() ? std::string(".") : root.string();
     const std::string rc_path = (fs::path(root_s) / ".vcpmrc").string();
 
-    // --check and --non-interactive both force the never-block path: the
-    // gate (resolve_interactive) never prompts under either — CI safety.
+    // --check and --non-interactive both force the never-block path:
+    // resolve_interactive never prompts under either — CI safety.
     const bool no_prompt = check || non_interactive;
     const bool tty = ::isatty(::fileno(stdin)) != 0;
 
@@ -282,39 +258,30 @@ int cmd_config(int argc, char** argv) {
             vr.manifest.config, rc_path, env_get, stdin_prompt, tty,
             no_prompt);
     if (!r.ok) {
-        // The loader's diagnostics are self-contained (they name the key,
-        // the env var, and .vcpmrc) — printed verbatim, never double-
-        // prefixed.
+        // The loader's diagnostics name the key, env var, and .vcpmrc —
+        // printed verbatim, never double-prefixed.
         for (const auto& e : r.errors)
             std::fprintf(stderr, "vcpm: error: %s\n", e.message.c_str());
         return 1;
     }
-    // The preflight report: every resolved key with its provenance.
     for (const auto& v : r.values)
         std::printf("vcpm config: %s = %s (from %s)\n", v.key.c_str(),
                     v.value.c_str(), v.source.c_str());
     return 0;
 }
 
-// Forward declarations: the V3/V5 spec helpers live further down the file but are
-// used by the generated-manifest writer below.
 bool is_vcpkg_package_name(const std::string& s);
 std::string normalize_spec(const std::string& spec);
 
-// --- V13-R3: the version database — "vcpm resolves ranges itself" ------------
+// --- the version database: vcpm resolves ranges itself ----------------------
 //
-// npm-style ranges have NO wire equivalent in vcpkg 2026-11-30 (probed
-// 2026-12-14: the `name@spec` string form is rejected outright as "not a
-// valid package name"; every version constraint — overrides included —
-// demands a builtin-baseline). The Commander's ruling (2026-12-14): vcpm
-// resolves ranges itself. The resolver reads the registry's OWN version
-// database — $VCPKG_ROOT/versions/<first-char>-/<name>.json, shape
-// {"versions": [{"git-tree": ..., "version": ..., "port-version": ...},
-// ...]} (newest-first) — and pins the best EXACT match via overrides +
-// builtin-baseline. Matching is on VERSION only: the highest satisfying
-// version wins; port-version breaks ties deterministically. The pin renders
-// in vcpkg's own version syntax: "version", or "version#port-version"
-// when the port-version is non-zero.
+// npm-style ranges have no wire equivalent in vcpkg: the `name@spec` form is
+// rejected outright, so every version constraint demands a builtin-baseline.
+// The resolver reads the registry's OWN version database
+// ($VCPKG_ROOT/versions/<first-char>/<name>.json, newest-first) and pins the
+// best EXACT match. Matching is on VERSION only — the highest satisfying
+// version wins; port-version breaks ties. The pin renders as "version", or
+// "version#port-version" when the port-version is non-zero.
 //
 // THREE-STATE PROBE LAW: VCPKG_ROOT unset -> degrade; git fails or no
 // versions/ -> degrade; versions/ present -> resolve-or-die. Degradation is
@@ -573,7 +540,7 @@ bool write_generated_vcpkg_manifest(
             kv.second.libs.empty() ? normalize_spec(kv.second.spec)
                                    : std::string();
         if (!spec.empty()) {
-            // V13-R3: an explicit spec resolves against the version DB —
+            // An explicit spec resolves against the version DB —
             // resolve-or-die under a probeable DB; honest degrade without one.
             if (db_ok) {
                 const std::string pin =
@@ -717,7 +684,7 @@ int install_preflight(const fs::path& deps_dir, bool enabled,
     return print_preflight(report, false) ? 1 : 0;
 }
 
-// V19-R2: THE NASM FORMAT INFERENCE — the triple's OWN words (the
+// THE NASM FORMAT INFERENCE — the triple's OWN words (the
 // platform-identity law): x86_64/amd64 -> win64 (windows), macho64 (apple),
 // elf64 (everything else — linux/posix); i386..i686 -> win32 (windows),
 // elf32 (everything else). Non-x86: "" — nasm is x86-only; the honest gap
@@ -735,12 +702,12 @@ std::string infer_nasm_format(const std::string& triple) {
     return "";
 }
 
-// V16-R2: THE PACKAGER ENVIRONMENT LAW. The distro's words are honored ONLY
+// THE PACKAGER ENVIRONMENT LAW. The distro's words are honored ONLY
 // when opted in: CC/CXX/AR override the tool names; CXXFLAGS/LDFLAGS are
-// APPENDED AFTER the semantic flags — the V14-R3 order law: distro
+// APPENDED AFTER the semantic flags — the order law: distro
 // hardening overrides win cleanly, never fight them. Whitespace-split, no
 // shell quoting games: packagers pass flag lists, not command lines.
-// V22: CC rides the C channel (the .c edges), exactly as CXX rides cxx.
+// CC rides the C channel (the .c edges), exactly as CXX rides cxx.
 static void apply_distro_env(vcpm::ninja::toolchain& tc) {
     if (!g_respect_env) return;
     if (const char* cc = std::getenv("CC"); cc != nullptr && *cc != '\0')
@@ -796,7 +763,7 @@ bool is_vcpkg_package_name(const std::string& s) {
     return true;
 }
 
-// --- V3: install — the vcpkg channel ---------------------------------------
+// --- Install — the vcpkg channel ---------------------------------------
 //
 // Writes the generated .dependencies/vcpkg.json, runs `vcpkg install` with cwd
 // .dependencies/ and a project-local binary cache, propagates vcpkg's exit
@@ -804,13 +771,13 @@ bool is_vcpkg_package_name(const std::string& s) {
 // .dependencies/installed/<triplet>. Only .dependencies/ is ever touched —
 // the sacred clean law, observed at the source.
 
-// V12: prefix staging (defined after generate_project — it drives the build).
+// Prefix staging (defined after generate_project — it drives the build).
 static int stage_project(const vcpm::manifest::model& m,
                          const std::string& manifest, const std::string& prefix,
                          const std::string& destdir, bool dry_run);
 
 int cmd_install(int argc, char** argv) {
-    // V14-R4: the axis is stripped FIRST — the same law execute/compdb ride:
+    // The axis is stripped FIRST — the same law execute/compdb ride:
     // --target is a known citizen here, not an "unknown flag". The silent-
     // native window (install ignoring VCPM_TARGET) closes with the wire law.
     std::vector<std::string> args;
@@ -822,9 +789,9 @@ int cmd_install(int argc, char** argv) {
     // manifest, matching the prior lenient contract.
     bool preflight = true;
     std::string manifest;
-    std::string prefix;   // V12: staging destination ("" = deps-only contract)
-    std::string destdir;  // V16-R3: the fakeroot prefix for staged files
-    bool dry_run = false; // V12: announce the plan, write NOTHING
+    std::string prefix;   // Staging destination ("" = deps-only contract)
+    std::string destdir;  // The fakeroot prefix for staged files
+    bool dry_run = false; // Announce the plan, write NOTHING
     for (size_t i = 0; i < args.size(); ++i) {
         const std::string_view a = args[i];
         if (a == "--no-preflight") {
@@ -879,7 +846,7 @@ int cmd_install(int argc, char** argv) {
     const auto vr = vcpm::manifest::validate(ss.str(), manifest);
     if (!vr.ok) return print_diagnostics(manifest, vr.errors);
 
-    // V13-R1: path deps are consumed in place. The merge runs BEFORE the
+    // Path deps are consumed in place. The merge runs BEFORE the
     // channel contract is consulted: a path-only manifest has NO vcpkg-
     // channel deps (hermetic install answers "nothing to install" without
     // ever touching vcpkg), and the generated vcpkg.json never leaks a
@@ -889,7 +856,7 @@ int cmd_install(int argc, char** argv) {
         vr.manifest.deps.begin(), vr.manifest.deps.end(),
         [](const auto& kv) { return kv.second.source_kind == "path"; });
 
-    // V14-R6: when-block deps fold into the project-GLOBAL dep map here,
+    // When-block deps fold into the project-GLOBAL dep map here,
     // BEFORE any channel contract is consulted: the bypass check below sees
     // exactly what the build will resolve, and the generated wire names
     // exactly that. FIRST-WINS (merge_path_deps's law): the manifest's own
@@ -897,10 +864,10 @@ int cmd_install(int argc, char** argv) {
     // project has not already constrained.
     merge_when_blocks(merged, current_platform_identity());
 
-    // V14-R4: THE BYPASS LAW — a profile declaring "vcpkg_triplet": "none"
+    // THE BYPASS LAW — a profile declaring "vcpkg_triplet": "none"
     // bypasses vcpkg; vcpkg-channel deps (string specs) have no resolver
     // under that law, so they die HERE, naming the field — before any
-    // artifact is written (resolution dies first, the V14 law). Path/git
+    // artifact is written (resolution dies first, the law). Path/git
     // deps are unaffected: they ride their own channels.
     if (g_target_axis && g_target.vcpkg_triplet == "none") {
         std::size_t vcpkg_channel = 0;
@@ -935,18 +902,18 @@ int cmd_install(int argc, char** argv) {
     vcpm::lockfile::model lock_model;
     if (!read_lockfile(root, lock_model)) return 1;
     std::map<std::string, vcpm::lockfile::git_pin> git_pins;
-    // V21-R4: the transitive graph export — the merger's package edges,
+    // The transitive graph export — the merger's package edges,
     // keyed by cache name. The lock write attaches them to the git pins.
     std::map<std::string, std::vector<std::string>> graph;
-    // V13-R3: registry deps forward FIRST — a vcpm-git one lowers to git-kind
+    // Registry deps forward FIRST — a vcpm-git one lowers to git-kind
     // (R2's clone/pin/lock/lowering machinery applies unchanged), a vcpkg-kind
     // one lowers to the vcpkg channel under its package name.
     if (!resolve_registry_deps(merged, manifest)) return 1;
     if (!resolve_git_deps(merged, manifest, root, lock_model, git_pins))
         return 1;
-    // V25-R2: THE PREBUILT CHANNEL — fetched + verified + erased HERE,
+    // THE PREBUILT CHANNEL — fetched + verified + erased HERE,
     // BEFORE merge_path_deps (whose honest refusal would die on the kind).
-    // V25-R5: the lock feeds the contradiction law; the verified pins
+    // The lock feeds the contradiction law; the verified pins
     // return through pins_out for the lock write.
     bool had_prebuilt_deps = false;
     std::map<std::string, vcpm::lockfile::prebuilt_pin> prebuilt_pins;
@@ -957,7 +924,7 @@ int cmd_install(int argc, char** argv) {
                          current_platform_identity(), &graph))
         return 1;
 
-    // V15-R5: THE INSTALL CONSUMPTION LAW — sdk-kind deps are erased from
+    // THE INSTALL CONSUMPTION LAW — sdk-kind deps are erased from
     // the install map BEFORE the channel contract is consulted: the vendor
     // channel is not vcpkg's jurisdiction (the R3 channel-independence law,
     // on EVERY entry point). The generated vcpkg.json never leaks a sdk-dep
@@ -973,7 +940,7 @@ int cmd_install(int argc, char** argv) {
         }
     }
 
-    // V12: prefix staging — explicit intent only. The --prefix flag is
+    // Prefix staging — explicit intent only. The --prefix flag is
     // intent that MUST be answered honestly (no install block → error);
     // VCPM_PREFIX (V12-R2) is ambient staging intent: it upgrades a bare
     // install to staging ONLY when the manifest declares an install block —
@@ -984,7 +951,7 @@ int cmd_install(int argc, char** argv) {
         if (const char* env = std::getenv("VCPM_PREFIX"); env && *env)
             prefix = env;
     }
-    // V16-R3: --destdir without a prefix stages nothing — the flag is intent
+    // --destdir without a prefix stages nothing — the flag is intent
     // that must be answered honestly (the dry-run pairing's law, one octave
     // down): a fakeroot with no target is a lie.
     if (!destdir.empty() && prefix.empty()) {
@@ -1030,7 +997,7 @@ int cmd_install(int argc, char** argv) {
     }
 
     if (merged.deps.empty()) {
-        // V13-R2/V25-R5: the lock is born from the git pins AND/OR the
+        // The lock is born from the git pins AND/OR the
         // verified prebuilt pins, and vcpkg never enters the picture
         // (hermetic-PATH law). A failed install never reaches here: no
         // phantom locks.
@@ -1038,7 +1005,7 @@ int cmd_install(int argc, char** argv) {
             vcpm::lockfile::model lock;
             lock.git = git_pins;
             lock.prebuilt = prebuilt_pins;
-            // V21-R4: the v2 edges — the transitive graph's demands ride
+            // The v2 edges — the transitive graph's demands ride
             // the pins (the writer's conditional law: edges -> version 2,
             // no edges -> byte-identical v1).
             for (auto& kv : lock.git) {
@@ -1119,7 +1086,7 @@ int cmd_install(int argc, char** argv) {
     if (install_preflight(deps_dir, preflight, declared) != 0)
         return 1;
 
-    // V14-R4: THE TRIPLET WIRE LAW — the profile's vcpkg_triplet names the
+    // THE TRIPLET WIRE LAW — the profile's vcpkg_triplet names the
     // triplet vcpkg builds for; undeclared leaves the wire silent (vcpkg's
     // own default decides, vcpm discovers exactly one); "none" never rides
     // the wire (the bypass refusal above already died on vcpkg-channel deps;
@@ -1189,10 +1156,10 @@ int cmd_install(int argc, char** argv) {
             }
         }
         lock.git = git_pins;
-        // V25-R5: the verified prebuilt pins ride the SAME lock (the
+        // The verified prebuilt pins ride the SAME lock (the
         // vcpkg + prebuilt mixed project's evidence, one document).
         lock.prebuilt = prebuilt_pins;
-        // V21-R4: the v2 edges — the transitive graph's demands ride the
+        // The v2 edges — the transitive graph's demands ride the
         // pins (the writer's conditional law: edges -> version 2, no edges
         // -> byte-identical v1).
         for (auto& kv : lock.git) {
@@ -1205,7 +1172,7 @@ int cmd_install(int argc, char** argv) {
             return 1;
         }
     }
-    // V23-R14: THE INSTALL-TIME GRAPH CACHE. depend-info resolves the
+    // THE INSTALL-TIME GRAPH CACHE. depend-info resolves the
     // generated manifest's FULL transitive closure (manifest mode: cwd
     // .dependencies/, NO port args — probed 2026-12-17: per-port args die in
     // manifest mode; the bare `depend-info --format=json` resolves the
@@ -1295,7 +1262,7 @@ int cmd_install(int argc, char** argv) {
     return 0;
 }
 
-// --- V12-R2: uninstall — the receipt is the contract --------------------------
+// --- Uninstall — the receipt is the contract --------------------------
 //
 // `vcpm uninstall --prefix <dir> [vcpm.json]` removes exactly what the
 // receipt can PROVE is ours: every file listed in
@@ -1461,7 +1428,7 @@ int cmd_uninstall(int argc, char** argv) {
     return 1;
 }
 
-// --- V6: doctor — the host-prerequisite report ------------------------------
+// --- Doctor — the host-prerequisite report ------------------------------
 //
 // `vcpm doctor` answers "will this host build this manifest's dep graph?" without
 // installing anything. It authors the same generated .dependencies/vcpkg.json
@@ -1495,7 +1462,7 @@ int cmd_doctor(int argc, char** argv) {
     const std::string root_s = root.empty() ? std::string(".") : root.string();
     const fs::path deps_dir = fs::path(root_s) / ".dependencies";
 
-    // V24-R5: the config keys resolve NON-INTERACTIVELY (doctor reports; it
+    // The config keys resolve NON-INTERACTIVELY (doctor reports; it
     // does not interact — the 3-arg resolve NEVER prompts, NEVER blocks). A
     // missing required key surfaces immediately (fail-fast visibility) and
     // folds into the final exit alongside the preflight report.
@@ -1505,24 +1472,24 @@ int cmd_doctor(int argc, char** argv) {
     for (const auto& e : cfg.errors)
         std::fprintf(stderr, "vcpm: error: %s\n", e.message.c_str());
 
-    // V10-R2: the lock is read through the SAME channel install reads it —
+    // The lock is read through the SAME channel install reads it —
     // one reader, no drift. A corrupt vcpm.lock fails doctor at parse time,
     // before the dry-run oracle runs. V13-R2: the git channel resolves before
     // the merge, so doctor inspects the graph the build path would see.
     vcpm::lockfile::model lock_model;
     if (!read_lockfile(root, lock_model)) return 1;
     std::map<std::string, vcpm::lockfile::git_pin> git_pins;
-    // V13-R3: registry deps forward FIRST — a vcpm-git one lowers to git-kind
+    // Registry deps forward FIRST — a vcpm-git one lowers to git-kind
     // (R2's clone/pin/lock/lowering machinery applies unchanged), a vcpkg-kind
     // one lowers to the vcpkg channel under its package name.
     if (!resolve_registry_deps(merged, manifest)) return 1;
     if (!resolve_git_deps(merged, manifest, root, lock_model, git_pins))
         return 1;
 
-    // V13-R1: the same merge the build path runs — doctor inspects the
+    // The same merge the build path runs — doctor inspects the
     // MERGED graph, so a path dep's vcpkg-channel deps are surfaced as host
     // prerequisites and no path-dep name leaks into the generated manifest.
-    // V21-R2: the dep manifests' when-blocks fold under the same identity
+    // The dep manifests' when-blocks fold under the same identity
     // the install path uses (one identity, every entry point).
     if (!merge_path_deps(merged, manifest, nullptr, &lock_model, &git_pins,
                          current_platform_identity(), nullptr))
@@ -1554,7 +1521,7 @@ int cmd_doctor(int argc, char** argv) {
         return 1;
     }
     const auto pm = vcpm::hostdeps::detect_package_manager();
-    // V8-R3: plugin sysdeps join the declared set — appended AFTER the
+    // Plugin sysdeps join the declared set — appended AFTER the
     // manifest-declared ones, in plugin invocation order (target-name sorted).
     // preflight_from_plan dedupes first-source-wins: a capability shared with
     // the manifest appears exactly once, wherever it came from.
@@ -1631,8 +1598,8 @@ int run_script(const std::string& root, const std::string& script,
     return code;
 }
 
-// V9: {deps_inc}/{deps_lib} script substitution. The tokens expand to the
-// RESOLVED dep flags (pkg-config --cflags/--libs, the V3 law) BEFORE sh ever
+// {deps_inc}/{deps_lib} script substitution. The tokens expand to the
+// RESOLVED dep flags (pkg-config --cflags/--libs, the law) BEFORE sh ever
 // sees the script. Order is dep-NAME sorted (the manifest model is a
 // std::map — determinism is a law, not insertion order). No deps -> the tokens
 // substitute to the empty string (they vanish, they do not linger). Unknown
@@ -1662,8 +1629,8 @@ std::string expand_script_tokens(
     return out;
 }
 
-// V7: `vcpm test` grew an argument. Three shapes, one verb:
-// V14-R5: the host's own words (R1's law) — the triple the NATIVE path
+// `vcpm test` grew an argument. Three shapes, one verb:
+// The host's own words (R1's law) — the triple the NATIVE path
 // carries: probe_toolchain's compiler, asked for its -dumpmachine. "" =
 // unprobeable, fail-closed: every axis build is then cross (honesty over
 // hope — an unprovable native claim never runs binaries by default).
@@ -1677,7 +1644,7 @@ static std::string host_triple() {
 }
 
 //   vcpm test            → build all, run the "test" script (CLI contract)
-//   vcpm test <file>     → <file> IS the manifest path (the V2 contract)
+//   vcpm test <file>     → <file> IS the manifest path (the contract)
 //   vcpm test <pattern>  → build all, then run ONLY the test binaries whose
 //                          stem contains <pattern> (case-sensitive substring).
 //                          Zero matches is an error, never a silent pass.
@@ -1788,7 +1755,7 @@ int cmd_colors(int argc, char** argv) {
 }
 
 int cmd_test(int argc, char** argv) {
-    // V14-R5: the axis is stripped FIRST — the same law execute/install/
+    // The axis is stripped FIRST — the same law execute/install/
     // compdb ride. The pattern path's execute(0, nullptr, ...) call used to
     // be flag-blind: --target died there as "no test binaries match".
     std::vector<std::string> args;
@@ -1814,7 +1781,7 @@ int cmd_test(int argc, char** argv) {
     const int rc = execute(0, nullptr, nullptr, false, &test_outputs);
     if (rc != 0) return rc;
     const std::string pattern = args[0];
-    // V14-R5: THE EMULATOR LAW + THE SKIP LAW. The profile's word is the
+    // THE EMULATOR LAW + THE SKIP LAW. The profile's word is the
     // law: a declared "emulator" routes every matched binary through it
     // (the emulator string is shell — its arguments ride word-split, the
     // same truth every vcpm script rides); a CROSS target (the profile's
@@ -1872,7 +1839,7 @@ int cmd_test(int argc, char** argv) {
 // → (optional) script. Returns the process exit code. `test_binaries`, when
 // non-null, receives the root-relative test binary paths the plan produced
 // (V7: the manifest model, not the disk, is the source of test selection).
-// --- V11: the front half of the build pipeline ------------------------------
+// --- The front half of the build pipeline ------------------------------
 //
 // ONE LAW, EVERY ENTRY: `vcpm build/test/run` and `vcpm compdb` share one
 // generation path — read → validate → deps guard → toolchain probe → plugins
@@ -1885,16 +1852,16 @@ struct project_generation {
     vcpm::manifest::model manifest;
     std::map<std::string, vcpm::ninja::external_dep_flags> ext_deps;
     std::vector<std::string> test_outputs;
-    bool db_ok = false;    // V11: did .build/compile_commands.json get born?
-    size_t db_entries = 0; // V11: how many compile commands it holds
+    bool db_ok = false;    // Did .build/compile_commands.json get born?
+    size_t db_entries = 0; // How many compile commands it holds
 };
 
-// Births .build/compile_commands.json from the graph (V11): queries ninja's
+// Births .build/compile_commands.json from the graph : queries ninja's
 // own compdb over the freshly written build file, normalizes, writes. The DB
 // is born BEFORE ninja runs — even a build that fails to compile births it
 // (it is a graph query, not a compile product). Best-effort by contract:
 // failure warns honestly, never fails the build over a derived artifact.
-// V22: the query asks for BOTH compile rules — cxx (C++) and cc (the C
+// The query asks for BOTH compile rules — cxx (C++) and cc (the C
 // channel); an LSP that sees only one channel sees half the project.
 bool birth_compile_db(const std::string& root_s, size_t& entries) {
     const std::string cmd =
@@ -1920,10 +1887,10 @@ bool birth_compile_db(const std::string& root_s, size_t& entries) {
     return true;
 }
 
-// --- V15: configure probes — the measurement, not the gate -------------------
+// --- Configure probes — the measurement, not the gate -------------------
 //
 // A top-level "probes" block declares compile-time feature measurements. Each
-// check runs against the ACTIVE toolchain (the V14 axis profile when live —
+// check runs against the ACTIVE toolchain (the axis profile when live —
 // never blindly the host): the cxx that compiles the project's targets. The
 // measurement TU is deliberately minimal — active cxx + the project's std
 // translation (the SAME translator the emitter uses: semantics in, flags out).
@@ -2059,7 +2026,7 @@ static bool run_configure_probes(vcpm::manifest::model& m,
     return true;
 }
 
-// --- V22-R6: the export maps ------------------------------------------------
+// --- The export maps ------------------------------------------------
 //
 // For every shared-lib target that declares "exports", write the
 // platform-native export map under <build_dir>/exports/<target>.<ext>.
@@ -2069,7 +2036,7 @@ static bool run_configure_probes(vcpm::manifest::model& m,
 // Mach-O exported-symbols list on Apple, a module-definition file on
 // MSVC. The emitter owns the FLAG; this function owns the BYTES.
 //
-// WRITE IFF DIFFERENT — the 0ms-rebuild law (V15-R1): unchanged bytes
+// WRITE IFF DIFFERENT — the 0ms-rebuild law : unchanged bytes
 // never touch the mtime, so the order-only solink edge never fires a
 // pointless relink. Static libs are structurally inert (no file, no
 // flag — the systemLibs precedent): the allowlist is accepted at parse,
@@ -2147,7 +2114,7 @@ project_generation generate_project(const std::string& manifest) {
     }
     g.manifest = vr.manifest;
 
-    // V17-R4: the profile RELOCATES the tree — .build/<profile> native,
+    // The profile RELOCATES the tree — .build/<profile> native,
     // .build/<triple>/<profile> under the axis. ABSENT profile = today's
     // .build unchanged (every existing path oracle untouched). Every
     // consumer of g_build_prefix (the emitter, run_ninja, the DB birth,
@@ -2163,7 +2130,7 @@ project_generation generate_project(const std::string& manifest) {
     const fs::path root = fs::path(manifest).parent_path();
     g.root_s = root.empty() ? std::string(".") : root.string();
 
-    // V13-R2: the lock is read through the SAME channel install reads it (a
+    // The lock is read through the SAME channel install reads it (a
     // corrupt vcpm.lock fails the build at parse time — fail fast), and the
     // git channel resolves BEFORE the merge rewrites git-kind entries to
     // path-kind. The dead-rev test pins this: `vcpm build` dies naming the
@@ -2171,13 +2138,13 @@ project_generation generate_project(const std::string& manifest) {
     vcpm::lockfile::model lock_model;
     if (!read_lockfile(g.root_s, lock_model)) return g;
     std::map<std::string, vcpm::lockfile::git_pin> git_pins;
-    // V13-R3: registry deps forward FIRST (the install path's law).
+    // Registry deps forward FIRST (the install path's law).
     if (!resolve_registry_deps(g.manifest, manifest)) return g;
     if (!resolve_git_deps(g.manifest, manifest, g.root_s, lock_model,
                           git_pins))
         return g;
 
-    // V13-R1: path deps are consumed in place — the merge happens at the
+    // Path deps are consumed in place — the merge happens at the
     // MODEL level, before anything consumes m.deps or m.targets: dep lib
     // targets lower into the graph, ambient lib names inject into every
     // app/test target's deps, and the dep's vcpkg-channel deps join the
@@ -2197,7 +2164,7 @@ project_generation generate_project(const std::string& manifest) {
         return g;
     }
 
-    // V14-R3: THE HOST/TARGET SPLIT — with the axis live, the emitter's
+    // THE HOST/TARGET SPLIT — with the axis live, the emitter's
     // toolchain IS the profile's: the declared cxx/cc run every app/lib/test
     // edge, the declared ar archives, and the profile's cflags/ldflags ride
     // those command lines (appended last — the documented order law). A
@@ -2209,7 +2176,7 @@ project_generation generate_project(const std::string& manifest) {
         cross.family = vcpm::toolchains::infer_family(g_target.cc,
                                                       g_target.cxx);
         cross.cxx = g_target.cxx.empty() ? g_target.cc : g_target.cxx;
-        // V22: the C channel — .c rides the profile's cc; a profile naming
+        // The C channel — .c rides the profile's cc; a profile naming
         // only cxx borrows it (the documented fallback), a cc-only profile
         // already made cxx = cc (the schema demands >=1 compiler, R14-R3).
         cross.cc = g_target.cc.empty() ? cross.cxx : g_target.cc;
@@ -2219,7 +2186,7 @@ project_generation generate_project(const std::string& manifest) {
         tc = cross;
     }
 
-    // V17-R1: THE SANITIZER RIDE — --sanitize rides compile AND link edges
+    // THE SANITIZER RIDE — --sanitize rides compile AND link edges
     // (ASan/UBSan/TSan need the flag at BOTH stages: the runtime ships with
     // the link). SEMANTICS IN, FLAGS OUT: the CLI's words (asan|ubsan|tsan,
     // validated at strip time) translate to the PROBED toolchain's OWN
@@ -2251,7 +2218,7 @@ project_generation generate_project(const std::string& manifest) {
         tc.ldflags.push_back(flag);
     }
 
-    // V17-R6: --lto and --coverage ride compile AND link edges (the
+    // --lto and --coverage ride compile AND link edges (the
     // --sanitize template): -flto needs the flag at BOTH stages (the IR
     // compiles in, the LTO link resolves it); --coverage likewise (.gcno at
     // compile, the gcov runtime records at run). gcc/clang vocabulary — the
@@ -2265,32 +2232,32 @@ project_generation generate_project(const std::string& manifest) {
         tc.ldflags.push_back("--coverage");
     }
 
-    // V16-R2: the packager environment rides LAST — after the axis fold: an
+    // The packager environment rides LAST — after the axis fold: an
     // opted-in distro's words override even the declared cross profile. No
     // opt-in, no effect (apply_distro_env returns instantly; the switch is
     // the flag's, not the environment's).
     apply_distro_env(tc);
 
-    // V14: the platform axis — probe the target platform, then fold every
+    // The platform axis — probe the target platform, then fold every
     // matching "when" block into its target at the MODEL level. One pass,
     // every target — including the path-dep libs merged in above (one law,
     // every target). Native (no --target): the host's own words, R1's law.
     // With the target axis live: the resolved profile IS the identity (R2).
-    // V14-R6: this merge PRECEDES the deps guard below — a matching block's
+    // This merge PRECEDES the deps guard below — a matching block's
     // deps join m.deps here, and the guard resolves them through pkg-config
     // like any other vcpkg-channel dep. Resolution dies before artifacts.
     merge_when_blocks(g.manifest,
                       g_target_axis ? target_platform_identity(tc)
                                     : probe_platform(tc));
 
-    // V15-R3: the vendor SDK channel resolves HERE — after the when-block
+    // The vendor SDK channel resolves HERE — after the when-block
     // fold (a matching block's "sdk" deps join the map above, and this
     // resolves exactly what the build will bind) and BEFORE the vcpkg deps
     // guard (an SDK-only project's map is now empty: channel independence
     // — no pkg-config demand, no .dependencies/ requirement). The
     // consumption law erased the sdk-kind entries; the resolved flags ride
     // the same ext_deps map the vcpkg channel fills.
-    // V25-R4: the gate opens for the prebuilt kind too — a prebuilt-only
+    // The gate opens for the prebuilt kind too — a prebuilt-only
     // project MUST reach the vendor lane (the deps guard would otherwise
     // treat a prebuilt dep as a vcpkg-channel port and die at pkg-config:
     // a ninja mystery the lane exists to prevent).
@@ -2301,7 +2268,7 @@ project_generation generate_project(const std::string& manifest) {
         !resolve_sdk_deps(g.manifest, g.ext_deps, g.root_s))
         return g;
 
-    // The deps guard (V3): top-level deps are the vcpkg channel. Pre-install
+    // The deps guard : top-level deps are the vcpkg channel. Pre-install
     // -> honest pointer, not a mystery. Post-install -> every dep resolved
     // through pkg-config; the flags ride into the emitter verbatim. V14-R6:
     // the map now holds the when-block merge too — same channel, same law.
@@ -2310,7 +2277,7 @@ project_generation generate_project(const std::string& manifest) {
                                g.ext_deps))
         return g;
 
-    // V15: configure probes — measure against the ACTIVE toolchain, record
+    // Configure probes — measure against the ACTIVE toolchain, record
     // the verdicts, wire the generated dir into the built-in targets. A
     // failed measurement is a verdict; only an infrastructure death
     // (unwritable header) stops the build here.
@@ -2318,7 +2285,7 @@ project_generation generate_project(const std::string& manifest) {
         !run_configure_probes(g.manifest, tc, g.root_s))
         return g;
 
-    // V8: plugin orchestration — the shared resolve_plugins() (see above):
+    // Plugin orchestration — the shared resolve_plugins() (see above):
     // resolve bound plugins, invoke one-per-plugin-type-target (target-name
     // sorted — determinism is a law), validate every response. The required
     // tools probe is a BUILD-PATH gate only (R3 scope discipline): probed
@@ -2338,7 +2305,7 @@ project_generation generate_project(const std::string& manifest) {
     report_plugin_errors(manifest, pr.errors);
     if (!pr.errors.empty()) return g;
 
-    // V19-R2: THE NASM CHANNEL'S PROBE GATE + FORMAT INFERENCE. Any .asm
+    // THE NASM CHANNEL'S PROBE GATE + FORMAT INFERENCE. Any .asm
     // source demands nasm on PATH (the probe law — have_command decides;
     // absent dies honestly naming the tool). The object format infers from
     // the ACTIVE triple (the axis profile when live, the host's
@@ -2373,7 +2340,7 @@ project_generation generate_project(const std::string& manifest) {
         nasm_format = infer_nasm_format(triple);
     }
 
-    // V22-R6: THE EXPORT MAPS — written BEFORE emit: the solink edge
+    // THE EXPORT MAPS — written BEFORE emit: the solink edge
     // references their paths, and the content-diff write preserves the
     // mtime across no-op rebuilds (the 0ms law). The ACTIVE triple picks
     // the map's shape (msvc .def / apple .exp / everything else .ver —
@@ -2413,7 +2380,7 @@ project_generation generate_project(const std::string& manifest) {
     return g;
 }
 
-// --- V12: prefix staging — the product's journey from .build/bin to the prefix
+// --- Prefix staging — the product's journey from .build/bin to the prefix
 //
 // ONE LAW, EVERY ENTRY extends here: the staging source is ALWAYS the build
 // graph's product (.build/bin), never a recompile. Copy, don't rebuild: what
@@ -2452,7 +2419,7 @@ std::string asset_rel(const std::string& pattern, const std::string& match) {
 
 } // namespace
 
-// V15-R2: the .pc content for an installed lib target. Deterministic bytes
+// The .pc content for an installed lib target. Deterministic bytes
 // (no timestamp — the byte-stability law the receipt inherits). ${prefix}
 // stays UNEXPANDED in the file: pkg-config expands it at query time, so the
 // .pc relocates with the prefix tree. The shape is the ecosystem contract:
@@ -2496,7 +2463,7 @@ static int stage_project(const vcpm::manifest::model& m,
     const fs::path root = fs::path(manifest).parent_path();
     const std::string root_s = root.empty() ? std::string(".") : root.string();
     const fs::path pfx(prefix);
-    // V16-R3: THE DESTDIR LAW — the binary package's fakeroot: staged files
+    // THE DESTDIR LAW — the binary package's fakeroot: staged files
     // land at <destdir><prefix> (the prefix's root separator folded, the way
     // automake/Portage fold it), while the .pc prefix= and the receipt's
     // home record the TARGET prefix: a fakeroot-leaking .pc ships a package
@@ -2660,7 +2627,7 @@ static int stage_project(const vcpm::manifest::model& m,
         files[rel] = vcpm::sha256::hex(bytes.str());
     }
 
-    // V15-R2: the pkg-config export — every installed LIB target gets
+    // The pkg-config export — every installed LIB target gets
     // <prefix>/lib/pkgconfig/<name>.pc: the ecosystem contract that lets a
     // NON-vcpm consumer compile+link against the staged library. Apps get
     // none: pkg-config is the library contract, not the app one. The .pc is
@@ -2728,7 +2695,7 @@ static int stage_project(const vcpm::manifest::model& m,
     return 0;
 }
 
-// V17-R6: THE LINT PASS — --lint runs clang-tidy on the compiled sources.
+// THE LINT PASS — --lint runs clang-tidy on the compiled sources.
 // Probe-gated (the probe law: have_command decides — absent clang-tidy dies
 // honestly naming the tool). The default check set catches real bugs
 // (clang-analyzer + bugprone; style silenced by the leading -*). Warnings
@@ -2768,7 +2735,7 @@ static int run_lint_pass(const project_generation& g) {
 
 int execute(int argc, char** argv, const char* script_name, bool truncate_logs,
             std::vector<std::string>* test_binaries) {
-    // V14-R2: the target axis is stripped BEFORE anything interprets argv —
+    // The target axis is stripped BEFORE anything interprets argv —
     // execute's argv[0]=manifest convention must never see --target.
     std::vector<std::string> args;
     args.reserve(static_cast<size_t>(argc));
@@ -2782,7 +2749,7 @@ int execute(int argc, char** argv, const char* script_name, bool truncate_logs,
     const int rc = run_ninja(g.root_s);
     if (rc != 0) return rc;
 
-    // V17-R6: the lint pass rides AFTER the build (the build is the product;
+    // The lint pass rides AFTER the build (the build is the product;
     // lint is the analysis on top). Warnings are reported, not fatal; an
     // absent clang-tidy dies honestly (the probe gate).
     if (g_lint) {
@@ -2804,20 +2771,20 @@ int execute(int argc, char** argv, const char* script_name, bool truncate_logs,
             std::fputs("\n", stderr);
             return 1;
         }
-        // V9: {deps_inc}/{deps_lib} substitute before sh sees the script.
+        // {deps_inc}/{deps_lib} substitute before sh sees the script.
         return run_script(g.root_s, expand_script_tokens(it->second, g.ext_deps),
                           truncate_logs);
     }
     return 0;
 }
 
-// --- V11: compdb — the LSP contract on demand --------------------------------
+// --- Compdb — the LSP contract on demand --------------------------------
 //
 // The lenient contract (same as cmd_install): the first non-flag token is the
 // manifest path; --link places a root-relative symlink at the project root
 // (the universal clangd/VS Code/Neovim convention; the DB FILENAME is law).
 int cmd_compdb(int argc, char** argv) {
-    // V14-R2: the axis is stripped first — --target is a known citizen
+    // The axis is stripped first — --target is a known citizen
     // here, not an "unknown flag".
     std::vector<std::string> args;
     args.reserve(static_cast<size_t>(argc));
@@ -2877,7 +2844,7 @@ int cmd_compdb(int argc, char** argv) {
     return 0;
 }
 
-// --- V20-R1: export — the IDE doorway ---------------------------------------
+// --- Export — the IDE doorway ---------------------------------------
 //
 // `vcpm export <ide> --out <dir>` lowers the RESOLVED graph into the
 // canonical deterministic JSON IR at <dir>/export-ir.json AND renders the
@@ -2892,7 +2859,7 @@ int cmd_compdb(int argc, char** argv) {
 // --target).
 
 int cmd_export(int argc, char** argv) {
-    // V14-R2: the axis is stripped first — --target is a known citizen
+    // The axis is stripped first — --target is a known citizen
     // here, not an "unknown flag".
     std::vector<std::string> args;
     args.reserve(static_cast<size_t>(argc));
@@ -3076,7 +3043,7 @@ int cmd_export(int argc, char** argv) {
     return 0;
 }
 
-// --- V18-R2: init — the zero-friction scaffold -------------------------------
+// --- Init — the zero-friction scaffold -------------------------------
 //
 // `vcpm init [--app|--lib]` scaffolds an idiomatic, immediately buildable
 // project in the CURRENT directory: vcpm.json + src/main.cpp +
@@ -3144,7 +3111,7 @@ int cmd_init(int argc, char** argv) {
     // a lib + a tests target that LINKS it (the in-project lib channel —
     // the array form of "deps"), a test script. Both: the smoke test
     // proves the lifecycle (app: trivially true; lib: it calls the lib).
-    // The test script names .build/bin/test_smoke per the V7 law: a test
+    // The test script names .build/bin/test_smoke per the law: a test
     // target with glob src expands PER FILE — every source becomes its own
     // standalone binary named after its stem (the re-glob IS the feature).
     const std::string manifest =
@@ -3239,7 +3206,7 @@ int cmd_init(int argc, char** argv) {
     return 0;
 }
 
-// --- V18-R3: package — the release archive ------------------------------------
+// --- Package — the release archive ------------------------------------
 //
 // `vcpm package [--format tar.zst|zip] [--prefix <dir>] [vcpm.json]` bundles
 // the STAGED install tree into a distributable archive. The receipt
@@ -3320,7 +3287,7 @@ int cmd_package(int argc, char** argv) {
     if (!vr.ok) return print_diagnostics(manifest, vr.errors);
     const std::string& name = vr.manifest.name;
 
-    // THE RECEIPT — the V12 staging truth. Absent: honest death naming the
+    // THE RECEIPT — the staging truth. Absent: honest death naming the
     // path (the install-first pointer, not a mystery).
     const fs::path receipt_path =
         fs::path(prefix) / "share" / name / ".vcpm-receipt.json";
@@ -3442,7 +3409,7 @@ int cmd_package(int argc, char** argv) {
 } // namespace
 
 int main(int argc, char** argv) {
-    // V16-R1: --system-deps — the distro-mode switch, stripped BEFORE verb
+    // --system-deps — the distro-mode switch, stripped BEFORE verb
     // dispatch (the target axis's strip-first law, one octave up): every
     // verb that generates a build graph rides ONE law. owned/kept OUTLIVE
     // the strip: argv points into owned for the whole of main.
@@ -3508,7 +3475,7 @@ int main(int argc, char** argv) {
             g_sanitize = v;
             continue;
         }
-        // V17-R6: the per-invocation build flags — boolean, no value (the
+        // The per-invocation build flags — boolean, no value (the
         // --respect-env / --offline shape). Stripped HERE, before verb
         // dispatch: every verb that generates a graph rides ONE law.
         if (a == "--lto") {
@@ -3547,7 +3514,7 @@ int main(int argc, char** argv) {
         }
         owned.push_back(std::move(a));
     }
-    // V16-R4: the pairing law — a vendor dir means NOTHING online (the
+    // The pairing law — a vendor dir means NOTHING online (the
     // online channel ignores it, and a silent ignore is a lie). --offline
     // alone IS legal (vcpm test --offline): the death names the pairing
     // only when a git dep actually needs a vendored source.
@@ -3556,7 +3523,7 @@ int main(int argc, char** argv) {
                    stderr);
         return 1;
     }
-    // V16-R2: the AMBIENT TWIN — VCPM_DISTRO_MODE=1 is the switch without
+    // The AMBIENT TWIN — VCPM_DISTRO_MODE=1 is the switch without
     // the flag: sandboxed buildds cannot rewrite argv, but they own the env.
     if (const char* dm = std::getenv("VCPM_DISTRO_MODE");
         dm != nullptr && std::string(dm) == "1")
@@ -3597,7 +3564,7 @@ int main(int argc, char** argv) {
     if (verb == "build") return execute(argc - 2, argv + 2, nullptr, false);
     if (verb == "test") return cmd_test(argc - 2, argv + 2);
     if (verb == "run") {
-        // V9: the disambiguation law (same rule as `vcpm test`): a file
+        // The disambiguation law (same rule as `vcpm test`): a file
         // argument IS the manifest path; a non-file argument is a script
         // NAME — `vcpm run <name>` runs any declared script (npm's `npm run`
         // lineage). Built-in verbs always win over same-named scripts; this

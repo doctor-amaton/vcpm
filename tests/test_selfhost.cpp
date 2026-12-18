@@ -1,4 +1,4 @@
-// tests/test_selfhost.cpp — the V9 contract: scripts polish (R1), then
+// tests/test_selfhost.cpp — the contract: scripts polish (R1), then
 // self-hosting (R2).
 //
 // The laws pinned here (MILESTONES.md V9, AGENTS.md invariants):
@@ -18,7 +18,7 @@
 //      success). Tests never lie about failure, and neither does the CLI.
 //   4. ENV SUBSTITUTION — script strings substitute {deps_inc} and
 //      {deps_lib} with the RESOLVED dep flags (pkg-config --cflags/--libs,
-//      the V3 law: flags from pkg-config, never filename archaeology). Order
+//      the law: flags from pkg-config, never filename archaeology). Order
 //      is dep-NAME sorted (the manifest model is a std::map — determinism is
 //      a law, not insertion order). No deps -> the tokens substitute to the
 //      empty string (they vanish, they do not linger). Unknown {tokens} pass
@@ -220,7 +220,7 @@ static void test_custom_script_verbs() {
 // ---------------------------------------------------------------------------
 
 // A fabricated vcpkg-channel install: two deps whose .pc files live under
-// .dependencies/installed/<triplet>/lib/pkgconfig — the V3 layout, the V3
+// .dependencies/installed/<triplet>/lib/pkgconfig — the layout, the V3
 // resolution path. The dep names are deliberately NOT in alphabetical order
 // (zeta/alpha): the substitution order must be NAME-sorted (the manifest
 // model is a std::map), never insertion order.
@@ -235,7 +235,7 @@ static std::string make_subst_root(const std::string& name,
         write_file(pcdir + "/" + dep + ".pc",
                    "prefix=" + prefix + "\n" +
                        "Name: " + dep + "\n" +
-                       "Description: fake dep for the V9 substitution tests\n" +
+                       "Description: fake dep for the substitution tests\n" +
                        "Version: 1.0.0\n" +
                        "Cflags: -I${prefix}/include\n" +
                        "Libs: -L${prefix}/lib -l" + dep + "\n");
@@ -246,7 +246,7 @@ static std::string make_subst_root(const std::string& name,
 static void test_deps_token_substitution() {
     // Scripts-only fixture: zero targets, so the build is a no-op and the
     // substitution is the only thing under test. (The verbs fixture covers
-    // build-first; link-line dep flags are the V3 contract, pinned there.)
+    // build-first; link-line dep flags are the contract, pinned there.)
     const std::string root = make_subst_root(
         "subst",
         R"JSON({
@@ -331,7 +331,7 @@ static void test_deps_token_substitution_empty() {
 }
 
 // ---------------------------------------------------------------------------
-// 3. the defines schema field (V9-R2): meaning in, flags out. Top-level
+// 3. the defines schema field : meaning in, flags out. Top-level
 //    "defines" is an array of strings; every entry rides EVERY app/lib/test
 //    compile edge as -D<entry> (gcc family) — and NEVER a custom target (a
 //    custom command is the user's own command line; vcpm imposes nothing).
@@ -459,11 +459,11 @@ static void test_defines_reach_compile_edges() {
 }
 
 // ---------------------------------------------------------------------------
-// 4. self-hosting (V9-R2): the repo-root vcpm.json builds vcpm with vcpm.
+// 4. self-hosting : the repo-root vcpm.json builds vcpm with vcpm.
 //    The proof ladder: the manifest validates -> `vcpm build` lands
 //    .build/bin/vcpm + .build/bin/vcpm-plugin-glsl -> the self-built CLI
 //    works (--help, validate) -> a rebuild is a clean no-op -> the self-built
-//    CLI passes the V1 contract suite (the deepest automatic proof).
+//    CLI passes the contract suite (the deepest automatic proof).
 // ---------------------------------------------------------------------------
 
 static void test_self_hosting() {
@@ -518,14 +518,14 @@ static void test_self_hosting() {
     auto b2 = run(cd + g_vcpm + " build");
     CHECK_MSG(b2.code == 0, "a rebuild is a clean no-op");
 
-    // 4e: the self-built CLI passes the V1 contract suite — the binary vcpm
+    // 4e: the self-built CLI passes the contract suite — the binary vcpm
     //     built passes the manifest law. (test_v1 has no recursion vector:
     //     its fixtures are all /tmp-local.)
     if (file_exists(root + "/.build/bin/test_manifest")) {
         auto t = run("cd " + root +
                      " && ./.build/bin/test_manifest ./.build/bin/vcpm");
         CHECK_MSG(t.code == 0,
-                  "the self-built CLI passes the V1 suite: " + t.out);
+                  "the self-built CLI passes the suite: " + t.out);
     }
 }
 

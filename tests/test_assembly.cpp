@@ -1,10 +1,10 @@
 // tests/test_assembly.cpp — V19: first-class assembly support.
 //
-// THE GAS CHANNELS (V19-R1): a target's sources classify by extension into
+// THE GAS CHANNELS : a target's sources classify by extension into
 // dedicated channels — `.s` (pure GAS) rides rule `as` (the C++ driver's
 // `-x assembler`; NO preprocessor, so NO -I/-D and NO depfile — the
 // assembler reads no included files), `.S` (preprocessed GAS) rides rule
-// `as_cpp` (`-x assembler-with-cpp`: the V15 generated config + the
+// `as_cpp` (`-x assembler-with-cpp`: the generated config + the
 // project's -I/-D ride, and the depfile invariant is baked in — -MMD -MF,
 // deps = gcc — so #include edits trigger incremental REASSEMBLY).
 // `asmFlags` ride the asm edges (pure: alone; preprocessed: after the
@@ -17,7 +17,7 @@
 // enter compile_commands.json (pinned, not hoped): clangd never chokes on
 // a non-C-driver invocation.
 //
-// THE NASM CHANNEL (V19-R2): `.asm` rides rule `nasm` — the probed nasm,
+// THE NASM CHANNEL : `.asm` rides rule `nasm` — the probed nasm,
 // `-f $nasm_format` per edge (the target's "nasmFormat" override wins; the
 // ACTIVE triple infers the fallback: x86_64+linux → elf64, +windows →
 // win64, +apple → macho64; i*86 → win32/elf32). The depfile is nasm's OWN
@@ -93,7 +93,7 @@ static void test_gas_channels() {
     fs::remove_all(root);
     unsetenv("VCPM_TARGET"); // hermetic
 
-    // The fixture: a C++ app mixing BOTH asm channels with the V15 probes
+    // The fixture: a C++ app mixing BOTH asm channels with the probes
     // channel — fast_add.S consumes the generated vcpm_config.h (the probe
     // verdict flows INTO assembly) and a local .inc header (the depfile's
     // prey). pure.s is pure GAS: no preprocessor, no includes.

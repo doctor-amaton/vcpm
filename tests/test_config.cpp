@@ -17,7 +17,7 @@
 //   2. CLOSED MEMBERS — each entry maps a key to {env, prompt, type,
 //      required?, default?}. An unknown member dies at parse, naming itself.
 //   3. CLOSED TYPE ENUM — type is exactly path | string | bool. Anything else
-//      dies at parse; the diagnostic TEACHES the enum (the V1 enum-law's own
+//      dies at parse; the diagnostic TEACHES the enum (the enum-law's own
 //      posture: the message lists the legal values).
 //   4. REQUIRED MEMBERS — env, prompt, type are required; required/default are
 //      optional. A missing required member dies at parse, naming itself.
@@ -193,7 +193,7 @@ static void test_config_rejects_entry_not_object() {
 }
 
 // ---------------------------------------------------------------------------
-// V24-R2: the resolution loader — env > .vcpmrc > default > fail-fast
+// The resolution loader — env > .vcpmrc > default > fail-fast
 // ---------------------------------------------------------------------------
 //
 // The loader is ONE shared function (the Commander's stone tablet): the
@@ -505,7 +505,7 @@ static void test_resolve_empty_rc_is_honest_degrade() {
 }
 
 // ---------------------------------------------------------------------------
-// V24-R3: the interactive prompt + .gitignore hygiene
+// The interactive prompt + .gitignore hygiene
 // ---------------------------------------------------------------------------
 //
 // The loader's terminal step grows a prompt injection — the SAME injected-
@@ -785,7 +785,7 @@ static void test_resolve_prompt_round_trip() {
 }
 
 // ---------------------------------------------------------------------------
-// V24-R4: CI safety — the prompt is a TTY privilege
+// CI safety — the prompt is a TTY privilege
 // ---------------------------------------------------------------------------
 //
 // When stdin is not a TTY, CI is set (ANY non-empty value — CI=1, CI=true,

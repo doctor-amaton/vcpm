@@ -25,7 +25,7 @@
 //     link/solink/custom_*): charset [A-Za-z0-9_-]+, no shadowing;
 //   - strings crossing the wire carry no CR/LF (a newline in a rule command
 //     would silently re-shape build.ninja — that is the mystery class we kill);
-//   - plugin system_dependencies obey the V6 knowledge table: an unknown
+//   - plugin system_dependencies obey the knowledge table: an unknown
 //     capability dies naming the offender.
 
 #pragma once
@@ -264,7 +264,7 @@ struct payload_opts {
     int optimize_level = -1;                 // -1 → JSON null (honesty)
     std::vector<std::string> dep_cflags;    // raw pkg-config cflags strings
     std::vector<std::string> dep_libs;      // raw pkg-config libs strings
-    // V24-R7: the resolved config's env values (env-var name → resolved
+    // The resolved config's env values (env-var name → resolved
     // value), overlaid onto context.env. The caller resolves NON-
     // INTERACTIVELY (env > .vcpmrc > default); the process env wins where
     // they collide, so the overlay is a no-op on a live env var.
@@ -279,7 +279,7 @@ inline nlohmann::json build_payload(const payload_opts& opts) {
         if (eq == std::string::npos) continue; // malformed; honesty: skip
         env[entry.substr(0, eq)] = entry.substr(eq + 1);
     }
-    // V24-R7: the resolved config feeds context.env — a declared config
+    // The resolved config feeds context.env — a declared config
     // entry's env var, answered by .vcpmrc (or env/default), rides the
     // payload. The process env wins where they collide (resolve already
     // consulted env first, so the overlay is a no-op on a live var).
@@ -728,7 +728,7 @@ inline bool validate_response(const std::string& plugin_name,
         }
     }
 
-    // system_dependencies: optional array of strings, obeying the V6 knowledge
+    // system_dependencies: optional array of strings, obeying the knowledge
     // table — the capability names live there and NOWHERE else.
     if (resp.contains("system_dependencies")) {
         if (!resp["system_dependencies"].is_array()) {

@@ -22,7 +22,7 @@
 //      converge path rides the dir the fresh resolution consumed — the
 //      cache path would not exist offline).
 //
-// The fixtures are LOCAL git remotes (file:// — no network, the V13 idiom).
+// The fixtures are LOCAL git remotes (file:// — no network, the idiom).
 // Magic numbers are evidence: every literal is a claim.
 
 #include "harness.hpp"
@@ -154,7 +154,7 @@ static fixture make_fixture() {
   "deps": {"lib-core": {"git": "FILECORE", "tag": "v1"}}
 })JSON");
     // The url is substituted after the remote exists (the fixture builds the
-    // remotes first, then rewrites the placeholder — the V13 idiom).
+    // remotes first, then rewrites the placeholder — the idiom).
     std::string la = read_file(liba + "/vcpm.json");
     const size_t pos = la.find("FILECORE");
     la.replace(pos, 8, "file://" + core);

@@ -21,7 +21,7 @@
 //      (or, per the ledgered ruling, VCPM_PREFIX env — pinned in R2 with
 //      uninstall/RPATH). A manifest WITHOUT an install block asked to
 //      stage is an honest error, never a silent no-op. Bare `vcpm install`
-//      keeps its deps-only contract (the V3/V5/V6/V10 suites prove it).
+//      keeps its deps-only contract (the suites prove it).
 //   5. DRY RUN — `--dry-run` announces, writes NOTHING: no files, no
 //      receipt, no prefix tree. Zero side effects, verifiable.
 //   6. IDENTITY — staged app/lib bytes are IDENTICAL to .build/bin bytes

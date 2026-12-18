@@ -1,4 +1,4 @@
-// tests/test_ninja.cpp — the V2 contract: manifest → build.ninja → real builds.
+// tests/test_ninja.cpp — the contract: manifest → build.ninja → real builds.
 //
 // The laws pinned here (MILESTONES.md V2, AGENTS.md invariants):
 //
@@ -478,7 +478,7 @@ static void test_emit_output_paths() {
     auto r = emit_fixture(k_manifest_static, root, gcc_toolchain());
     CHECK(r.ok);
     CHECK_MSG(r.text.find(".build/bin/demo") != std::string::npos, "app binary path");
-    // V7: a glob-src test target expands PER FILE — the binary is named after
+    // A glob-src test target expands PER FILE — the binary is named after
     // the source stem (tests/add_test.cpp → add_test), not the target name.
     CHECK_MSG(r.text.find(".build/bin/add_test") != std::string::npos,
               "per-file test binary path (stem-named)");

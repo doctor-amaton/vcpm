@@ -17,7 +17,7 @@
 // SCOPE OF R1: the built-in compile channels (app/lib/test). Custom
 // targets (customCommands), plugin targets, and the ext-dep flag lowering
 // (libDirs/libs — pkg-config's flags are a STRING channel; parsing them
-// would be filename archaeology, the V3 law's forbidden class) are
+// would be filename archaeology, the law's forbidden class) are
 // ledgered-not-built.
 #pragma once
 
@@ -86,7 +86,7 @@ inline std::string xcode_id(const std::string& scoped) {
 
 // THE SOURCE GROUPING — the extension picks the group (the emitter's
 // channel law, one octave over): cxx (.cpp/.cxx/.cc/.c++), cc (.c), asm
-// (.s/.S/.asm — the V19 channels), headers (.h/.hpp/.hh/.hxx). An unknown
+// (.s/.S/.asm — the channels), headers (.h/.hpp/.hh/.hxx). An unknown
 // extension lands in NO group — the honest gap (R1), never a fabricated
 // one. Empty return = ungrouped.
 inline std::string source_group(const std::string& path) {
@@ -226,7 +226,7 @@ inline nlohmann::json lower(const manifest::model& m, const fs::path& root,
 
         tj["systemLibs"] = to_json_array(std::set<std::string>(
             t.system_libs.begin(), t.system_libs.end()));
-        // V22-R6: the export allowlist rides the IR — the IDE/PRX
+        // The export allowlist rides the IR — the IDE/PRX
         // generators consume the SAME single source of truth the emitter
         // does (sorted + deduped, the determinism law).
         tj["exports"] = to_json_array(std::set<std::string>(

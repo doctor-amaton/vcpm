@@ -1,4 +1,4 @@
-// tests/test_sysdeps.cpp — the V6 contract: vcpkg hides OS prerequisites,
+// tests/test_sysdeps.cpp — the contract: vcpkg hides OS prerequisites,
 // vcpm sees through the resolved graph.
 //
 // WHY THIS EXISTS (Commander's doctrine, 2026-12-13): vcpkg intentionally does

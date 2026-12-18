@@ -126,7 +126,7 @@ static size_t count_occurrences(const std::string& hay,
 //                   root-level lib-core declaration (the authority test).
 //
 // The pins: "" = unpinned, otherwise a tag name. The remotes are NON-BARE
-// repos (the V13 idiom): file:// cloning needs no network.
+// repos (the idiom): file:// cloning needs no network.
 // ---------------------------------------------------------------------------
 
 struct fixture {

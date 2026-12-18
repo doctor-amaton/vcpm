@@ -45,7 +45,7 @@ struct profile {
     std::string sysroot;
     std::vector<std::string> cflags;
     std::vector<std::string> ldflags;
-    std::string emulator;         // V14-R5: run/test launch prefix
+    std::string emulator;         // Run/test launch prefix
     std::string run_artifact_ext;
 };
 
@@ -131,7 +131,7 @@ inline const std::vector<std::string>& builtin_triple_names() {
     return names;
 }
 
-// V22-R1: THE ENV-EXPANSION LAW — the Commander's ruling (2026-12-15): the
+// THE ENV-EXPANSION LAW — the Commander's ruling (2026-12-15): the
 // USER installs the SDK; the maintainer READS the environment variable and
 // passes it along to whoever needs it, without polluting the PATH. A
 // toolchain profile's string fields carry "$VAR" / "${VAR}" references
@@ -217,7 +217,7 @@ inline parse_result parse_profile_text(std::string_view text,
                             "\" must be a string");
             return;
         }
-        // V22-R1: the env-expansion law — "$VAR" / "${VAR}" expand against
+        // The env-expansion law — "$VAR" / "${VAR}" expand against
         // the environment HERE, at parse time; unset = honest death naming
         // the variable (the position is the field's own).
         std::string s;
@@ -263,7 +263,7 @@ inline parse_result parse_profile_text(std::string_view text,
                 diagnose(el, "field \"" + std::string(field) +
                                 "\" entries must be strings");
             } else {
-                // V22-R1: the array channel expands the same law.
+                // The array channel expands the same law.
                 std::string s;
                 if (!expand_env(el.get<std::string>(), s,
                                 [&](const std::string& name) {
@@ -315,7 +315,7 @@ inline parse_result parse_profile_text(std::string_view text,
     if (pr.prof.triple.empty())
         diagnose(v, "toolchain file must declare a non-empty \"triple\" "
                     "(it names the .build/<triple>/ layout)");
-    // V14-R3: the triple names a DIRECTORY (.build/<triple>/), so it is a
+    // The triple names a DIRECTORY (.build/<triple>/), so it is a
     // single path component by law — slashes and leading dots (escape
     // vectors) die at parse, naming the offending triple.
     if (!pr.prof.triple.empty() &&
@@ -325,7 +325,7 @@ inline parse_result parse_profile_text(std::string_view text,
                         "\" must be a single path component (no \"/\", no "
                         "leading \".\") — it names the .build/<triple>/ "
                         "layout, and the layout refuses escapes");
-    // V14-R4: vcpkg_triplet names a directory under vcpkg_installed/ —
+    // Vcpkg_triplet names a directory under vcpkg_installed/ —
     // the same law as the triple: single path component, no escapes.
     if (!pr.prof.vcpkg_triplet.empty() &&
         (pr.prof.vcpkg_triplet.find('/') != std::string::npos ||

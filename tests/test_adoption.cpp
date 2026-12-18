@@ -7,7 +7,7 @@
 // tree rides every compile+link edge. CMakeLists.txt is NEVER parsed; the
 // dep is isolated completely from the root build.ninja DAG.
 //
-// `vcpm init` (V18-R2): the zero-friction scaffold — vcpm.json (app or
+// `vcpm init` : the zero-friction scaffold — vcpm.json (app or
 // --lib) + src/main.cpp + tests/test_smoke.cpp + .clangd (CompilationDatabase:
 // .build). The scaffold builds, runs, and tests out of the box; a second
 // init refuses; the flags are mutually exclusive.
@@ -374,9 +374,9 @@ static void test_init() {
     fs::remove_all(xroot);
 }
 
-// `vcpm package` (V18-R3): the release archive. `vcpm package
+// `vcpm package` : the release archive. `vcpm package
 // [--format tar.zst|zip] [--prefix <dir>]` reads the install receipt
-// (<prefix>/share/<name>/.vcpm-receipt.json — the V12 staging truth),
+// (<prefix>/share/<name>/.vcpm-receipt.json — the staging truth),
 // VERIFIES every listed file (existence + SHA-256 — the receipt is the
 // manifest of record, a mismatch dies naming the file), and bundles the
 // verified tree (receipt included — self-describing) into

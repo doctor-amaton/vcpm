@@ -25,7 +25,7 @@
 //      Deleting the checkout re-resolves from the remote.
 //   5. ONE NAMESPACE — a git dep's lib colliding with a root target dies
 //      "claimed", exactly like the path-dep law (test_path_deps).
-//   6. THE RESOLUTION BOUNDARY — registry-kind deps RESOLVE (V13-R3): a
+//   6. THE RESOLUTION BOUNDARY — registry-kind deps RESOLVE : a
 //      vcpm-git registry composes base + "/" + package into the wire url and
 //      the dep is rewritten IN PLACE to git kind, so laws 1–5 apply
 //      unchanged; the lock's evidence key is the MANIFEST key, never the
@@ -462,7 +462,7 @@ static void test_validate_stays_pure_git() {
 
 static void test_git_only_install_never_touches_vcpkg() {
     // Hermetic PATH: git present, vcpkg absent. A git-only project installs
-    // without ever consulting vcpkg — the V13-R1 channel-separation law,
+    // without ever consulting vcpkg — the channel-separation law,
     // extended to the git channel.
     const fixture f = make_fixture(R"({"gitdep": {"git": "@GIT_URL@"}})");
     if (f.tmp.empty()) return;
@@ -554,7 +554,7 @@ static void test_registry_kind_resolves_via_composed_url() {
 
 static void test_git_dep_vcpkg_channel_flows_through_guard() {
     // The git dep declares a vcpkg-channel dep of its own. The root build
-    // must flow it through the V3 resolution guard: pre-install, that guard
+    // must flow it through the resolution guard: pre-install, that guard
     // says "nothing is installed; run `vcpm install` first" — the same law
     // the path-dep channel flows.
     const fixture f = make_fixture(R"({"gitdep": {"git": "@GIT_URL@"}})");
@@ -571,7 +571,7 @@ static void test_git_dep_vcpkg_channel_flows_through_guard() {
     gitx(f.remote, "commit -q -m vcpkg-channel-dep");
     // NOTE: the new commit moves HEAD; the manifest is unpinned, but the
     // LOCK does not exist yet, so the cache law records local HEAD. The
-    // build must die at the V3 guard BEFORE any of that matters: pre-install,
+    // build must die at the guard BEFORE any of that matters: pre-install,
     // the guard is the honest answer.
     auto b = run(g_vcpm + " build " + f.root_manifest);
     CHECK_MSG(b.code != 0, "pre-install build dies at the guard");

@@ -1,4 +1,4 @@
-// src/vcpm/ninja.hpp — the V2 emitter: PURE FUNCTION manifest → build.ninja.
+// src/vcpm/ninja.hpp — the emitter: PURE FUNCTION manifest → build.ninja.
 //
 // Every dimension of the generated text traces to a manifest field or a
 // toolchain probe. No product knowledge: app/lib/test/custom are four generic
@@ -8,7 +8,7 @@
 //   <build_dir>/obj/<target>/<source-path-with-.o>  one object per source
 //   <build_dir>/bin/<name>                          app/test executables
 //   <build_dir>/bin/lib<name>.a | lib<name>.so       lib targets
-// V14-R3: build_dir is a parameter — ".build" natively, ".build/<triple>"
+// Build_dir is a parameter — ".build" natively, ".build/<triple>"
 // under the target axis, so native and cross caches never clobber.
 //   build all: phony ...                            default edge, sorted
 //
@@ -36,14 +36,14 @@ namespace fs = std::filesystem;
 
 struct toolchain {
     std::string family; // "gcc" | "clang" | "msvc"
-    // V22: the C channel — .c sources ride THIS (extension-based compiler
+    // The C channel — .c sources ride THIS (extension-based compiler
     // selection, the Commander's ruling 2026-12-15). Empty = rule cc borrows
     // cxx (cl.exe compiles C natively; a cc-only profile already made
     // cxx = cc — the documented fallback, the probe stays honest).
     std::string cc;
     std::string cxx; // compiler command (e.g. g++, clang++, cl.exe)
     std::string ar;  // archiver command (e.g. ar, lib.exe)
-    // V14-R3: the TARGET toolchain's own flags — appended LAST to the
+    // The TARGET toolchain's own flags — appended LAST to the
     // compile/link command lines (target-specific augments semantics; the
     // append order is the documented law). Empty for the native probe.
     std::vector<std::string> cflags;
@@ -54,14 +54,14 @@ struct result {
     bool ok = false;
     std::string text;                // the build.ninja contents, iff ok
     std::vector<std::string> errors; // human diagnostics, empty iff ok
-    // V7: root-relative paths of every test binary the plan produced (one per
+    // Root-relative paths of every test binary the plan produced (one per
     // expanded file for glob-src test targets; one per target otherwise). The
     // CLI's `vcpm test <pattern>` filters THESE, never the disk: selection is
     // manifest-driven, never filename archaeology.
     std::vector<std::string> test_outputs;
 };
 
-// V3: one entry per top-level vcpkg dep, resolved through pkg-config at
+// One entry per top-level vcpkg dep, resolved through pkg-config at
 // generation time (main.cpp owns the resolution; the emitter embeds verbatim).
 // Semantics in, flags out: the manifest declares meaning; pkg-config answers.
 struct external_dep_flags {
@@ -88,7 +88,7 @@ inline std::string warnings_flag(const manifest::model& m, const toolchain& tc) 
     return tc.family == "msvc" ? "/W4" : "-Wall -Wextra";
 }
 
-// V22-R5: the flag for ONE optimization level — the per-target channel and the
+// The flag for ONE optimization level — the per-target channel and the
 // global channel share this single translation (semantics in, flags out; one
 // table, two callers). level < 0 = absent (the toolchain's default stands).
 inline std::string opt_flag_for_level(int level, const toolchain& tc) {
@@ -102,7 +102,7 @@ inline std::string optimize_flag(const manifest::model& m, const toolchain& tc) 
     return opt_flag_for_level(m.optimize, tc);
 }
 
-// V22-R6: THE EXPORT MAP'S JURISDICTION — one table, two callers (the
+// THE EXPORT MAP'S JURISDICTION — one table, two callers (the
 // emitter's solink wiring and main.cpp's content-diff writer): the map's
 // extension per the ACTIVE platform. The msvc branch is plumbing for the
 // future msvc rung (no msvc box to probe on this machine — the same
@@ -116,7 +116,7 @@ inline std::string export_map_ext(const toolchain& tc,
     return ".ver";
 }
 
-// V22-R6: the link flag that CONSUMES the map (semantics in, flags out —
+// The link flag that CONSUMES the map (semantics in, flags out —
 // the manifest declares the allowlist, the emitter translates it into the
 // platform's own vocabulary). Comma form, no space: ninja's grammar keeps
 // the flag one token.
@@ -129,7 +129,7 @@ inline std::string export_map_flag(const toolchain& tc,
     return "-Wl,--version-script," + path;
 }
 
-// V17-R4: the profile translates MEANING to flags — the Commander's ruling,
+// The profile translates MEANING to flags — the Commander's ruling,
 // verbatim: debug→-O0 -g, release→-O3 -DNDEBUG, relwithdebinfo→-O2 -g,
 // size→-Os. The msvc branch is plumbing for a future msvc rung (no msvc box
 // to probe on this machine — the same documented gap the pkg-config flag
@@ -160,7 +160,7 @@ using vcpm::glob::glob_expand;
 using vcpm::glob::has_magic;
 
 // "src/mathlib/add.cpp" → "<build_dir>/obj/mathlib/src/mathlib/add.o"
-// V14-R3: build_dir is the caller's law (".build" | ".build/<triple>");
+// Build_dir is the caller's law (".build" | ".build/<triple>");
 // the emitter joins, never invents.
 inline std::string object_path(const std::string& target_name,
                                const std::string& source_rel,
@@ -180,7 +180,7 @@ inline std::string join(const std::vector<std::string>& parts) {
     return s;
 }
 
-// V17-R5: the module interface NAME — scan `export module <ident>` from the
+// The module interface NAME — scan `export module <ident>` from the
 // source (TOTAL: an unreadable file or a missing declaration falls back to
 // the source stem; the compiler is the honest judge for malformed input —
 // the emitter never throws). The name drives clang's explicit -fmodule-file
@@ -323,7 +323,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
     struct plan {
         const manifest::target* tgt;
         std::vector<std::string> sources; // compiled sources, sorted
-        std::vector<std::string> modules; // V17-R5: module interfaces, sorted
+        std::vector<std::string> modules; // Module interfaces, sorted
         std::string output;                // compiled single output; empty custom
         std::vector<std::string> inputs;   // custom: expanded concrete inputs
         std::vector<custom_edge> edges;    // custom: the edges to emit
@@ -342,7 +342,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
     std::map<std::string, std::vector<std::string>> output_claimants;
     for (const auto& tgt : m.targets) {
         plan p{&tgt, {}, {}, {}, {}, {}, {}, false, false};
-        // V8: plugin-type targets take NO built-in planning path — the plan is
+        // Plugin-type targets take NO built-in planning path — the plan is
         // the plugin's validated response. target_outputs still keys them, so
         // `after` wiring, the collision scan, and `all` see them exactly like
         // compiled targets (law 5: AFTER IS UNIVERSAL).
@@ -371,7 +371,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         }
         if (tgt.type == "custom") {
             // Inputs: magic patterns expand at generation time (zero-match is an
-            // error naming the pattern — the V2 law, extended to custom); literal
+            // error naming the pattern — the law, extended to custom); literal
             // paths pass through with NO existence requirement, because they may
             // be generated by another target and ninja wires that dep edge.
             for (const auto& pattern : tgt.inputs) {
@@ -458,7 +458,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         std::sort(p.sources.begin(), p.sources.end());
         p.sources.erase(std::unique(p.sources.begin(), p.sources.end()),
                         p.sources.end());
-        // V19-R1: THE ASM CHANNEL'S HONEST DEATHS — at generation time,
+        // THE ASM CHANNEL'S HONEST DEATHS — at generation time,
         // never a ninja mystery: msvc has no GAS; unity batches C++
         // translation units (an asm source is not one); a modules target is
         // depfile-free (the .S channel's depfile law NEEDS the depfile).
@@ -486,7 +486,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                                "\": asm sources ride the depfile channel; a"
                                " modules target is depfile-free");
         }
-        // V17-R5: THE MODULES CHANNEL — interfaces ride the SAME glob
+        // THE MODULES CHANNEL — interfaces ride the SAME glob
         // channel as src (same expansion, same determinism: sorted, deduped).
         // An empty modules array is FINE (no interfaces — not an error, unlike
         // src); a DECLARED pattern that matches nothing dies naming it (the
@@ -584,13 +584,13 @@ inline result emit(const manifest::model& m, const toolchain& tc,
 
     const std::string std_f = detail::std_flag(m, tc);
     const std::string warn_f = detail::warnings_flag(m, tc);
-    // V17-R4: the profile and optimize are mutually exclusive at parse —
+    // The profile and optimize are mutually exclusive at parse —
     // the emitter picks the channel that is live, never both.
     const std::string opt_f = m.profile.empty()
                                   ? detail::optimize_flag(m, tc)
                                   : detail::profile_flag(m, tc);
 
-    // V3: external (vcpkg) dep flags, resolved by main.cpp through pkg-config
+    // External (vcpkg) dep flags, resolved by main.cpp through pkg-config
     // and baked in verbatim. std::map iterates sorted by dep name, so the
     // bake order is deterministic. GCC family only: -I/-L/-l is a gcc-world
     // dialect; the MSVC branch is a documented gap (pkg-config flag shapes
@@ -613,7 +613,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         std::string cmd = tc.cxx + " $cppflags";
         if (!warn_f.empty()) cmd += " " + warn_f;
         cmd += " " + std_f;
-        // V14-R3: the target toolchain's own cflags ride LAST — target-
+        // The target toolchain's own cflags ride LAST — target-
         // specific augments semantics; the order is the documented law.
         if (!tc.cflags.empty()) cmd += " " + detail::join(tc.cflags);
         if (msvc)
@@ -631,7 +631,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
     }
     text += "\n";
 
-    // V22: rule cc — THE C CHANNEL. IDENTICAL to rule cxx EXCEPT: it rides
+    // Rule cc — THE C CHANNEL. IDENTICAL to rule cxx EXCEPT: it rides
     // tc.cc (the C compiler) and carries NO std_f — the manifest's std is a
     // C++ standard (-std=c++20 / /std:c++20) and must NEVER poison a C TU
     // (gcc's C dialect is the compiler's own default; a "cStd" field lands
@@ -661,7 +661,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
     }
     text += "\n";
 
-    // V17-R5: rule cxx_mod — the MODULE-CHANNEL compile rule. IDENTICAL to
+    // Rule cxx_mod — the MODULE-CHANNEL compile rule. IDENTICAL to
     // rule cxx EXCEPT it carries NO depfile. The probed reason: GCC/clang's
     // -MMD depfile for module code carries syntax that breaks ninja's
     // `deps = gcc` parser — the .gcm/.pcm appears as BOTH a target and an
@@ -689,12 +689,12 @@ inline result emit(const manifest::model& m, const toolchain& tc,
     }
     text += "\n";
 
-    // V19-R1: THE GAS CHANNELS' rules. rule as: PURE assembly — the C++
+    // THE GAS CHANNELS' rules. rule as: PURE assembly — the C++
     // driver's `-x assembler` (gcc/clang accept it through any of their
     // drivers); NO preprocessor means NO -I/-D (meaningless) and NO depfile
     // (the assembler reads no included files — a depfile would track ghosts).
     // rule as_cpp: PREPROCESSED assembly — `-x assembler-with-cpp` runs the
-    // C preprocessor (the V15 generated config + the project's -I/-D ride),
+    // C preprocessor (the generated config + the project's -I/-D ride),
     // and the depfile invariant is baked in (-MMD -MF, deps = gcc): #include
     // edits trigger incremental REASSEMBLY — the whole point of the channel.
     // msvc: the rules are NOT emitted at all — the GAS channels have no
@@ -721,7 +721,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
             text += "  deps = gcc\n";
         }
         text += "\n";
-        // V19-R2: rule nasm — the .asm channel. The format rides a PER-EDGE
+        // Rule nasm — the .asm channel. The format rides a PER-EDGE
         // variable ($nasm_format): the target's "nasmFormat" override wins,
         // the inferred triple format (main.cpp's probe) is the fallback —
         // one rule, per-edge vocabulary. The depfile is nasm's OWN (-MD:
@@ -740,7 +740,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         text += "\n";
     }
 
-    // V17-R2: THE PCH CHANNEL's rules. rule pch compiles the staged header
+    // THE PCH CHANNEL's rules. rule pch compiles the staged header
     // into a .gch (the semantic flags ride — the .gch must match the
     // consumer's vocabulary); rule copy stages the header beside it. The
     // probed discovery law: -include resolves the header FIRST, and the .gch
@@ -761,7 +761,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
     text += "  command = cp $in $out\n";
     text += "  description = COPY $out\n\n";
 
-    // V17-R3: rule unity — generates a batch's translation unit: one
+    // Rule unity — generates a batch's translation unit: one
     // #include line per source. The inputs are ROOT-relative (ninja
     // resolves them from its own cwd); the include CONTENT is relative to
     // the generated file's directory via the per-edge `unity_up` variable
@@ -791,7 +791,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         " printf '\\n'; } > $out.link.d && rm -f $out.trace");
     const std::string link_depfile_var =
         msvc ? std::string() : std::string("  depfile = $out.link.d\n");
-    // V14-R3: the profile's ldflags ride after $ldflags, before the trace
+    // The profile's ldflags ride after $ldflags, before the trace
     // suffix (shell structure preserved — the suffix is the last word).
     const std::string profile_ldflags =
         tc.ldflags.empty() ? std::string() : " " + detail::join(tc.ldflags);
@@ -803,7 +803,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
     text += link_depfile_var;
     text += "  description = LINK $out\n\n";
     text += "rule solink\n";
-    // V22-R6: the msvc branch joins $ldflags — the msvc solink edge ALREADY
+    // The msvc branch joins $ldflags — the msvc solink edge ALREADY
     // carried `ldflags =` (systemLibs, the R7 law) but the rule dropped it
     // silently: the /DEF: export map (and the system libs before it) would
     // never reach link.exe. The msvc LINK rule above has always ridden
@@ -816,7 +816,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
     text += link_depfile_var;
     text += "  description = SOLINK $out\n\n";
 
-    // V8: plugin rules — provenance comments name the plugin and the target.
+    // Plugin rules — provenance comments name the plugin and the target.
     // Defined BEFORE any edge that uses them: ninja is single-pass, rules must
     // precede use. Cross-plan dedup/conflict is already settled (merge_rules).
     for (const auto& rule : merged_rules) {
@@ -848,7 +848,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
     // cppflags per target: own include_dirs + own public_include_dirs (CMake
     // PUBLIC semantics: a target sees its own public dirs) + each declared
     // dep's public_include_dirs, in declared order. Deterministic.
-    // V17-R5: the module interface edges are emitted ONCE per target — a
+    // The module interface edges are emitted ONCE per target — a
     // per-file test target expands into N plans sharing one tgt.name, and the
     // interface object is per-target (object_path keys on tgt.name), so the
     // first plan emits the edge and the rest ride it (order-only + link).
@@ -900,25 +900,25 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                 [&](const manifest::target& c) { return c.name == dep_name; });
             if (found != m.targets.end()) add_dirs(found->public_include_dirs);
         }
-        // V3: external (vcpkg) dep cflags ride EVERY target's cppflags.
+        // External (vcpkg) dep cflags ride EVERY target's cppflags.
         if (!ext_cppflags.empty()) cppflags += " " + ext_cppflags;
-        // V15-R4: the per-target SDK lane rides THIS target's compile edge
+        // The per-target SDK lane rides THIS target's compile edge
         // only — a non-binding target's edge sees no vendor path at all. The
         // global ext_cppflags above stays the vcpkg bake (V3 law intact).
         if (!tgt.sdk_cppflags.empty()) cppflags += " " + tgt.sdk_cppflags;
-        // V9-R2: top-level defines ride EVERY app/lib/test compile edge, in
+        // Top-level defines ride EVERY app/lib/test compile edge, in
         // declaration order. Custom edges never see them — the custom branch
         // above `continue`s before this block: exclusion is structural, not
         // policed.
         for (const auto& d : m.defines)
             cppflags += (msvc ? " /D" : " -D") + d;
-        // V14: per-target defines (the when-merge channel) ride THIS target's
+        // Per-target defines (the when-merge channel) ride THIS target's
         // edges, after the global ones — declaration order within each
         // channel; the custom exclusion above applies to both.
         for (const auto& d : tgt.defines)
             cppflags += (msvc ? " /D" : " -D") + d;
 
-        // V22-R5: THE PER-TARGET OPTIMIZE — the target's own level overrides
+        // THE PER-TARGET OPTIMIZE — the target's own level overrides
         // the global channel on THIS target's compile edges; absent (-1) =
         // inherit the global channel (opt_f, which V17-R4 already resolved as
         // the mutually-exclusive optimize-or-profile winner). The rules no
@@ -937,7 +937,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
             if (!effective_opt.empty()) cppflags += " " + effective_opt;
         }
 
-        // V19-R1: the pre-PCH cppflags — the asm channel's -I/-D world. A
+        // The pre-PCH cppflags — the asm channel's -I/-D world. A
         // C++ pch -include into an asm TU is a lie (the C preprocessor
         // cannot parse C++ headers), so the as_cpp edges ride the world
         // WITHOUT it; the pure `as` edges ride no -I/-D at all (no
@@ -948,7 +948,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         std::string asm_flags_str;
         for (const auto& f : tgt.asm_flags) asm_flags_str += " " + f;
 
-        // V17-R2: THE PCH CHANNEL — the staged header + .gch edges, the
+        // THE PCH CHANNEL — the staged header + .gch edges, the
         // -include injection, and the freshness deps (the original's edits
         // flow copy -> gch -> obj). The probed mechanism: -include resolves
         // the header FIRST; the .gch is honored only beside the RESOLVED
@@ -976,7 +976,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         // (earned this rung: "cannot specify -o with -c and multiple
         // files"). Order-only gives the freshness law (a newer .gch forces
         // the rebuild) without polluting $in.
-        // V17-R5: THE MODULES CHANNEL — the interfaces compile to objects +
+        // THE MODULES CHANNEL — the interfaces compile to objects +
         // BMI side effects; the importer edges ride an ORDER-ONLY dep on the
         // interface object (the pch lesson: ninja's edge inputs ARE $in, so a
         // regular dep would hand the BMI path to the compiler as a source —
@@ -1018,7 +1018,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         // The importer edges ride cppflags + mod_extra (the -fmodule-file
         // mappings are clang-only; gcc's implicit gcm.cache needs no mapping).
         const std::string imp_cppflags = cppflags + mod_extra;
-        // V17-R5: a target WITH modules compiles on rule cxx_mod (no depfile —
+        // A target WITH modules compiles on rule cxx_mod (no depfile —
         // the module depfile's syntax breaks ninja's gcc parser); every other
         // target rides rule cxx (the depfile invariant intact).
         const std::string compile_rule =
@@ -1068,7 +1068,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         // code links into the binary — the importers reference its symbols).
         inputs.insert(inputs.end(), mod_ifaces.begin(), mod_ifaces.end());
         if (tgt.unity > 0) {
-            // V17-R3: UNITY BATCHING — the target's sources (glob-sorted,
+            // UNITY BATCHING — the target's sources (glob-sorted,
             // determinism is a law) group into consecutive chunks of
             // tgt.unity; each batch becomes ONE generated .cpp of #include
             // lines, compiled as ONE translation unit. The rule's INPUTS
@@ -1126,7 +1126,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                 const std::string obj =
                     detail::object_path(tgt.name, source, build_dir);
                 inputs.push_back(obj);
-                // V19-R1: THE SOURCE CLASSIFICATION — the extension picks
+                // THE SOURCE CLASSIFICATION — the extension picks
                 // the channel: .c -> rule cc (V22: the C compiler, the
                 // Commander's ruling), .s -> rule as (pure GAS: asmFlags
                 // alone ride, no preprocessor), .S -> rule as_cpp
@@ -1135,7 +1135,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                 // else rides the C++ channel (the depfile law intact).
                 const std::string ext = fs::path(source).extension().string();
                 if (ext == ".c") {
-                    // V22: THE C CHANNEL — .c rides rule cc (tc.cc) on the
+                    // THE C CHANNEL — .c rides rule cc (tc.cc) on the
                     // pre-pch base: the -I/-D world WITHOUT the pch -include
                     // (a C++ artifact) and WITHOUT the module machinery
                     // (modules are C++20's). The extension picks the
@@ -1161,7 +1161,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                     continue;
                 }
                 if (ext == ".asm") {
-                    // V19-R2: THE NASM CHANNEL — the per-edge format: the
+                    // THE NASM CHANNEL — the per-edge format: the
                     // target's "nasmFormat" override WINS; the inferred
                     // triple format (main.cpp's probe) is the fallback.
                     // Neither: an honest death naming both escape hatches
@@ -1202,7 +1202,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
 
         // The target edge. Link order is semantic: objects first, then dep
         // archives in declared order (-lfoo -lbar order is not cosmetic).
-        // V14-R7: a static archive has NO link step — a lib target's
+        // A static archive has NO link step — a lib target's
         // systemLibs are structurally excluded (the custom/defines precedent:
         // exclusion is structural, not policed).
         if (tgt.type == "lib" && tgt.linkage != "shared") {
@@ -1215,7 +1215,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
             // them. Undefined ninja variables expand to empty, so edges
             // without external libs are unaffected.
             //
-            // V22-R6: THE EXPORT MAP — a shared lib's declared allowlist
+            // THE EXPORT MAP — a shared lib's declared allowlist
             // rides the solink edge as BOTH a link flag and an order-only
             // dep (the V17-R2 .gch law: ordering without $in pollution —
             // ninja treats every $in token as a file the command receives;
@@ -1237,10 +1237,10 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                     : " || " + detail::join(solink_oo);
             text += "build " + p.output + ": solink " + detail::join(inputs) +
                     solink_oo_str + "\n";
-            // V14-R7: same layering as the app/test edge — external libs,
+            // Same layering as the app/test edge — external libs,
             // then the target's own systemLibs (outermost).
             std::string solink_ldflags = ext_libs;
-            // V15-R4: per-target SDK libs ride between the vcpkg world and
+            // Per-target SDK libs ride between the vcpkg world and
             // the target's own systemLibs (R7 keeps systemLibs outermost).
             if (!tgt.sdk_libs.empty())
                 solink_ldflags = solink_ldflags.empty()
@@ -1248,7 +1248,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                                     : solink_ldflags + " " + tgt.sdk_libs;
             for (const auto& lib : tgt.system_libs)
                 solink_ldflags += msvc ? (" " + lib + ".lib") : (" -l" + lib);
-            // V22-R6: the export map's flag rides LAST (the append-order
+            // The export map's flag rides LAST (the append-order
             // law — the map steers the whole link, whatever precedes it).
             if (!export_map.empty())
                 solink_ldflags +=
@@ -1295,16 +1295,16 @@ inline result emit(const manifest::model& m, const toolchain& tc,
             if (!order_only.empty())
                 text += " || " + detail::join(order_only);
             text += "\n";
-            // V3: external (vcpkg) libs ride after internal dep archives —
+            // External (vcpkg) libs ride after internal dep archives —
             // order is semantic: objects, internal deps, then the outside world.
             if (!ext_libs.empty())
                 ldflags = ldflags.empty() ? ext_libs : ldflags + " " + ext_libs;
-            // V15-R4: per-target SDK libs ride after the vcpkg world, before
+            // Per-target SDK libs ride after the vcpkg world, before
             // the target's systemLibs — R7's outermost law stands.
             if (!tgt.sdk_libs.empty())
                 ldflags = ldflags.empty() ? tgt.sdk_libs
                                           : ldflags + " " + tgt.sdk_libs;
-            // V14-R7: per-target systemLibs (the when-merge channel) ride
+            // Per-target systemLibs (the when-merge channel) ride
             // OUTERMOST — after the external world: a system lib is what the
             // outside world itself references, and -l order is semantic.
             // msvc translation: bare .lib names positionally (the msvc branch
@@ -1316,7 +1316,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         text += "\n";
     }
 
-    // V8: plugin edges — one provenance-commented section. `after` is
+    // Plugin edges — one provenance-commented section. `after` is
     // universal (law 5): a plugin target's own ordering joins the same
     // order-only machinery as compiled targets. Per-edge `vars` ride as
     // indented assignments (ninja binds them PER-EDGE — confirmed empirically).
@@ -1361,12 +1361,12 @@ inline result emit(const manifest::model& m, const toolchain& tc,
     all.erase(std::unique(all.begin(), all.end()), all.end());
     text += "build all: phony " + detail::join(all) + "\n";
 
-    // V7: the CLI-facing test binary list, deterministic and duplicate-free.
+    // The CLI-facing test binary list, deterministic and duplicate-free.
     std::sort(r.test_outputs.begin(), r.test_outputs.end());
     r.test_outputs.erase(std::unique(r.test_outputs.begin(), r.test_outputs.end()),
                          r.test_outputs.end());
 
-    // V19-R1: THE EDGE LOOP'S OWN DEATHS join the verdict — the msvc/pch/asm
+    // THE EDGE LOOP'S OWN DEATHS join the verdict — the msvc/pch/asm
     // honest deaths pushed DURING emission (after the plan-time check at the
     // top) still kill generation. The swallowed-deaths gap, closed: an
     // error is an error wherever it is born.

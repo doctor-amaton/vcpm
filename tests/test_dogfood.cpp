@@ -1,4 +1,4 @@
-// tests/test_dogfood.cpp — the V5 contract: diesel dogfood reveals it.
+// tests/test_dogfood.cpp — the contract: diesel dogfood reveals it.
 //
 // V5's first failing test demanded a schema shape the V0–V4 schema never had:
 // diesel needs yoga, and yoga — system, vcpkg port, upstream CMake — ships NO
@@ -7,7 +7,7 @@
 // never guessed by the resolver:
 //
 //   1. DEP FORMS — a top-level dep value is EITHER a string (version spec;
-//      resolved through pkg-config, the V3 law stands) OR an object
+//      resolved through pkg-config, the law stands) OR an object
 //      { "libs": [name, ...] } (the no-pkg-config channel: vcpm synthesizes
 //      -I<installed>/<triplet>/include, -L<installed>/<triplet>/lib and one
 //      -l<name> per entry from the vcpkg layout PROTOCOL — documented layout,
@@ -108,12 +108,12 @@ static bool message_contains(const std::vector<vcpm::json::error>& errs,
 }
 
 // ---------------------------------------------------------------------------
-// the V5 shim: fabricates a triplet that mixes BOTH dep channels
+// the shim: fabricates a triplet that mixes BOTH dep channels
 // ---------------------------------------------------------------------------
 //
 // For every triplet listed in SHIM_TRIPLETS the shim fabricates:
 //   - fakelib: a real .pc + header + static archive (the string-form dep
-//     resolves through the REAL pkg-config, exactly as in the V3 suite);
+//     resolves through the REAL pkg-config, exactly as in the suite);
 //   - yoga:     a header + static archive with NO .pc anywhere (the
 //     libs-form dep). This is the shape of the real facebook/yoga port:
 //     vcpkg_cmake_install, CMake config only, no pkgconfig.
@@ -367,7 +367,7 @@ static void test_install_generated_manifest() {
         make_project("{\"fakelib\":\">=1.6\",\"yoga\":{\"libs\":[\"yogacore\"]}}",
                     k_probe_cpp);
 
-    // V13-R3: the `name@spec` wire form is dead; explicit specs resolve
+    // The `name@spec` wire form is dead; explicit specs resolve
     // against the version DB or degrade to bare names. This run is HERMETIC
     // (VCPKG_ROOT= empty): the ">=" spec degrades to the bare name.
     const auto r = run("VCPKG_ROOT= " + shim_env(shim, record) + g_vcpm +
@@ -507,8 +507,8 @@ static void test_schema_features_rejections() {
         {"{\"libavif\":{\"features\":[\"dav1d\",5]}}", "features"},
         // An empty feature name is not a feature name (mirror the libs law).
         {"{\"libavif\":{\"features\":[\"\"]}}", "features"},
-        // The closed-schema note now names the V23-R11 dep field list (the
-        // field set grew again: spec/scope joined the V13 list — the pin
+        // The closed-schema note now names the dep field list (the
+        // field set grew again: spec/scope joined the list — the pin
         // tracks the contract, verbatim).
         {"{\"libavif\":{\"features\":[\"dav1d\"],\"default-features\":false}}",
          "dep fields: path, git, tag, rev, registry, package, spec, scope, libs, features"},
@@ -667,7 +667,7 @@ static void test_e2e_libs_form_respects_guards() {
     CHECK_EQ(pre.code, 1);
     CHECK(pre.out.find("install") != std::string::npos);
 
-    // Install refuses two triplets (the V3 law, install side): honest
+    // Install refuses two triplets (the law, install side): honest
     // error, never a guess.
     const auto inst = run(shim_env(shim, record) +
                           "SHIM_TRIPLETS=\"x64-linux arm64-linux\" " +

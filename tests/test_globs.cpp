@@ -1,4 +1,4 @@
-// tests/test_globs.cpp — the V7 contract: test-suite glob discovery.
+// tests/test_globs.cpp — the contract: test-suite glob discovery.
 //
 // The laws pinned here (MILESTONES.md V7):
 //
@@ -9,7 +9,7 @@
 //      edits to vcpm.json.
 //   2. THE ASYMMETRY IS THE SEMANTICS — explicit (magic-free) src stays a
 //      single binary named after the target (multi-file suites still supported);
-//      app/lib targets keep the V2 merged-single-binary behavior. Only test
+//      app/lib targets keep the merged-single-binary behavior. Only test
 //      targets expand per file, and only when magic is present.
 //   3. DETERMINISTIC ORDERING — matched files sort lexicographically; the same
 //      disk state produces byte-identical build.ninja, always.
@@ -43,7 +43,7 @@
 namespace fs = std::filesystem;
 
 // ---------------------------------------------------------------------------
-// globals & helpers (the V2 idiom: harness macros, popen capture, mkdtemp)
+// globals & helpers (the idiom: harness macros, popen capture, mkdtemp)
 // ---------------------------------------------------------------------------
 
 static std::string g_vcpm = "build/vcpm"; // path to the CLI under test (argv[1])
@@ -326,7 +326,7 @@ static void test_app_glob_stays_single_binary() {
     const std::string root = make_v7_fixture("appglob");
     const auto r = emit_fixture(k_manifest_v7, root);
     CHECK(r.ok);
-    // App targets keep the V2 merged behavior even with a glob src: two
+    // App targets keep the merged behavior even with a glob src: two
     // sources (main.cpp + extra.cpp) -> ONE binary named after the target.
     CHECK_MSG(r.text.find(".build/bin/appdemo: link") != std::string::npos,
               "app glob merges into one binary (V2 behavior unchanged)");

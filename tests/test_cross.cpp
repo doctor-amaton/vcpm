@@ -1131,7 +1131,7 @@ exec "$@"
               "the test binary path reached the emulator");
 
     // 3. EXIT-CODE HONESTY rides through the emulator: a failing binary
-    //    fails the verb (the V7 law, unchanged by the launch prefix).
+    //    fails the verb (the law, unchanged by the launch prefix).
     std::filesystem::remove(rec);
     const auto s3 = do_test("--target '" + tc_emul + "' t_bad");
     CHECK_EQ(s3.code, 1);
@@ -1148,7 +1148,7 @@ exec "$@"
     CHECK_MSG(!contains(s4.out, "[SKIPPED"),
               "the native case never reports the skip");
 
-    // 5. CHARACTERIZATION: no axis -> unchanged (the V2/V7 law: .build/).
+    // 5. CHARACTERIZATION: no axis -> unchanged (the law: .build/).
     std::filesystem::remove(rec);
     const auto s5 = do_test("t_ok");
     CHECK_MSG(s5.code == 0 && contains(s5.out, "r5-marker"),
@@ -1194,7 +1194,7 @@ static void test_when_dep_merge() {
     // The fake vcpkg: records argv, enforces the binary-cache contract the
     // real one enforces, and fabricates a REAL triplet tree (fakelib.h,
     // fakelib.pc, libfakelib.a) so the post-install build links honestly
-    // through real pkg-config — the V3 oracle, replicated. A --dry-run
+    // through real pkg-config — the oracle, replicated. A --dry-run
     // fabricates NOTHING (install's preflight runs a dry-run; a shim that
     // installs on it is a lie). The record cannot lie.
     std::filesystem::create_directories(shim_dir);
@@ -1333,7 +1333,7 @@ static void test_when_syslibs_merge() {
     unsetenv("VCPM_TARGET");
 
     // Fabricate a REAL static archive (C linkage: the symbol
-    // fakelib_answer) — the V3 oracle's little sibling. LIBRARY_PATH is
+    // fakelib_answer) — the oracle's little sibling. LIBRARY_PATH is
     // gcc's OWN -l search path (probed): the fabricated dir rides the
     // ENVIRONMENT, not the manifest — the manifest's only claim is the
     // systemLibs merge. Without the merge, -lfakelib does not exist and

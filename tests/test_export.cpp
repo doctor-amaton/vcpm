@@ -1,6 +1,6 @@
 // tests/test_export.cpp — V20: the IDE export (first cut: the IR).
 //
-// THE CANONICAL JSON IR (V20-R1): `vcpm export <ide> --out <dir>` lowers
+// THE CANONICAL JSON IR : `vcpm export <ide> --out <dir>` lowers
 // the RESOLVED graph (V13 merges, V14 when-fold, the platform identity)
 // into a deterministic JSON IR at <dir>/export-ir.json: project (name,
 // version, triple, os, arch, guid), targets (sorted app/lib/test entries
@@ -19,7 +19,7 @@
 // THE SHA-1 LAW: UUIDv5 needs SHA-1 (RFC 4122) — the classic NIST vectors
 // are pinned ("" and "abc"): the implementation is evidence, not faith.
 //
-// THE TEMPLATE ENGINE + BUNDLE RENDERING (V20-R2): export renders a
+// THE TEMPLATE ENGINE + BUNDLE RENDERING : export renders a
 // multi-file IDE bundle from the IR — {{interp}}, {{#each}}, {{#if}},
 // filters (|xml |plist |winpath |posixpath); a bundle is a directory with
 // a closed-shape bundle.json; per-target files ("each") render once per

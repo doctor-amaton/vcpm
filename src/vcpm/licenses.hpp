@@ -82,7 +82,7 @@ inline std::string spdx_header_scan(const fs::path& p) {
 
 } // namespace detail
 
-// V23-R2: the vcpkg-port channel. Reads the installed port at
+// The vcpkg-port channel. Reads the installed port at
 // <dependencies_dir>/installed/<triplet>/share/<port_name>/ — the layout
 // vcpm's own install normalizes into (vcpkg_installed/<triplet> ->
 // installed/<triplet>).
@@ -144,7 +144,7 @@ inline evidence from_installed_vcpkg_port(const fs::path& dependencies_dir,
     return ev;
 }
 
-// V23-R3: the native (path/git) channel. Reads a native vcpm package's
+// The native (path/git) channel. Reads a native vcpm package's
 // license from its directory:
 //   1. the package's own vcpm.json "license" field (the manifest's declared
 //      license — the primary evidence);
@@ -198,7 +198,7 @@ inline evidence from_native_package(const fs::path& package_dir,
     return ev;
 }
 
-// V23-R4: the SDK channel — the drawn spec's LAST extractor source. A vendor
+// The SDK channel — the drawn spec's LAST extractor source. A vendor
 // SDK locator MAY declare an optional "license" (the closed schema grew that
 // one known member). For an SDK there is no installed SPDX document to read;
 // the locator's declaration IS the evidence. THE HONOR LAW applies: a license

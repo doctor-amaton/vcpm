@@ -92,7 +92,7 @@ static bool line_with_both(const std::string& hay, const std::string& a,
 }
 
 // ---------------------------------------------------------------------------
-// 1. THE SCHEMA — in-process parse (the V7/V24/V25 idiom: validate() is the
+// 1. THE SCHEMA — in-process parse (the idiom: validate() is the
 // oracle; no subprocess needed for a parse law)
 // ---------------------------------------------------------------------------
 

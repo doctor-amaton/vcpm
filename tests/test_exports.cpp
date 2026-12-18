@@ -259,7 +259,7 @@ static void test_dynamic_symbol_oracle() {
     // pattern, minus the shim): a real .pc + a real static archive. The
     // shared lib PULLS leaked_stub from the archive by reference — the
     // leak class the dogfood sees with --whole-archive (vcpm's lib
-    // targets cannot declare deps — the V2 law — so the external-dep
+    // targets cannot declare deps — the law — so the external-dep
     // channel is the honest archive carrier; the demotion law is the
     // same: an undeclared STB_GLOBAL dies to local visibility).
     std::string root = make_tmpdir();
@@ -270,7 +270,7 @@ static void test_dynamic_symbol_oracle() {
     write_file(triplet_root + "/lib/pkgconfig/fakelib.pc",
                "prefix=" + triplet_root + "\n"
                "Name: fakelib\n"
-               "Description: fake dependency for the V22-R6 export oracle\n"
+               "Description: fake dependency for the export oracle\n"
                "Version: 1.0.0\n"
                "Cflags: -I${prefix}/include\n"
                "Libs: -L${prefix}/lib -lfakelib\n");

@@ -1,4 +1,4 @@
-// tests/test_plugins.cpp — the V8 contract: extendable build plugins.
+// tests/test_plugins.cpp — the contract: extendable build plugins.
 //
 // The laws pinned here (MILESTONES.md V8):
 //
@@ -54,7 +54,7 @@ namespace fs = std::filesystem;
 using json = nlohmann::json;
 
 // ---------------------------------------------------------------------------
-// globals & helpers (the V6/V7 idiom: harness macros, popen capture, mkdtemp)
+// globals & helpers (the idiom: harness macros, popen capture, mkdtemp)
 // ---------------------------------------------------------------------------
 
 static std::string g_vcpm = "build/vcpm"; // path to the CLI under test (argv[1])
@@ -455,7 +455,7 @@ static void test_stdin_payload_shape() {
     }
 }
 
-// V24-R7: the resolved config feeds the plugin payload's env — a config
+// The resolved config feeds the plugin payload's env — a config
 // entry's declared env var, answered by .vcpmrc, rides the payload
 // (context.env). The process env wins where they collide (env always wins);
 // the config fills the gaps. Non-interactive: the build NEVER blocks.
@@ -582,7 +582,7 @@ static void test_response_validation() {
 
 static void test_response_unknown_capability() {
     stub_on_path();
-    // system_dependencies entries obey the V6 law even through the plugin
+    // system_dependencies entries obey the law even through the plugin
     // channel: the knowledge table is the ONLY home of capability names.
     const std::string root = g_tmp + "/resp-badcap";
     json resp = json::parse(k_echo1_response);
@@ -773,7 +773,7 @@ static void test_after_wiring_e2e() {
     stub_on_path();
     // The plugin generates .build/gen/version.h via its rule; the app includes
     // it and runs. `after` is the order-only mechanism that makes the generated
-    // header visible BEFORE the cxx edge runs (the V4 law, plugin edition).
+    // header visible BEFORE the cxx edge runs (the law, plugin edition).
     const std::string root = g_tmp + "/after-e2e";
     json resp = json::parse(k_echo1_response);
     resp["rules"][0]["command"] =
@@ -813,7 +813,7 @@ static void test_after_wiring_e2e() {
 static void test_collision_with_app_binary_is_diagnosed() {
     stub_on_path();
     // A plugin exporting .build/bin/demo collides with the app named demo:
-    // the V7 collision law sees plugin outputs exactly like compiled targets.
+    // the collision law sees plugin outputs exactly like compiled targets.
     const std::string root = g_tmp + "/collision";
     json resp = json::parse(k_echo1_response);
     resp["exported_outputs"] = json::array({".build/bin/demo"});
@@ -829,7 +829,7 @@ static void test_collision_with_app_binary_is_diagnosed() {
     const auto r = run("cd " + root + " && " + g_vcpm + " build");
     CHECK_MSG(r.code != 0, "the collision must be diagnosed, not ninja-mangled");
     CHECK_MSG(r.out.find("claimed more than once") != std::string::npos,
-              "the V7 collision law applies to plugin outputs: " + r.out);
+              "the collision law applies to plugin outputs: " + r.out);
 }
 
 static void test_all_phony_and_test_selection() {

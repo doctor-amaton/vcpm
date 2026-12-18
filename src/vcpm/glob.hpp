@@ -2,7 +2,7 @@
 // core and its bundled plugins (vcpm-plugin-glsl includes this header too).
 //
 // WHY ONE HOME: pattern semantics that diverge between the core and a plugin
-// are a bug factory. The law, pinned by the V2/V4/V7/V8 suites:
+// are a bug factory. The law, pinned by the suites:
 //   - Magic characters per segment: * ? [...]  (fnmatch, FNM_PATHNAME — *
 //     never eats a slash, so a pattern matches one directory level per star)
 //   - V12: a segment that is EXACTLY `**` is a globstar — zero or more

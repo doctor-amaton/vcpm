@@ -268,7 +268,7 @@ static void test_native_manifest_bad_license_falls_through() {
 // ---------------------------------------------------------------------------
 // 14-17. THE SDK CHANNEL — the drawn spec's LAST extractor source: a vendor
 //       SDK locator MAY declare an optional "license". The closed schema grows
-//       that one known member (the V22-R6 exports precedent — the schema
+//       that one known member (the exports precedent — the schema
 //       refuses to launder the unknown, and now it accepts this one). The
 //       extractor yields the declared license: for an SDK there is no
 //       installed SPDX document to read — the locator's declaration IS the

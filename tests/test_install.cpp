@@ -1,9 +1,9 @@
-// tests/test_install.cpp — the V3 contract: `vcpm install`, the vcpkg channel.
+// tests/test_install.cpp — the contract: `vcpm install`, the vcpkg channel.
 //
 // The laws pinned here (MILESTONES.md V3, AGENTS.md invariants):
 //
 //   1. INSTALL IS THE CHANNEL — a manifest declaring top-level deps must not
-//      build until `vcpm install` has landed them (the V2 guard stays green
+//      build until `vcpm install` has landed them (the guard stays green
 //      pre-install; this suite proves the post-install path).
 //   2. VCPKG IS INVOKED, NOT REIMPLEMENTED — vcpm writes .dependencies/vcpkg.json,
 //      runs `vcpkg install` with cwd .dependencies/, and propagates its exit code.
@@ -368,7 +368,7 @@ static void test_install_normalizes_version_specs() {
     write_file(root + "/vcpm.json", k_manifest_norm_specs);
     std::string shim = make_shim(g_tmp + "/shim-norm");
     std::string rec = g_tmp + "/rec-norm";
-    // V13-R3: the `name@spec` string wire form is DEAD — vcpkg rejects it
+    // The `name@spec` string wire form is DEAD — vcpkg rejects it
     // outright (probed 2026-12-14). Explicit specs resolve against the
     // version DB; with no probeable registry (this run is hermetic:
     // VCPKG_ROOT= empty) they degrade to bare names + an honest note.
@@ -564,7 +564,7 @@ static void test_e2e_archive_replacement_relinks() {
 }
 
 // ---------------------------------------------------------------------------
-// V23-R14: the install-time graph cache — depend-info's closure, normalized
+// The install-time graph cache — depend-info's closure, normalized
 // ---------------------------------------------------------------------------
 //
 // After a SUCCESSFUL install, vcpm runs `vcpkg depend-info --format=json`
@@ -631,7 +631,7 @@ static void test_install_writes_graph_cache() {
     }
     // The install record must SURVIVE the depend-info call: the writer runs
     // depend-info AFTER install, and the depend-info voice must not clobber
-    // the install's argv record (the contract the V3 suite already pins).
+    // the install's argv record (the contract the suite already pins).
     CHECK_MSG(trim(read_file(rec + "/argv")) == "install",
               "depend-info must not clobber the install record, argv was: " +
                   read_file(rec + "/argv"));

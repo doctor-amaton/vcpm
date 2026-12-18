@@ -30,7 +30,7 @@
 //      consulting vcpkg (probed with a hermetic PATH). The dep's own
 //      vcpkg-channel deps merge into the root's resolution guard: a
 //      pre-install build says "nothing is installed; run `vcpm install`
-//      first" — the V3 law flows through the merge.
+//      first" — the law flows through the merge.
 //   6. PURITY — `vcpm validate` stays schema-only: a path dep pointing
 //      into the void validates fine (the filesystem is a BUILD-time fact).
 //
@@ -282,7 +282,7 @@ static void test_dep_bad_schema_reports_dep_origin() {
 }
 
 static void test_source_kinds_refused_honestly() {
-    // V13-R2: the git kind is RESOLVABLE now — against a dead url it dies
+    // The git kind is RESOLVABLE now — against a dead url it dies
     // honestly, with git's own words and the url named. V13-R3: root-level
     // registry-kind deps resolve via composed-url forwarding (pinned in
     // test_registries.cpp); only registry deps nested inside a path
@@ -334,7 +334,7 @@ static void test_path_only_install_never_touches_vcpkg() {
 
 static void test_dep_vcpkg_channel_dep_flows_through_guard() {
     // The dep declares a vcpkg-channel dep of its own. The root build
-    // must flow it through the V3 resolution guard: pre-install, that
+    // must flow it through the resolution guard: pre-install, that
     // guard says "nothing is installed; run `vcpm install` first".
     const fixture f = make_fixture(R"({"dep-math": {"path": "../dep"}})");
     if (f.tmp.empty()) return;
@@ -394,7 +394,7 @@ static void test_ambient_shared_lib() {
     const fixture f = make_fixture(R"({"dep-math": {"path": "../dep"}})");
     if (f.tmp.empty()) return;
     // The dep's lib is SHARED: the root app must link it with -l + rpath
-    // and run with LD_LIBRARY_PATH stripped (the V12-R2 law, ambient).
+    // and run with LD_LIBRARY_PATH stripped (the law, ambient).
     write_file(f.dep_manifest, R"({
   "name": "dep-math",
   "std": "c++20",

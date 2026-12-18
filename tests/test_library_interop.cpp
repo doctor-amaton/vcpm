@@ -2,7 +2,7 @@
 //
 // The laws pinned here, each a claim the implementation must honor:
 //   1. CONFIGURE PROBES — a top-level "probes" {header, checks} runs small
-//      compile/link measurements against the ACTIVE toolchain (the V14 axis
+//      compile/link measurements against the ACTIVE toolchain (the axis
 //      profile when present — never blindly the host). Each check carries a
 //      "define" name and ONE probe kind (hasHeader | hasSymbol | compiles —
 //      CAMELCASE LAW: the wire keys are multi-word, so they ride camelCase;
@@ -32,12 +32,12 @@
 //      is receipted — V12 law — so uninstall removal is free). THE PROOF
 //      (the spec's own): a downstream NON-vcpm consumer compiles+links
 //      via `pkg-config --cflags --libs` + raw g++ and RUNS. Dry-run
-//      announces the .pc and writes NOTHING (the V12 zero-side-effect law).
+//      announces the .pc and writes NOTHING (the zero-side-effect law).
 //      THE VERSION LAW: pkgconf 3.x SKIPS a .pc that declares no `Version:`
 //      field (probed on this box: /usr/bin/pkg-config is pkgconf 3.0.11,
 //      2026-12-14 — "file does not declare a `Version' field / skipping
 //      invalid file"). The export therefore always stamps one, from the
-//      top-level "version" field (the V15 spec's own manifest example
+//      top-level "version" field (the spec's own manifest example
 //      declares it); an undeclared version stamps 0.0.0 (the semver
 //      convention for "no version yet") — a Version-less .pc is an INVALID
 //      .pc, so the fallback is a law, not a nicety. "version" is a string
@@ -451,7 +451,7 @@ static void test_pkgconfig_export() {
 //      rides the include path, libSubpath rides the link search path,
 //      libsPosix becomes -l flags; the app compiles, links, RUNS.
 //   2. HONEST DEATH: env unset -> resolution dies naming the variable
-//      (resolution dies first — the V14 law: before any artifact).
+//      (resolution dies first — the law: before any artifact).
 //   3. REFERENCE LAW: dep value "sdk" with no matching sdks key dies AT
 //      PARSE TIME, naming the dep.
 //   4. CLOSED SCHEMA: the locator object is closed like every other vcpm
@@ -528,7 +528,7 @@ int main() {
     unsetenv("FAKESDK_ROOT");
 
     // Claim 2 — THE HONEST-DEATH LAW: env unset -> resolution dies naming
-    // the variable. Resolution dies FIRST (the V14 law): before any
+    // the variable. Resolution dies FIRST (the law): before any
     // artifact is written.
     const auto b2 = run("cd '" + root + "' && '" + g_vcpm + "' build");
     CHECK_MSG(b2.code != 0, "an unset SDK env var dies — got: " +
@@ -584,7 +584,7 @@ int main() {
     fs::remove_all(root);
 }
 
-// V24-R6: THE CONFIG FEEDS THE SDK LANE — the resolved config supplies the
+// THE CONFIG FEEDS THE SDK LANE — the resolved config supplies the
 // SDK root. A config block declares the locator's env var; .vcpmrc answers
 // it; the sdk locator reads the resolved value. The env var stays UNSET —
 // the root rides .vcpmrc, not the environment. The end-to-end proof: the app
@@ -599,7 +599,7 @@ static void test_sdks_config_feeds_locator() {
     unsetenv("FAKESDK_ROOT"); // hermetic: the shell's env never leaks in
 
     // The fake vendor SDK: a C-ABI header + static archive, BUILT by the
-    // fixture (the V15 harness's own proof — a locator channel that cannot
+    // fixture (the harness's own proof — a locator channel that cannot
     // link a real .a proves nothing).
     write_file(sdkroot + "/include/fakesdk.h", R"H(
 #ifndef FAKESDK_H
@@ -1055,7 +1055,7 @@ static void test_sdks_type_laws() {
 // a STRING — the pkg-config package name; explicit provenance, the vendor's
 // .pc name may differ from our locator key). THE FALLBACK LAW: the env list
 // finds no root → `pkg-config --cflags/--libs <name>` supplies the flags
-// instead (the V3 law's own channel: flags from pkg-config, never filename
+// instead (the law's own channel: flags from pkg-config, never filename
 // archaeology). Unprobeable (pkg-config absent) or unsatisfiable (query
 // fails) → honest DEATH naming the package — a silent no-flag degrade is a
 // ninja mystery, and mysteries die at build time, not parse time. The .pc

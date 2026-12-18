@@ -1,4 +1,4 @@
-// tests/test_plugin_sysdeps.cpp — the V8-R3 contract: plugin system_dependencies
+// tests/test_plugin_sysdeps.cpp — the contract: plugin system_dependencies
 // compose into V6 preflight.
 //
 // The laws pinned here:
@@ -26,7 +26,7 @@
 //      doctor) ONLY. `vcpm build` has no preflight (V6 law): a missing plugin
 //      sysdep never blocks a build.
 //
-// The prober is observed through a hermetic PATH (the V6 law): fabricate the
+// The prober is observed through a hermetic PATH (the law): fabricate the
 // tools a capability demands — or pointedly omit them — and the verdict follows.
 
 #include "harness.hpp"
@@ -47,7 +47,7 @@ namespace fs = std::filesystem;
 using json = nlohmann::json;
 
 // ---------------------------------------------------------------------------
-// globals & helpers (the V6/V8 idiom: harness macros, popen capture, mkdtemp)
+// globals & helpers (the idiom: harness macros, popen capture, mkdtemp)
 // ---------------------------------------------------------------------------
 
 static std::string g_vcpm = "build/vcpm"; // path to the CLI under test (argv[1])
@@ -142,7 +142,7 @@ static void satisfy_x11_gl() {
     setenv("PKG_HAVE", "x11 gl", 1);
 }
 
-// The recording fake-vcpkg (the V6 idiom): every invocation appends its argv to
+// The recording fake-vcpkg (the idiom): every invocation appends its argv to
 // $SHIM_RECORD/argv; a --dry-run invocation emits $SHIM_PLAN (or the default
 // vcpkg-make plan). PURE SHELL BUILTINS ONLY (echo, case, read, printf): under
 // the hermetic PATH there is no external cat/mkdir, so the fixture creates

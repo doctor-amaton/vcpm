@@ -1,4 +1,4 @@
-// tests/test_dist.cpp — the V10-R1 contract: single-binary install.
+// tests/test_dist.cpp — the contract: single-binary install.
 //
 // THE LAW (Commander's ruling, 2026-12-14): vcpm distributes as ONE binary
 // on PATH — the npm `install -g` moment. The contract, in evidence:

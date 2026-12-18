@@ -208,7 +208,7 @@ static void test_coordinates_and_single_fold() {
 // ---------------------------------------------------------------------------
 // 3. THE NON-MATCHING BLOCK NEVER RIDES + THE DEFS CHANNEL — win_only.cpp
 //    is absent from the graph (windows is not this box's word); DEP_LINUX=1
-//    rides the dep's compile edge (the defines channel, the V14 precedent).
+//    rides the dep's compile edge (the defines channel, the precedent).
 // ---------------------------------------------------------------------------
 
 static void test_predicate_and_defines_channels() {

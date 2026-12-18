@@ -1,4 +1,4 @@
-// tests/test_lockfile.cpp — the V10-R2 contract: the lockfile ("lockfile
+// tests/test_lockfile.cpp — the contract: the lockfile ("lockfile
 // history", Commander's ruling 2026-12-14).
 //
 // npm's package-lock lineage, C++ edition: a GENERATED artifact at the project
@@ -38,7 +38,7 @@
 //      `name@spec` string form is DEAD: every generated dependency is a bare
 //      name. An unresolvable spec dies honestly at install; an unprobeable
 //      registry (no VCPKG_ROOT / no versions/ layout) degrades to bare names
-//      + a note — the V10 law, extended.
+//      + a note — the law, extended.
 //   4b. RENDERED VERSIONS — vcpkg's status file splits Version from
 //      Port-Version; the resolved version renders as `version#port-version`
 //      (port-version when nonzero — `vcpkg help versioning`). The lock and
@@ -126,7 +126,7 @@ static std::string make_tmpdir() {
 }
 
 // ---------------------------------------------------------------------------
-// the fake-vcpkg shim (slim sibling of the V3 one): records the invocation,
+// the fake-vcpkg shim (slim sibling of the one): records the invocation,
 // fabricates ONE triplet dir (install's structural minimum), and writes a
 // REALISTIC status file — dpkg-control stanzas, the same lie reality tells
 // (probed 2026-12-11 on diesel: vcpkg 2026-11-30 writes
@@ -259,7 +259,7 @@ static std::string git_head_sha(const std::string& dir) {
     return trim_copy(r.out);
 }
 
-// V13-R3: a probeable VERSION DATABASE — a git repo carrying the vcpkg
+// A probeable VERSION DATABASE — a git repo carrying the vcpkg
 // version-DB layout ($VCPKG_ROOT/versions/<first-char>-/<name>.json, the
 // shape real vcpkg 2026-11-30 ships; re-probed 2026-12-14). Every version
 // below is EVIDENCE: the set is chosen so each comparator law has a boundary
@@ -688,7 +688,7 @@ static void test_lockfile_shape_is_validated() {
         {"unknown-field",
          R"JSON({"lockfileVersion": 1, "dependencies": {}, "extra": true})JSON"},
         {"future-version",
-         // V21-R4: version 2 is LEGAL now (the transitive deps edges ride
+         // Version 2 is LEGAL now (the transitive deps edges ride
          // it) — the "future" death moves to version 3.
          R"JSON({"lockfileVersion": 3, "dependencies": {}})JSON"},
     };

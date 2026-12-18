@@ -5,7 +5,7 @@
 // (no false positives — pinned); an intentional heap-overflow test DIES
 // under the sanitizer (ASan's report reaches the log, the nonzero exit
 // propagates) and PASSES without it (the switch is the flag's, pinned BOTH
-// ways — the V16-R2 law, one octave up). The closed set is the spec's own
+// ways — the law, one octave up). The closed set is the spec's own
 // words: asan|ubsan|tsan; an unknown member dies naming it.
 //
 // THE PROFILE LAW (V17-R4, top-level "profile"): debug|release|
@@ -668,7 +668,7 @@ export int bar() { return 43; }
 // ---------------------------------------------------------------------------
 //
 // The Commander's ruling: per-invocation flags (--lto, --coverage, --lint)
-// ride like --sanitize (the V17-R1 precedent) — zero manifest footprint,
+// ride like --sanitize (the precedent) — zero manifest footprint,
 // per-run semantics. --lto and --coverage ride the compile AND link edges
 // (the -flto / --coverage PAIR: the IR compiles in, the link resolves it /
 // the .gcno instruments, the gcov runtime records). --lint runs clang-tidy

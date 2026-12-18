@@ -1,4 +1,4 @@
-// tests/test_glsl_plugin.cpp — the V8-R2 contract: bundled
+// tests/test_glsl_plugin.cpp — the contract: bundled
 // vcpm-plugin-glsl, the first-party GLSL→SPIR-V build plugin.
 //
 // The laws pinned here (MILESTONES.md V8-R2):
@@ -13,7 +13,7 @@
 //   3. COMPILER OVERRIDE — a bare-name compiler is PATH-probed (it rides
 //      required_tools and dies before ninja when absent); an absolute-path
 //      compiler is trusted without probing.
-//   4. CONFIG LAWS — the plugin's config is open per the V8 law, but the
+//   4. CONFIG LAWS — the plugin's config is open per the law, but the
 //      plugin enforces its own shape: src (array of non-empty strings) and
 //      outDir (non-empty string) are required; duplicate src entries dedupe;
 //      output collisions within one plan die naming the collision; empty src
@@ -51,7 +51,7 @@ namespace fs = std::filesystem;
 using json = nlohmann::json;
 
 // ---------------------------------------------------------------------------
-// globals & helpers (the V6/V7/V8 idiom: harness macros, popen capture,
+// globals & helpers (the idiom: harness macros, popen capture,
 // mkdtemp, per-test PATH containment at the setup chokepoint)
 // ---------------------------------------------------------------------------
 
@@ -669,7 +669,7 @@ static void test_dedupe_and_collisions() {
         CHECK_MSG(r.out.find("tri.vert.spv") != std::string::npos,
                   "the diagnostic names the collided output: " + r.out);
     }
-    // Two targets claiming the same output (the V7 collision law, plugin
+    // Two targets claiming the same output (the collision law, plugin
     // edition): same src, same outDir → one output, two claimants → die at
     // generation, never a ninja mystery.
     {
@@ -841,7 +841,7 @@ static void test_incremental_regeneration() {
 }
 
 // ---------------------------------------------------------------------------
-// 14. glob-magic src expansion (V8-R4): the plugin owns its config semantics
+// 14. glob-magic src expansion : the plugin owns its config semantics
 //     (open-config law), so glob expansion of src lives in the plugin — and the
 //     law is SHARED with the core (vcpm/glob.hpp), so built-in and plugin
 //     targets can never diverge on what a glob means. Magic chars per segment:
@@ -915,7 +915,7 @@ static void test_glob_src_expansion() {
 
 // ---------------------------------------------------------------------------
 // 14b. zero-match glob dies naming the pattern: a silently empty target is the
-//      stale-binary bug class (the V2 law, extended to plugin src)
+//      stale-binary bug class (the law, extended to plugin src)
 // ---------------------------------------------------------------------------
 
 static void test_glob_zero_match_dies_naming_the_pattern() {

@@ -1,7 +1,7 @@
 // tests/test_prebuilt.cpp — V25-R1 + V25-R2: the closed "prebuilt" dep
 // schema, and the download + SHA-256 tamper guard.
 //
-// V25: prebuilt binary release fetching. A dep may now declare a prebuilt
+// Prebuilt binary release fetching. A dep may now declare a prebuilt
 // binary (a Git Release / HTTP archive) instead of compiling from source:
 // "prebuilt" is a NEW polymorphic source kind, mutually exclusive with
 // path/git/registry. R1 is the FOUNDATION: the closed schema PARSES and
@@ -14,7 +14,7 @@
 //      (path | git | registry | prebuilt). Before R1 it died as an unknown
 //      field; that death IS this rung's RED.
 //   2. MUTUAL EXCLUSIVITY — a dep names ONE source: prebuilt + path/git/
-//      registry dies at parse, naming both (the V13 kind law extended).
+//      registry dies at parse, naming both (the kind law extended).
 //   3. SHA-256 MANDATORY — an unverified download is a reproducibility
 //      crime: prebuilt without "sha256" dies at parse, UNLESS it explicitly
 //      carries "insecureAllowUnverified": true (the honest opt-out).
@@ -187,11 +187,11 @@ static void test_prebuilt_rejects_libs() {
 }
 
 // ---------------------------------------------------------------------------
-// V25-R2: THE PREBUILT CHANNEL — download + SHA-256 tamper guard.
+// THE PREBUILT CHANNEL — download + SHA-256 tamper guard.
 //
 // The subprocess laws pinned here (the recording vcpkg shim is the honest
 // oracle — record-absent is direct proof vcpkg was never invoked; a
-// fabricating shim is a lie, the V14-R4/V16-R1 law):
+// fabricating shim is a lie, the law):
 //   1. FETCH + VERIFY — `vcpm install` fetches a prebuilt dep through the
 //      probed downloader (file:// — zero external network in tests) into
 //      .dependencies/cache/prebuilt/<name>-<version>-<basename>, and the
@@ -263,7 +263,7 @@ static std::string deps_manifest(const std::string& skia_body) {
 }
 
 // The skia dep body: a url + one sha_member (plain concatenation — no raw
-// strings, so the V18-R2 terminator trap cannot strike).
+// strings, so the terminator trap cannot strike).
 static std::string skia_body(const std::string& url,
                              const std::string& sha_member) {
     return std::string("{\"prebuilt\": \"") + url +
@@ -291,7 +291,7 @@ static std::string lower_ascii(std::string s) {
 }
 
 // sha256sum's output carries the FILENAME — compare the first 64 hex chars
-// (the V18-R3 law). The digest is an INDEPENDENT oracle's word (the
+// (the law). The digest is an INDEPENDENT oracle's word (the
 // provenance law: the tool's words, never vcpm's own).
 static std::string sha256_of(const std::string& path) {
     const auto r = run("sha256sum '" + path + "'");
@@ -299,7 +299,7 @@ static std::string sha256_of(const std::string& path) {
     return r.out.substr(0, 64);
 }
 
-// The recording vcpkg shim (records argv + exit 1 — the V16-R1 law). The
+// The recording vcpkg shim (records argv + exit 1 — the law). The
 // install runs with the shim at PATH head and VCPKG_ROOT emptied (hermetic:
 // the registry baseline probe stays out).
 static proc_result run_install(const std::string& root) {
@@ -330,7 +330,7 @@ static std::string read_bytes(const std::string& path) {
     return ss.str();
 }
 
-// THE FIXTURE LAW EVOLVED (V25-R3): the fixture archive is a REAL zip now —
+// THE FIXTURE LAW EVOLVED : the fixture archive is a REAL zip now —
 // the lane extracts what it verifies (fake bytes die at the extractor).
 // The digest rides sha256sum at runtime (the provenance law: an independent
 // oracle's word; a fabricated archive's bytes are not static, so the
@@ -420,7 +420,7 @@ static void test_install_prebuilt_insecure() {
 }
 
 // 4. THE DIGEST MAP: keyed <os>-<arch> in the platform's OWN words (probed,
-//    never hardcoded — the V14-R1 law).
+//    never hardcoded — the law).
 static void test_install_prebuilt_map_digest() {
     std::string root = make_tmpdir();
     write_fixture_archive(root);
@@ -484,7 +484,7 @@ static void test_install_prebuilt_download_failure() {
 }
 
 // ---------------------------------------------------------------------------
-// V25-R3: THE EXTRACTION — zip-slip-safe unpacking into the drawn root.
+// THE EXTRACTION — zip-slip-safe unpacking into the drawn root.
 //
 //   7. THE DRAWN LAYOUT — the verified archive unpacks into
 //      .dependencies/prebuilt/<name>-<version>-<triple>/ (the triple is the
@@ -667,20 +667,20 @@ static void test_install_prebuilt_extract_tar_zst() {
 }
 
 // ---------------------------------------------------------------------------
-// V25-R4: THE GRAPH WIRING — the extraction root feeds the V15 SDK flag lane.
+// THE GRAPH WIRING — the extraction root feeds the V15 SDK flag lane.
 //
 //  10. END-TO-END — install (fetch+verify+extract) -> build -> the app RUNS:
 //      -I/-L/-l ride the edges, the archive's answer (42) reaches the
-//      terminal (the V15-R4 family oracle: the binary runs — the flags are
+//      terminal (the family oracle: the binary runs — the flags are
 //      proven by the product, not the text).
 //  11. PER-TARGET SELECTIVITY — the binder target's edges carry the vendor
 //      flags; the non-binder's carry NONE (the build.ninja block oracle,
-//      the V15-R4 pattern — same idiom).
+//      the pattern — same idiom).
 //  12. THE BYPASS LAW — envOverride: a SET env var IS the root; install
 //      downloads NOTHING (no cache, no extraction), the build reads the
 //      local tree, the app runs 42.
 //  13. THE GLOBAL BAKE — a top-level prebuilt dep no target binds rides
-//      EVERY target through ext_deps (the V15-R3 law extended — otherwise
+//      EVERY target through ext_deps (the law extended — otherwise
 //      the unbound dep would fall into the vcpkg pkg-config guard: a
 //      ninja mystery the lane exists to prevent).
 //
@@ -774,7 +774,7 @@ static void test_build_prebuilt_end_to_end() {
 }
 
 // 11. PER-TARGET SELECTIVITY: the binder's edges carry the vendor flags;
-// the non-binder's carry NONE (the V15-R4 block oracle).
+// the non-binder's carry NONE (the block oracle).
 static void test_build_prebuilt_selectivity() {
     std::string root = make_tmpdir();
     write_prebuilt_tree(root);
@@ -867,7 +867,7 @@ static void test_build_prebuilt_env_override_bypass() {
 }
 
 // 13. THE GLOBAL BAKE: a top-level prebuilt dep no target binds rides EVERY
-// target through ext_deps (the V15-R3 law extended).
+// target through ext_deps (the law extended).
 static void test_build_prebuilt_global_bake() {
     std::string root = make_tmpdir();
     write_prebuilt_tree(root);
@@ -901,7 +901,7 @@ static void test_build_prebuilt_global_bake() {
 
 
 // ---------------------------------------------------------------------------
-// V25-R5: CACHE, OFFLINE & LOCKFILE REPLAY — the drawn spec's rung 3.
+// CACHE, OFFLINE & LOCKFILE REPLAY — the drawn spec's rung 3.
 //
 //  14. CACHE HIT — a second install is a zero-download replay: the cached
 //      archive IS the evidence. The source archive is DELETED between the

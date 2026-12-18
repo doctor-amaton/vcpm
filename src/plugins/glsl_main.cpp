@@ -5,7 +5,7 @@
 // stays product-free (the Commander's law). The contract is pinned by
 // tests/test_glsl_plugin.cpp.
 //
-// CONFIG (open per the V8 law; the plugin enforces its own shape):
+// CONFIG (open per the law; the plugin enforces its own shape):
 //   src       required: array of non-empty strings, project-root relative;
 //             glob-magic entries (* ? [...]) expand at generation time (the
 //             shared vcpm glob law — vcpm/glob.hpp); a pattern matching
@@ -154,14 +154,14 @@ int main() {
         srcs.push_back(entry.get<std::string>());
     }
 
-    // --- the glob law (V8-R4): magic src entries expand at generation time ----
+    // --- the glob law : magic src entries expand at generation time ----
     // Open-config law: the plugin owns its config semantics, so glob expansion
     // of src lives HERE — and the law is SHARED with the vcpm core
     // (vcpm/glob.hpp), so built-in and plugin targets can never diverge on
     // what a glob means. Magic chars per segment: * ? [...]; FNM_PATHNAME
     // keeps * from eating slashes; expansion is lexicographic (determinism is
     // a law). A magic pattern matching NOTHING dies naming the pattern — a
-    // silently empty target is the stale-binary bug class (the V2 law,
+    // silently empty target is the stale-binary bug class (the law,
     // extended to plugin src). Adding an asset therefore regenerates on the
     // next build with zero manifest edits (the MILESTONES scope line).
     std::string project_root;

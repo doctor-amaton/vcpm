@@ -17,7 +17,7 @@
 //      (no wall-clock timestamp; the spec's own invariant).
 //   5. THE HONOR LAW — a "NOASSERTION" license rides out as-is; an empty sha256
 //      emits NO hashes entry (an empty hash is not a hash).
-//   6. THE BOOTSTRAP SYNC GATE — this suite rides `make check` (the V16-R5 law:
+//   6. THE BOOTSTRAP SYNC GATE — this suite rides `make check` (the law:
 //      registered in the root Makefile's all + check).
 //
 // Magic numbers are evidence: every literal below is a claim.
