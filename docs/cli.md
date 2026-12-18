@@ -88,7 +88,7 @@ Generates a project bundle for Visual Studio 2022 or Xcode. If the templates can
 ```sh
 vcpm config                    # interactive setup (TTY only)
 vcpm config --check            # show the resolved config and exit
-vcpm config --non-interactive  # write defaults, no prompts
+vcpm config --non-interactive  # resolve without prompting, never blocks
 ```
 
 Saves machine-local settings to `.vcpmrc`. Environment variables take precedence. Prompts only appear on a terminal. Paths are validated before being saved. In CI it never blocks.
