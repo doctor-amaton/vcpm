@@ -15,7 +15,7 @@ BUILD := build
 
 HEADERS := src/vcpm/json.hpp src/vcpm/glob.hpp src/vcpm/lockfile.hpp src/vcpm/compdb.hpp src/vcpm/sha256.hpp src/vcpm/sha1.hpp src/vcpm/export_ir.hpp src/vcpm/export.hpp src/vcpm/template.hpp src/vcpm/dep_graph.hpp src/vcpm/licenses.hpp src/vcpm/sbom.hpp src/vcpm/manifest.hpp src/vcpm/ninja.hpp src/vcpm/hostdeps.hpp src/vcpm/install.hpp src/vcpm/build.hpp src/vcpm/package.hpp src/vcpm/init.hpp src/vcpm/run.hpp src/vcpm/test.hpp src/vcpm/doctor.hpp src/vcpm/usage.hpp src/vcpm/config_cli.hpp src/vcpm/compdb_cli.hpp src/vcpm/validate.hpp src/vcpm/config.hpp src/vcpm/prebuilt.hpp src/vcpm/plugins.hpp src/vcpm/caps_cache.hpp src/vcpm/cli_state.hpp src/vcpm/cli_util.hpp src/vcpm/resolution.hpp src/vcpm/license_gate.hpp src/vcpm/sbom_cli.hpp src/vcpm/mutators.hpp src/vcpm/toolchains.hpp third_party/nlohmann/json.hpp tests/harness.hpp
 
-.PHONY: all check clean install uninstall
+.PHONY: all check clean install uninstall examples
 
 PREFIX ?= /usr/local
 
@@ -220,6 +220,12 @@ check: $(BUILD)/test_manifest $(BUILD)/test_ninja $(BUILD)/test_install $(BUILD)
 	./$(BUILD)/test_prebuilt ./$(BUILD)/vcpm
 	./$(BUILD)/test_favorite_color ./$(BUILD)/vcpm
 	./$(BUILD)/test_structure ./$(BUILD)/vcpm
+
+# The examples suite: every documented example, built by the real vcpm
+# binary, with its observable result asserted. Skips are honest — a case
+# the machine cannot prove reports why, instead of passing silently.
+examples: $(BUILD)/vcpm $(BUILD)/vcpm-plugin-glsl
+	./examples/run.sh ./$(BUILD)/vcpm ./$(BUILD)/vcpm-plugin-glsl
 
 # Single-binary install — the npm `install -g` moment. The product
 # pair (vcpm + vcpm-plugin-glsl) lands in $(PREFIX)/bin; nothing else, ever.

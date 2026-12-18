@@ -91,12 +91,17 @@ A custom target looks like this:
 {
   "shaders": {
     "type": "custom",
-    "cmd": "vcpm-plugin-glsl {{in}} -o {{out}}",
-    "inputs": ["shaders/*.glsl"],
+    "cmd": "glslangValidator -V {{in}} -o {{out}}",
+    "inputs": ["shaders/*.vert", "shaders/*.frag"],
     "outputs": ["generated/{{stem}}.spv"]
   }
 }
 ```
+
+(`cmd` is any command the shell can run; `-V` is what makes glslangValidator
+emit SPIR-V, and the input globs carry the stage in their extensions. A
+plugin target — the typed, protocol-driven path for GLSL — is described in
+[Plugins](plugins.md).)
 
 The command template uses three placeholders — `{{in}}`, `{{out}}`, and
 `{{stem}}` — which the emitter translates into real Ninja references.

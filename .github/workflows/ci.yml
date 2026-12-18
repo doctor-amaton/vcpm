@@ -16,13 +16,16 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build clang
+          sudo apt-get install -y ninja-build clang glslang-tools nasm cmake
 
       - name: Build
         run: make CXX=${{ matrix.compiler }} -j"$(nproc)"
 
       - name: Test
         run: make check CXX=${{ matrix.compiler }}
+
+      - name: Examples
+        run: make examples CXX=${{ matrix.compiler }}
 
       - name: Man pages render
         run: |
