@@ -668,7 +668,7 @@ static void test_e2e_test_exit_propagates() {
 }
 
 static void test_e2e_test_truncates_to_last_40_lines() {
-    // The AGENTS.md law: test logs through tail -n 40. Pinned: a script
+    // Test logs are truncated to the last 40 lines. Pinned: a script
     // producing 100 lines shows the last 40, plus a truncation marker.
     std::string root = g_tmp + "/e2e-tail";
     write_file(root + "/vcpm.json", R"JSON({

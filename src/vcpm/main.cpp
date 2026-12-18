@@ -398,7 +398,7 @@ int cmd_doctor(int argc, char** argv) {
 }
 
 // Runs a manifest script from the project root; when `truncate_logs` is set,
-// only the last 40 lines of combined output reach the user (AGENTS.md law).
+// only the last 40 lines of combined output reach the user.
 int run_script(const std::string& root, const std::string& script,
                bool truncate_logs) {
     const std::string cmd = "cd '" + root + "' && " + script + " 2>&1";

@@ -1,8 +1,8 @@
 // src/vcpm/json.hpp — vcpm's TOTAL JSON frontend.
 //
-// The law (AGENTS.md, "Inherited invariants"): the JSON lexer/parser must be
-// total — never throws at our API, reports file:line:col: error:, and the CLI
-// exits nonzero. xamlc proved the pattern; this is the JSON edition.
+// The law: the JSON lexer/parser must be total — never throws at our API,
+// reports file:line:col: error:, and the CLI exits nonzero. xamlc proved the
+// pattern; this is the JSON edition.
 //
 // Division of labor: nlohmann/json (vendored, MIT, pinned v3.12.0 — see
 // third_party/nlohmann/PROVENANCE.md) does the parsing; we do the totality and
