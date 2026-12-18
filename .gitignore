@@ -1,0 +1,17 @@
+# vcpm's own bootstrap build
+build/
+
+# Consumer-project outputs (vcpm never tracks these)
+.build/
+.dependencies/
+.ninja_deps
+.ninja_log
+
+# Editor / OS temp files
+.opencode/
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+compile_commands.json
