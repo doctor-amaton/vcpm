@@ -25,7 +25,7 @@ namespace fs = std::filesystem;
 
 // THE RATCHET BUDGET. main.cpp must stay <= this many lines. This number
 // only ever decreases: each extraction ratchets it to the new actual.
-static constexpr size_t k_main_line_budget = 3582;
+static constexpr size_t k_main_line_budget = 1528;
 
 static std::string find_repo_root(const char* vcpm_bin) {
     std::error_code ec;
