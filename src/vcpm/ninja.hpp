@@ -291,6 +291,78 @@ inline std::string translate_cmd(const std::string& user_cmd, bool each_mode,
     return out;
 }
 
+// THE DEP CLOSURE — every lib target reachable from the seed deps, in LINK
+// ORDER: dependents BEFORE dependencies (the linker scans left-to-right; a
+// member pulled from an archive is resolved only by archives scanned AFTER
+// it), each target exactly once (the diamond lowers once). This is the same
+// law the ambient path-dep merger proves (resolution.cpp's topological
+// Kahn) — here it governs SAME-PROJECT lib→lib target deps, which the old
+// "libs consume nothing" law made impossible. Deterministic: Kahn over the
+// reachable subgraph, the seeds' declared order as the tiebreak. `has_cycle`
+// (optional) is set when the lib graph is cyclic — unsatisfiable, and it
+// dies here at generation with a name, not as a ninja link mystery.
+inline std::vector<std::string> dep_closure(
+    const std::vector<manifest::target>& targets,
+    const std::vector<std::string>& seeds, bool* has_cycle = nullptr) {
+    std::map<std::string, const manifest::target*> by_name;
+    for (const auto& t : targets) by_name[t.name] = &t;
+
+    // BFS discovery from the seeds — the deterministic tiebreak order. A
+    // cycle cannot loop this: every node is claimed by `seen` exactly once.
+    std::vector<std::string> discovery;
+    std::map<std::string, int> disc_idx;
+    std::set<std::string> seen;
+    std::vector<std::string> queue(seeds.begin(), seeds.end());
+    for (size_t qi = 0; qi < queue.size(); ++qi) {
+        const std::string& name = queue[qi];
+        if (!seen.insert(name).second) continue;
+        const auto it = by_name.find(name);
+        if (it == by_name.end() || it->second->type != "lib") continue;
+        disc_idx[name] = static_cast<int>(discovery.size());
+        discovery.push_back(name);
+        for (const auto& d : it->second->deps) queue.push_back(d);
+    }
+
+    // Edges + in-degree over the closure (A -> B reads "A depends on B").
+    std::map<std::string, std::vector<std::string>> edges;
+    std::map<std::string, int> in_degree;
+    for (const auto& name : discovery) in_degree[name] = 0;
+    for (const auto& name : discovery) {
+        for (const auto& d : by_name[name]->deps) {
+            const auto in = in_degree.find(d);
+            if (in == in_degree.end()) continue; // not in the closure
+            edges[name].push_back(d);
+            in->second++;
+        }
+    }
+
+    // Kahn: process by discovery order (the deterministic tiebreak).
+    std::vector<std::string> ordered;
+    std::set<std::string> done;
+    while (ordered.size() < discovery.size()) {
+        std::string best;
+        int best_idx = -1;
+        for (const auto& name : discovery) {
+            if (done.count(name) || in_degree[name] > 0) continue;
+            const int idx = disc_idx[name];
+            if (best.empty() || idx < best_idx) {
+                best = name;
+                best_idx = idx;
+            }
+        }
+        if (best.empty()) {
+            if (has_cycle) *has_cycle = true;
+            for (const auto& name : discovery) // cycle backstop
+                if (!done.count(name)) ordered.push_back(name);
+            break;
+        }
+        done.insert(best);
+        ordered.push_back(best);
+        for (const auto& q : edges[best]) --in_degree[q];
+    }
+    return ordered;
+}
+
 } // namespace detail
 
 // The one and only way build.ninja comes to exist. Deterministic: same input →
@@ -450,11 +522,10 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         }
         if (tgt.src.empty())
             errs.push_back("target \"" + tgt.name + "\" declares no sources");
-        // Law: only app/test targets consume libs. A lib listing deps is an
-        // honest error, not a silent no-op.
-        if (tgt.type == "lib" && !tgt.deps.empty())
-            errs.push_back("target \"" + tgt.name +
-                          "\" is type lib; only app/test targets may declare deps");
+        // Lib→lib deps are LEGAL (the layered-project law): a lib's compile
+        // edge rides its deps' PUBLIC include dirs, and the app/test that
+        // links it rides the transitive closure in topological order. The
+        // lib graph must be acyclic — the DAG check below dies on a cycle.
         std::sort(p.sources.begin(), p.sources.end());
         p.sources.erase(std::unique(p.sources.begin(), p.sources.end()),
                         p.sources.end());
@@ -568,6 +639,22 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         std::vector<std::string> rule_errs;
         merged_rules = plugins::merge_rules(plugin_plans, rule_errs);
         errs.insert(errs.end(), rule_errs.begin(), rule_errs.end());
+    }
+    // THE LIB GRAPH IS A DAG — a lib→lib dep cycle is unsatisfiable (the
+    // link order would be undefined); it dies here at generation with a
+    // name, not as a ninja link mystery. Only lib targets can sit in a
+    // cycle: deps must name lib targets, so app/test are pure sinks.
+    {
+        bool cycle = false;
+        for (const auto& tgt : m.targets) {
+            if (tgt.type != "lib" || tgt.deps.empty()) continue;
+            detail::dep_closure(m.targets, tgt.deps, &cycle);
+            if (cycle) break;
+        }
+        if (cycle)
+            errs.push_back("lib target dependency cycle — the lib graph must "
+                           "be acyclic; break the cycle or the link order is "
+                           "undefined");
     }
     if (!errs.empty()) {
         r.errors = std::move(errs);
@@ -919,13 +1006,19 @@ inline result emit(const manifest::model& m, const toolchain& tc,
             continue;
         }
 
+        // THE DEP CLOSURE — transitive lib deps in link order (the diamond
+        // law). This target's compile edge sees every reachable dep's PUBLIC
+        // include dir (CMake PUBLIC re-export, two levels down included),
+        // not just the direct ones; its link edge below rides the same order.
+        const std::vector<std::string> dep_order =
+            detail::dep_closure(m.targets, tgt.deps);
         std::string cppflags;
         auto add_dirs = [&](const std::vector<std::string>& dirs) {
             for (const auto& d : dirs) cppflags += (msvc ? " /I" : " -I") + d;
         };
         add_dirs(tgt.include_dirs);
         add_dirs(tgt.public_include_dirs);
-        for (const auto& dep_name : tgt.deps) {
+        for (const auto& dep_name : dep_order) {
             const auto found = std::find_if(
                 m.targets.begin(), m.targets.end(),
                 [&](const manifest::target& c) { return c.name == dep_name; });
@@ -1271,11 +1364,39 @@ inline result emit(const manifest::model& m, const toolchain& tc,
             text += "build " + p.output + ": ar " + detail::join(inputs) +
                     after_oo_str + "\n";
         } else if (tgt.type == "lib") {
-            // Shared: solink from own objects. Libs cannot declare deps (the
-            // plan pass rejected them), so no dep inputs exist here — but
-            // external (vcpkg) libs still ride $ldflags: a .so may reference
-            // them. Undefined ninja variables expand to empty, so edges
-            // without external libs are unaffected.
+            // Shared: solink from own objects AND the dep closure. A shared
+            // lib may declare deps (the layered-project law): static dep
+            // archives ride $in after the own objects, shared deps ride -l +
+            // rpath + order-only. External (vcpkg) libs still ride $ldflags:
+            // a .so may reference them. Undefined ninja variables expand to
+            // empty, so edges without external libs are unaffected.
+            //
+            // THE DEP CLOSURE — the same topological order as the app/test
+            // link edge: dependents before dependencies, each archive once.
+            std::string solink_dep_ldflags;
+            std::vector<std::string> solink_dep_oo;
+            bool solink_rpath = false;
+            for (const auto& dep_name : dep_order) {
+                const auto found = std::find_if(
+                    m.targets.begin(), m.targets.end(),
+                    [&](const manifest::target& c) { return c.name == dep_name; });
+                if (found == m.targets.end()) continue;
+                if (found->linkage == "shared") {
+                    if (solink_dep_ldflags.empty())
+                        solink_dep_ldflags = "-L" + build_dir + "/bin";
+                    solink_dep_ldflags += " -l" + found->name;
+                    if (!msvc && !solink_rpath) {
+                        solink_dep_ldflags += " -Wl,-rpath,'$$ORIGIN'";
+                        if (ships_shared)
+                            solink_dep_ldflags += " -Wl,-rpath,'$$ORIGIN/../lib'";
+                        solink_rpath = true;
+                    }
+                    solink_dep_oo.push_back(
+                        build_dir + "/bin/lib" + found->name + ".so");
+                } else {
+                    inputs.push_back(build_dir + "/bin/lib" + found->name + ".a");
+                }
+            }
             //
             // THE EXPORT MAP — a shared lib's declared allowlist
             // rides the solink edge as BOTH a link flag and an order-only
@@ -1292,6 +1413,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                 export_map = build_dir + "/exports/" + tgt.name +
                              detail::export_map_ext(tc, triple);
             std::vector<std::string> solink_oo = after_oo;
+            for (const auto& o : solink_dep_oo) solink_oo.push_back(o);
             if (!export_map.empty()) solink_oo.push_back(export_map);
             const std::string solink_oo_str =
                 solink_oo.empty()
@@ -1299,9 +1421,14 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                     : " || " + detail::join(solink_oo);
             text += "build " + p.output + ": solink " + detail::join(inputs) +
                     solink_oo_str + "\n";
-            // Same layering as the app/test edge — external libs,
-            // then the target's own systemLibs (outermost).
-            std::string solink_ldflags = ext_libs;
+            // Same layering as the app/test edge — dep shared libs first,
+            // then external libs, then the target's own systemLibs
+            // (outermost).
+            std::string solink_ldflags = solink_dep_ldflags;
+            if (!ext_libs.empty())
+                solink_ldflags = solink_ldflags.empty()
+                                    ? ext_libs
+                                    : solink_ldflags + " " + ext_libs;
             // Per-target SDK libs ride between the vcpkg world and
             // the target's own systemLibs (systemLibs stays outermost).
             if (!tgt.sdk_libs.empty())
@@ -1331,7 +1458,11 @@ inline result emit(const manifest::model& m, const toolchain& tc,
             std::string ldflags;
             bool rpath_added = false;
             std::vector<std::string> order_only;
-            for (const auto& dep_name : tgt.deps) {
+            // The closure rides the link edge in TOPOLOGICAL order —
+            // dependents before dependencies, each archive exactly once (the
+            // diamond lowers once). dep_order was computed above for the
+            // compile edge; the same order governs the link.
+            for (const auto& dep_name : dep_order) {
                 const auto found = std::find_if(
                     m.targets.begin(), m.targets.end(),
                     [&](const manifest::target& c) { return c.name == dep_name; });

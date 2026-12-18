@@ -544,20 +544,88 @@ static void test_emit_zero_match_glob_is_an_error() {
               "the diagnostic must name the glob");
 }
 
-static void test_emit_lib_with_deps_is_rejected() {
-    // Semantics: only app/test targets consume libs. A lib listing deps is
-    // an honest error, not a silent no-op.
+static void test_emit_lib_with_deps_propagates() {
+    // THE LAYERED-PROJECT LAW — a lib may declare deps on other libs. The
+    // old "libs consume nothing" law was the oversight: a lib could not pull
+    // its dep's publicIncludeDirs at compile time, so every layered CMake-
+    // style project was unrepresentable. Now the dep's PUBLIC dirs ride the
+    // lib's compile edge, and the app that links the chain rides the
+    // transitive closure in topological order (the diamond law).
     std::string root = g_tmp + "/libdeps";
     make_fixture(root, k_manifest_static);
     auto manifest = R"JSON({
   "name": "f",
+  "std": "c++20",
   "targets": {
-    "core": { "type": "lib", "src": ["src/mathlib/*.cpp"] },
-    "wrapper": { "type": "lib", "src": ["src/mathlib/*.cpp"], "deps": ["core"] }
+    "core": { "type": "lib", "src": ["src/mathlib/*.cpp"],
+              "publicIncludeDirs": ["src/mathlib"] },
+    "wrapper": { "type": "lib", "src": ["src/mathlib/*.cpp"], "deps": ["core"] },
+    "demo": { "type": "app", "src": ["app/*.cpp"], "deps": ["wrapper"] }
   }
 })JSON";
     auto r = emit_fixture(manifest, root, gcc_toolchain());
-    CHECK_MSG(!r.ok, "lib-with-deps must be rejected");
+    CHECK_MSG(r.ok, "lib-with-deps must be accepted, got: " +
+             [r] {
+                 std::string s;
+                 for (const auto& e : r.errors) s += e + "; ";
+                 return s;
+             }());
+    if (!r.ok) return;
+
+    // THE TRANSITIVE PUBLIC INCLUDE — the app's compile edge carries core's
+    // PUBLIC include dir TWO LEVELS down (demo -> wrapper -> core).
+    const size_t mobj = r.text.find("main.o: cxx");
+    CHECK_MSG(mobj != std::string::npos, "the demo compile edge must exist");
+    if (mobj != std::string::npos) {
+        const size_t cf = r.text.find("\n  cppflags =", mobj);
+        CHECK_MSG(cf != std::string::npos,
+                  "the demo compile edge must carry cppflags");
+        if (cf != std::string::npos) {
+            const size_t cfe = r.text.find('\n', cf + 1);
+            const std::string flags =
+                r.text.substr(cf, cfe == std::string::npos ? cfe : cfe - cf);
+            CHECK_MSG(flags.find("src/mathlib") != std::string::npos,
+                      "the app's edge carries the transitive PUBLIC include "
+                      "(two levels down) — got: " + flags);
+        }
+    }
+
+    // THE LINK LINE IS TOPOLOGICAL — demo rides the closure: libwrapper.a
+    // BEFORE libcore.a (wrapper depends on core; the linker scans
+    // left-to-right), each archive exactly once.
+    const size_t link = r.text.find("build .build/bin/demo: link");
+    CHECK_MSG(link != std::string::npos, "the demo link edge must exist");
+    if (link != std::string::npos) {
+        const size_t e = r.text.find('\n', link);
+        const std::string line =
+            r.text.substr(link, e == std::string::npos ? e : e - link);
+        const size_t pw = line.find("libwrapper.a");
+        const size_t pc = line.find("libcore.a");
+        CHECK_MSG(pw != std::string::npos && pc != std::string::npos && pw < pc,
+                  "the dependent archive precedes the shared dependency on the "
+                  "link line — got: " + line);
+    }
+}
+
+static void test_emit_lib_dep_cycle_is_rejected() {
+    // THE LIB GRAPH IS A DAG — a lib->lib dep cycle is unsatisfiable (the
+    // link order would be undefined); it dies at generation with a name, not
+    // as a ninja link mystery.
+    std::string root = g_tmp + "/libcycle";
+    make_fixture(root, k_manifest_static);
+    auto manifest = R"JSON({
+  "name": "f",
+  "targets": {
+    "a": { "type": "lib", "src": ["src/mathlib/*.cpp"], "deps": ["b"] },
+    "b": { "type": "lib", "src": ["src/mathlib/*.cpp"], "deps": ["a"] }
+  }
+})JSON";
+    auto r = emit_fixture(manifest, root, gcc_toolchain());
+    CHECK_MSG(!r.ok, "a lib dep cycle must be rejected");
+    bool named = false;
+    for (const auto& e : r.errors)
+        if (e.find("cycle") != std::string::npos) named = true;
+    CHECK_MSG(named, "the diagnostic must name the cycle");
 }
 
 // ---------------------------------------------------------------------------
@@ -769,7 +837,8 @@ int main(int argc, char** argv) {
     test_emit_output_paths();
     test_emit_propagation_and_link_order();
     test_emit_zero_match_glob_is_an_error();
-    test_emit_lib_with_deps_is_rejected();
+    test_emit_lib_with_deps_propagates();
+    test_emit_lib_dep_cycle_is_rejected();
 
     // 3. end-to-end
     test_e2e_build_and_run_static();
