@@ -29,6 +29,7 @@
 #include "vcpm/usage.hpp"
 #include "vcpm/config_cli.hpp"
 #include "vcpm/compdb_cli.hpp"
+#include "vcpm/validate.hpp"
 #include "vcpm/plugins.hpp"
 #include "vcpm/prebuilt.hpp"
 #include "vcpm/sbom_cli.hpp"
@@ -90,6 +91,7 @@ using vcpm::cli::cmd_doctor;
 using vcpm::cli::usage;
 using vcpm::cli::cmd_config;
 using vcpm::cli::cmd_compdb;
+using vcpm::cli::cmd_validate;
 
 using vcpm::cli::have_command;
 using vcpm::cli::captured_run;
@@ -106,27 +108,6 @@ using vcpm::cli::current_platform_identity;
 // The version stamp — the single source of truth every build path compiles
 // from. Semver, because `--version` is the first command a user runs.
 static constexpr const char* k_version = "0.15.59";
-
-// --- validation -----------------------------------------------------------
-
-int cmd_validate(int argc, char** argv) {
-    if (argc < 1) {
-        std::fputs("vcpm validate: missing manifest path\n", stderr);
-        usage(stderr);
-        return 1;
-    }
-    const std::string path = argv[0];
-    std::ifstream in(path, std::ios::binary);
-    if (!in) {
-        std::fprintf(stderr, "%s: error: cannot open manifest\n", path.c_str());
-        return 1;
-    }
-    std::ostringstream ss;
-    ss << in.rdbuf();
-    const auto vr = vcpm::manifest::validate(ss.str(), path);
-    if (vr.ok) return 0;
-    return print_diagnostics(path, vr.errors);
-}
 
 } // namespace
 
