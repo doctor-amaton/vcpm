@@ -1,120 +1,110 @@
 # CLI reference
 
-Every command, grouped by what you're trying to do. Each command takes an
-optional manifest path (default: `vcpm.json` in the current directory).
+Every vcpm command, grouped by what you're trying to do.
 
-## The daily loop
+## Getting started
 
-### `vcpm init [--app|--lib]`
+```sh
+vcpm init [--app|--lib]
+```
 
-Scaffold a new project in the current directory: `vcpm.json`,
-`src/main.cpp`, `tests/test_smoke.cpp`, and `.clangd` for editor support.
-Refuses to overwrite — a scaffold never clobbers.
+Creates a new project in the current directory, named after that directory: a `vcpm.json` with one app target (`--app`, the default) or a library (`--lib`), a `main.cpp`, a smoke test, a `.clangd` config that points the language server at `.build/`, and a `.gitignore` that covers the directories vcpm generates (`.build/` and `.dependencies/`).
 
-### `vcpm build [vcpm.json]`
+If the directory already looks like a project, init stops without overwriting anything. An existing `.gitignore` keeps its contents — vcpm just appends the two lines it needs.
 
-Generate `.build/build.ninja` from the manifest and run Ninja. Also births
-`.build/compile_commands.json` (the editor contract).
+Then:
 
-### `vcpm run [name]`
+```sh
+vcpm build        # compile everything
+vcpm run          # build, then run the start script
+vcpm run <name>   # build, then run any script you declared
+vcpm test         # build, then run the test script
+```
 
-Build, then run the `start` script — or any script you declared:
-`vcpm run lint`.
+## Testing
 
-### `vcpm test [arg]`
+- `vcpm test` builds everything and runs the `test` script.
+- `vcpm test <file>` runs the tests declared in that manifest.
+- `vcpm test <pattern>` runs only the test binaries whose names contain the pattern.
 
-Build, then run the `test` script. With an argument, three shapes:
+Test output shows the last 40 lines.
 
-- `vcpm test` — build everything, run the `test` script.
-- `vcpm test <file>` — `<file>` is the manifest to test.
-- `vcpm test <pattern>` — build everything, run only test binaries whose
-  name contains `<pattern>`.
+## Checking the environment
 
-Test output is shown through a 40-line tail — enough signal, no firehose.
+```sh
+vcpm doctor
+```
+
+Reports the host prerequisites your dependencies need, and whether they're installed. Exits nonzero if something is missing, so you can use it in CI to gate builds.
+
+## Build and run
+
+- `vcpm build [vcpm.json]` generates the Ninja build files and compiles the project.
+- `vcpm run [script]` runs a script from the manifest (defaults to `start`).
+- `vcpm test [file|pattern]` runs tests.
+- `vcpm compdb` writes `.build/compile_commands.json`, the compilation database editors and tools use for code intelligence. Add `--link` for a symlink at the project root.
 
 ## Dependencies
 
-### `vcpm install [vcpm.json]`
+```sh
+vcpm install                  # resolve + build dependencies into .dependencies/
+vcpm install --prefix <dir>   # stage the product into <dir>
+vcpm add <dep>@<spec>         # add a dependency to the manifest
+vcpm remove <name>            # remove a dependency from the manifest
+```
 
-Fetch and build dependencies into `.dependencies/` via vcpkg, with a
-project-local binary cache. Runs a host-prerequisite preflight first
-(`--no-preflight` skips it). With `--prefix <dir>`, also builds and stages
-the manifest's `install` block into `<dir>` (`--dry-run` announces only).
+`install` reads `vcpm.json`, resolves every dependency to an exact version (recorded in `vcpm.lock`), and builds them into `.dependencies/`. Builds are cached, so repeated installs are fast.
 
-### `vcpm add <name>[@spec] [vcpm.json]`
-
-Declare a dependency and rewrite `vcpm.json` (formatting and key order
-preserved). Options: `--git <url> [--tag|--rev]`, `--path <dir>`,
-`--registry <reg> --package <pkg>`, `--scope <name>|--dev`. The license
-policy is checked before anything touches disk.
-
-### `vcpm remove <name> [vcpm.json]`
-
-Excise a declared dependency from `vcpm.json`; the result re-validates
-before the write.
-
-### `vcpm doctor [vcpm.json]`
-
-Report the host prerequisites the dependency graph demands — package
-managers, headers, tools. Exits nonzero when one is missing, so CI can gate
-on it.
-
-### `vcpm uninstall [vcpm.json]`
-
-Remove what a previous `vcpm install --prefix` placed: every file is
-hash-verified against the receipt before removal; tampered or foreign files
-are kept. Prefix comes from `--prefix <dir>` or `VCPM_PREFIX`.
-
-## Editor integration
-
-### `vcpm compdb [--link] [vcpm.json]`
-
-Generate `.build/compile_commands.json` on demand. `--link` also places a
-root-relative symlink — the convention clangd, VS Code, and Neovim expect.
-
-### `vcpm export <ide> --out <dir> [vcpm.json]`
-
-Lower the resolved dependency graph into a canonical deterministic JSON IR
-(`export-ir.json`) and render an IDE template bundle from it. `<ide>` is
-`vs2022` or `xcode`. Templates resolve at runtime: `--template-dir <path>`,
-then `$VCPM_TEMPLATE_PATH/<ide>`, then `~/.local/share/vcpm/templates/<ide>`.
-No templates ship in the repo — the export dies honestly, naming every
-location it searched, rather than silently exporting IR only.
+`add` and `remove` rewrite the manifest while keeping your formatting and key order intact. Before writing, they check the license policy against the new dependency.
 
 ## Shipping
 
-### `vcpm package [--format tar.zst|zip] [--prefix <dir>]`
+```sh
+vcpm install --prefix /usr/local   # stage binaries, libs, headers
+vcpm package --format tar.zst      # release archive
+vcpm uninstall --prefix /usr/local # remove staged files
+vcpm sbom                          # generate a bill of materials
+```
 
-Bundle a staged install tree into a release archive. Every file is verified
-against the receipt first; the tar.zst channel is byte-identical across runs
-(sorted members, fixed mtime and ownership, deterministic compression).
+`install --prefix` copies built artifacts into `<prefix>`: apps into `bin/`, libraries into `lib/`, headers into `include/`. Every file it places is recorded with a SHA-256 receipt, so `vcpm uninstall` removes exactly those files. Every library also gets a pkg-config file.
 
-### `vcpm sbom [--format cyclonedx|spdx] [--out <file>]`
+`vcpm package` produces a release archive as `tar.zst` (byte-identical across runs) or `zip`. It checks the receipt before bundling.
 
-Emit a software bill of materials for the resolved graph. `--check-licenses`
-runs the license policy gate instead; `--full-closure` widens emission to
-the full transitive graph.
+`vcpm uninstall` removes only the files the receipt accounts for. If a file has changed since install, it's left alone.
 
-### `vcpm validate <vcpm.json>`
+`vcpm sbom` generates a bill of materials in CycloneDX or SPDX format. A license is only listed if the dependency states one. `--check-licenses` runs the copyleft gate.
 
-Parse and schema-check a manifest; exits nonzero on any diagnostic. The
-fast way to check a manifest edit.
+## Editors and projects
 
-### `vcpm config [--check|--non-interactive] [vcpm.json]`
+```sh
+vcpm export vs2022 --out <dir>
+vcpm export xcode --out <dir>
+```
 
-Resolve the manifest's `config` block into `.vcpmrc`. Prompts on a TTY
-(validating paths before saving); never blocks in CI.
+Generates a project bundle for Visual Studio 2022 or Xcode. If the templates can't be found, the command fails and lists every location it searched.
+
+## Configuration
+
+```sh
+vcpm config                    # interactive setup (TTY only)
+vcpm config --check            # show the resolved config and exit
+vcpm config --non-interactive  # write defaults, no prompts
+```
+
+Saves machine-local settings to `.vcpmrc`. Environment variables take precedence. Prompts only appear on a terminal. Paths are validated before being saved. In CI it never blocks.
 
 ## Global flags
 
 | Flag | Meaning |
 |------|---------|
 | `--target <triple\|path>` | the platform identity for `when` blocks: a builtin triple (`x86_64-w64-mingw32`, `aarch64-linux-gnu`, `wasm32-emscripten`, `aarch64-apple-darwin`) or a toolchain JSON. Env: `VCPM_TARGET`. Cross builds land under `.build/<triple>/`. |
-| `--system-deps` | distro mode: install declared `systemDependencies` through the system package manager. |
-| `--offline` | never reach the network; fail honestly instead. |
-| `--respect-env` | honor environment overrides for build settings. |
-| `--sanitize [address,undefined,...]` | enable sanitizers. |
-| `--version` / `--help` | the version stamp / this text. |
+| `--system-deps` | resolve string-spec dependencies against the host's pkg-config instead of vcpkg. `systemDependencies` are probed, and missing ones are reported with install suggestions. vcpm never runs the package manager itself. |
+| `--offline` | git and prebuilt dependencies fail without the network. `--vendor-dir <dir>` uses vendored dependencies in place. |
+| `--respect-env` | `CC`/`CXX`/`AR` override the tool names, and `CXXFLAGS`/`LDFLAGS` are appended after vcpm's own flags. `VCPM_DISTRO_MODE=1` does the same thing through the environment. |
+| `--sanitize <list>` | enable sanitizers. The closed set is `asan`, `ubsan`, `tsan` (comma-separated). |
+| `--lto` | enable link-time optimization (`-flto`; GCC/Clang). |
+| `--coverage` | enable coverage instrumentation (`--coverage`; GCC/Clang). |
+| `--lint` | run a clang-tidy post-pass; warnings are reported, not fatal. |
+| `--version` / `--help` | print the version / print this help. |
 
 There is one verb that never appears in the help text: `vcpm colors`.
-Some laws are meant to be discovered.

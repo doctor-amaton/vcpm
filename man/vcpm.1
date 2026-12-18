@@ -1,4 +1,4 @@
-.TH VCPM 1 "2026" "vcpm 0.15" "User Commands"
+.TH VCPM 1 "2026" "vcpm 0.15.59" "User Commands"
 .SH NAME
 vcpm \- package-aware build orchestrator for C and C++ projects
 .SH SYNOPSIS
@@ -96,16 +96,22 @@ toolchain JSON path. Overrides
 Cross builds land under \fI.build/\fRtriple/\fR.
 .TP
 .B \-\-system-deps
-Install declared system dependencies through the host package manager.
+Distro mode: resolve string-spec dependencies against the host's
+pkg-config instead of vcpkg. systemDependencies are probed and reported
+with install suggestions for the detected package manager (vcpm never
+runs the package manager itself).
 .TP
 .B \-\-offline
-Never reach the network; fail honestly instead.
+Git and prebuilt dependencies fail without the network; \fB\-\-vendor-dir\fR
+\fIdir\fR consumes vendored dependencies in place.
 .TP
 .B \-\-respect-env
-Honor environment overrides for build settings.
+Honor \fBCC\fR/\fBCXX\fR/\fBAR\fR from the environment and append
+\fBCXXFLAGS\fR/\fBLDFLAGS\fR after vcpm's own flags.
 .TP
 .BR \-\-sanitize " [" list ]
-Enable sanitizers.
+Enable sanitizers. The closed set is \fBasan\fR, \fBubsan\fR, \fBtsan\fR
+(comma-separated).
 .TP
 .BR \-\-version , " \-\-help"
 Print the version stamp, or the usage text.
@@ -115,10 +121,14 @@ Print the version stamp, or the usage text.
 Path to a vcpkg checkout.
 .TP
 .B VCPM_CACHE_HOME
-Location of the dependency binary cache.
+Location of the host-capability probe cache
+.RI ( host-caps.json ;
+the dependency binary cache is always
+.IR .dependencies/binary-cache ).
 .TP
 .B VCPM_DISTRO_MODE
-Enable distro mode (system package installation).
+Set to \fB1\fR to enable \fB\-\-respect-env\fR: honor \fBCC\fR/\fBCXX\fR/\fBAR\fR
+and append \fBCXXFLAGS\fR/\fBLDFLAGS\fR.
 .TP
 .B VCPM_PREFIX
 Default prefix for install/uninstall/package.
@@ -130,7 +140,8 @@ Default target axis; the \-\-target flag wins.
 Base directory for export template bundles.
 .TP
 .BR CC , " " CXX , " " AR
-Compiler and archiver overrides.
+Compiler and archiver overrides. Honored only under \fB\-\-respect-env\fR
+or \fBVCPM_DISTRO_MODE=1\fR.
 .SH FILES
 .TP
 .I vcpm.json

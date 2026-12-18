@@ -2,13 +2,13 @@
 
 ## What is vcpm?
 
-vcpm builds C and C++ projects from one declarative manifest — `vcpm.json`.
+vcpm builds C and C++ projects from a single manifest file, `vcpm.json`.
 You describe what your project contains (apps, libraries, tests, custom build
 steps like shader compilation); vcpm resolves dependencies, generates Ninja
-build files, and runs the build. No CMakeLists, no hand-written build files —
-the manifest is the single source of truth.
+build files, and runs the build. There are no CMakeLists and no hand-written
+build files — the manifest describes everything.
 
-The workflow is deliberately small:
+The workflow:
 
 ```sh
 vcpm init      # scaffold a project
@@ -28,9 +28,11 @@ make
 sudo make install        # or: make install PREFIX=/usr
 ```
 
-This installs `vcpm`, `vcpm-plugin-glsl`, and the man pages. `vcpm` also
-needs [vcpkg](https://vcpkg.io/) on your system for dependency resolution —
-set `VCPKG_ROOT` to your vcpkg checkout if it isn't on your `PATH`.
+This installs `vcpm`, `vcpm-plugin-glsl`, and the man pages. Dependencies are
+resolved with [vcpkg](https://vcpkg.io/), which must be on your `PATH` for
+vcpkg-channel deps. Set `VCPKG_ROOT` to your vcpkg checkout to enable version
+pinning against its registry. Without it, vcpkg-channel deps use bare names
+and vcpm prints a note about the missing registry.
 
 ## Your first project
 
@@ -40,9 +42,11 @@ vcpm init --app
 ```
 
 `vcpm init` scaffolds a small, buildable project: `vcpm.json`,
-`src/main.cpp`, `tests/test_smoke.cpp`, and a `.clangd` so your editor gets
-code intelligence for free. It refuses to overwrite anything — a scaffold is
-an invitation, never a takeover.
+`src/main.cpp`, `tests/test_smoke.cpp`, a `.clangd` so your editor gets
+code intelligence, and a `.gitignore` covering the generated directories.
+If the directory already looks like a project, init stops without
+overwriting anything. An existing `.gitignore` keeps its contents — vcpm
+just appends the two lines it needs.
 
 Then the loop:
 
@@ -67,17 +71,17 @@ binaries with "math" in the name).
 | `.dependencies/` | resolved dependencies (vcpkg layout)           |
 | `.vcpmrc`     | machine-local settings from the `config` block    |
 
-`.build/` and `.dependencies/` are generated — delete them freely; they are
-reborn on the next `vcpm build` / `vcpm install`. Add both to your `.gitignore`.
+`.build/` and `.dependencies/` are generated — delete them freely; the next
+`vcpm build` / `vcpm install` regenerates them. Add both to your `.gitignore`.
 
 ## Checking your host
 
 Not sure your machine can build the project? `vcpm doctor` reports the host
-prerequisites the dependency graph demands — package managers, headers,
-tools — and exits nonzero when something is missing, so CI can gate on it.
+prerequisites your dependencies need, and whether they're installed. It exits
+nonzero when something is missing, so CI can gate on it.
 
 ## Next steps
 
 - [The manifest](the-manifest.md) — what you can declare in `vcpm.json`.
 - [CLI reference](cli.md) — every command, grouped by task.
-- [Dependencies](dependencies.md) — how resolution works under the hood.
+- [Dependencies](dependencies.md) — how resolution works.

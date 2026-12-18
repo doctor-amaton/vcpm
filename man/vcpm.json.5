@@ -1,4 +1,4 @@
-.TH VCPM.JSON 5 "2026" "vcpm 0.15" "File Formats"
+.TH VCPM.JSON 5 "2026" "vcpm 0.15.59" "File Formats"
 .SH NAME
 vcpm.json \- the vcpm project manifest
 .SH DESCRIPTION
@@ -16,16 +16,17 @@ The project name (required).
 The project's version.
 .TP
 .B std
-The language standard, e.g. \fB"c++20"\fR, \fB"c17"\fR.
+The language standard: \fB"c++17"\fR, \fB"c++20"\fR, or \fB"c++23"\fR.
 .TP
 .B warnings
 Boolean; \fBtrue\fR enables the compiler's warning set.
 .TP
 .B optimize
-\fB"debug"\fR, \fB"release"\fR, or \fB"relwithdebinfo"\fR.
+Optimization level, an integer \fB0\fR..\fB3\fR.
 .TP
 .B profile
-Per-profile build settings.
+Build profile: \fB"debug"\fR, \fB"release"\fR, \fB"relwithdebinfo"\fR, or
+\fB"size"\fR.
 .TP
 .B defines
 Preprocessor definitions, e.g. \fB["FOO=1"]\fR.
@@ -52,7 +53,9 @@ The tokens \fB{deps_inc}\fR and \fB{deps_lib}\fR expand to the resolved
 dependency flags.
 .TP
 .B systemDependencies
-Host packages the project needs (installed with \fB\-\-system-deps\fR).
+Host packages the project needs. They are probed, and missing ones are
+reported with install suggestions; vcpm never runs the package manager
+itself.
 .TP
 .B plugins
 Declared build plugins; a bare name resolves to
@@ -98,7 +101,8 @@ plugin's fields are forwarded verbatim.
 Target fields: \fBtype\fR, \fBsrc\fR, \fBdeps\fR (other targets in this
 project), \fBincludeDirs\fR, \fBpublicIncludeDirs\fR, \fBlinkage\fR,
 \fBpch\fR, \fBunity\fR, \fBmodules\fR, \fBasmFlags\fR, \fBnasmFormat\fR,
-\fBoptimize\fR, \fBexports\fR, \fBafter\fR, \fBdefines\fR, \fBwhen\fR.
+\fBoptimize\fR, \fBexports\fR, \fBafter\fR, \fBdefines\fR, \fBwhen\fR, and —
+for custom targets — \fBcmd\fR, \fBinputs\fR, \fBoutputs\fR.
 .SH DEPENDENCIES
 Top-level \fBdeps\fR maps names to sources:
 .TP
@@ -120,9 +124,9 @@ A prebuilt binary archive, verified by SHA-256.
 .SH PLATFORM CONDITIONS
 A target may carry \fBwhen\fR: an array of blocks, each with optional
 \fBos\fR, \fBarch\fR, or \fBtriple\fR predicates (arrays of strings) and
-merge fields (\fBsrc\fR, \fBdefines\fR, \fBdeps\fR, \fBsystemLibs\fR).
-A matching block merges into the target; conditions are data, never
-control flow.
+merge fields. \fBsrc\fR, \fBdefines\fR, \fBsystemLibs\fR, \fBasmFlags\fR,
+and \fBexports\fR append; \fBdeps\fR merges first-wins. A matching block
+merges into the target; conditions are data, not control flow.
 .SH EXAMPLES
 .nf
 {

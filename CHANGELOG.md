@@ -1,0 +1,104 @@
+# Changelog
+
+All notable changes to vcpm, documented for users. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
+adheres to [Semantic Versioning](https://semver.org/).
+
+## 0.15.59 — current
+
+The version this changelog starts with; earlier development history
+predates it. The feature set below is what this release carries.
+
+### Project definition
+
+- One declarative `vcpm.json`: app, lib, test, and custom targets, plus
+  plugin-declared target types.
+- Platform-conditional `when` blocks: os/arch/triple predicates (AND
+  across kinds, OR within a list) merging src, defines, deps, systemLibs,
+  asmFlags, and exports. Conditions are data, not control flow.
+- `exports` with linker-symbol validation: GNU version scripts, Apple
+  exported-symbols lists, and MSVC module definitions. Injected names are
+  rejected at parse.
+- `after` for target ordering (order-only, so outputs never become compile
+  inputs); `pch`, `unity`, and C++20 `modules` as per-target build shapes.
+- Assembly channels: GAS (`.s`, `.S`) and NASM (`.asm`), with `asmFlags`
+  and `nasmFormat` overrides; format inferred from the active triple.
+- `std`, `warnings`, `optimize`, `profile` (debug/release/relwithdebinfo/
+  size), and `defines`: you declare the meaning and vcpm emits the right
+  flags, so the same manifest works on GCC, Clang, and MSVC.
+
+### Dependencies
+
+- Five sources: vcpkg (npm-style version comparators resolved against a
+  probeable registry, degrading gracefully without one), path (sibling
+  projects, with a CMake bridge for legacy trees), git (tag/rev-pinned,
+  npm-style pin precedence, lock-file wins), private registries (vcpm-git
+  and vcpkg kinds), and prebuilt binaries (URL templates, mandatory SHA-256
+  digests, archives deleted on tamper, zip-slip defense).
+- The SDK channel: vendor SDK locators referenced from deps by name, fed
+  by the config channel, with pkg-config fallback.
+- `systemDependencies` with capability probing, package-manager detection,
+  and install suggestions; vcpm reports, and you run the install.
+- `vcpm.lock`: deterministic, sorted, timestamp-free; resolved versions,
+  git revisions, prebuilt digests. Failed installs never touch it.
+- Project-local binary cache; host-capability probe cache; offline mode
+  with `--vendor-dir` pairing.
+
+### Build & test
+
+- Deterministic generated Ninja builds in `.build/`, never hand-written;
+  same input, same bytes.
+- `vcpm build`, `vcpm run [name]`, `vcpm test [file|pattern]` with
+  40-line log tails.
+- Configure probes: feature detection measured against the active
+  toolchain, verdicts in a generated header. A failed measurement is a
+  verdict, not a build failure.
+- Cross-compilation: `--target <triple|toolchain-json>` (four builtin
+  triples), `.build/<triple>/` layouts, vcpkg triplet mapping, emulator
+  routing for tests, and `[SKIPPED]` reporting when there is no emulator.
+- `vcpm doctor`: the host-prerequisite report, CI-gateable.
+- `vcpm compdb`: compile_commands.json (and `--link`), the LSP contract.
+
+### Plugins & custom steps
+
+- A closed wire protocol (api_version 1) for build plugins: open target
+  config, closed response schema, no CR/LF on the wire.
+- `vcpm-plugin-glsl` (GLSL → SPIR-V) ships with vcpm.
+- Custom targets: `cmd`/`inputs`/`outputs` with `{{in}}`/`{{out}}`/
+  `{{stem}}` templates, for shader compilation, codegen, and asset
+  transforms.
+
+### Editor & IDE integration
+
+- `vcpm export <vs2022|xcode> --out <dir>`: deterministic export IR plus
+  runtime-resolved template bundles. If templates are missing, it fails and
+  names every location searched rather than silently producing an IR-only
+  export.
+
+### Shipping
+
+- `vcpm install --prefix`: staged installs with per-file SHA-256 receipts,
+  `.pc` exports for every lib target, and `--dry-run`.
+- `vcpm package`: tar.zst (byte-identical across runs) or zip release
+  archives, receipt-verified before bundling.
+- `vcpm uninstall`: removes only what the receipt proves, hash-verified;
+  tampered files are kept.
+- `vcpm sbom`: CycloneDX/SPDX emission; a license is included only when a
+  source states it. `--check-licenses` runs the copyleft gate with
+  provenance chains.
+
+### Quality of life
+
+- `vcpm init` scaffolds a buildable project: manifest, source, smoke test,
+  editor config, and a `.gitignore` covering the generated directories
+  (appended once).
+- `vcpm config`: machine-local settings resolved into `.vcpmrc`;
+  environment variables take precedence, prompts only appear on a TTY,
+  paths are validated before saving, and it never blocks in CI.
+- `vcpm add`/`remove`: manifest rewrites that preserve formatting and key
+  order; the license policy pre-checks before anything is written.
+- A total JSON parser: `file:line:col` diagnostics, every violation
+  reported immediately.
+- Closed schemas everywhere: unknown members are rejected at parse, naming
+  the offender.
+- `vcpm colors`: the easter egg.

@@ -19,7 +19,7 @@ one command to build.
 - **Generated Ninja builds** — build files are generated from the manifest,
   never hand-written, and are deterministic (same input, same bytes).
 - **Precise diagnostics** — a malformed manifest fails at parse time with
-  `file:line:col` errors instead of build-time mysteries.
+  `file:line:col` errors, not at build time.
 - **Reproducible lockfiles** — resolved dependency versions, git revisions,
   and prebuilt digests are recorded in `vcpm.lock`.
 
@@ -28,8 +28,7 @@ one command to build.
 - A C++20 compiler (GCC 10+, Clang 12+, or MSVC 2019+)
 - GNU Make
 - [Ninja](https://ninja-build.org/) (the build backend)
-- Optional: [vcpkg](https://vcpkg.io/) (dependency resolution), git,
-  curl or wget
+- Optional: [vcpkg](https://vcpkg.io/) (dependency resolution), git, curl
 
 ## Installation
 
@@ -69,8 +68,20 @@ vcpm test         # run the test suite
   working examples.
 - [CLI reference](docs/cli.md) — every command, grouped by what you're
   trying to do.
-- [Dependencies](docs/dependencies.md) — how resolution works, the five
-  dependency sources, the lockfile.
+- [Dependencies](docs/dependencies.md) — the five sources in depth, the
+  lockfile, the caches, offline builds.
+- [SDKs](docs/sdks.md) — vendor SDKs the package manager will never carry.
+- [System dependencies](docs/system-dependencies.md) — host probing,
+  install suggestions, distro mode.
+- [Cross-compilation](docs/cross-compilation.md) — the target axis,
+  toolchain files, platform conditionals.
+- [Build shapes](docs/build-shapes.md) — probes, exports, precompiled
+  headers, unity, modules, assembly, ordering, profiles.
+- [Plugins](docs/plugins.md) — extending the build with new target types.
+- [Editor integration](docs/ides.md) — compile commands and export bundles.
+- [Packaging](docs/packaging.md) — staging, receipts, release archives.
+- [Licenses](docs/licenses.md) — the SBOM and the copyleft gate.
+- [Configuration](docs/config.md) — machine-local settings.
 
 ## License
 

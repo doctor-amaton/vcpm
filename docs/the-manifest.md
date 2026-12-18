@@ -38,8 +38,8 @@ through it field by field, with working examples.
 Everything else is optional. Rules that apply everywhere:
 
 - **Multi-word keys are camelCase** — `includeDirs`, not `include_dirs`.
-- **Unknown fields die at parse time**, with `file:line:col` diagnostics.
-  A typo never becomes a build-time mystery.
+- **Unknown fields are rejected at parse time**, with `file:line:col`
+  diagnostics, so a typo is caught immediately rather than at build time.
 - **Globs work** in `src` and asset paths (`tests/*.cpp`).
 
 ## Top-level fields
@@ -48,10 +48,10 @@ Everything else is optional. Rules that apply everywhere:
 |----------------------|-------------------------------------------------------|
 | `name`               | the project name (required)                           |
 | `version`            | your project's version                                |
-| `std`                | the language standard, e.g. `"c++20"`, `"c17"`        |
+| `std`                | the language standard: `"c++17"`, `"c++20"`, or `"c++23"` |
 | `warnings`           | `true` turns on `-Wall -Wextra` (or `/W4` on MSVC)    |
-| `optimize`           | `"debug"`, `"release"`, `"relwithdebinfo"`            |
-| `profile`            | per-profile build settings                            |
+| `optimize`           | optimization level, an integer `0`..`3`               |
+| `profile`            | build profile: `debug`, `release`, `relwithdebinfo`, or `size` |
 | `defines`            | preprocessor definitions, e.g. `["FOO=1"]`            |
 | `license`            | your project's license (SPDX)                         |
 | `licensePolicy`      | the copyleft gate for dependencies                    |
@@ -76,14 +76,14 @@ Each entry in `targets` is a name plus a `type`:
   `"shared"`. `publicIncludeDirs` propagates to anything that depends on it.
 - **`test`** — a test binary. `vcpm test` runs them (see the CLI reference).
 - **`custom`** — any command, declared with `cmd`, `inputs`, and `outputs`:
-  shader compilation, codegen, asset transforms. vcpm's schema holds zero
-  product knowledge — a custom target is just a declared recipe with
+  shader compilation, codegen, asset transforms. vcpm's schema holds no
+  product-specific knowledge; a custom target is just a declared recipe with
   dependencies between steps.
 
 Target fields: `type`, `src`, `deps` (names of other targets in this
 project), `includeDirs`, `publicIncludeDirs`, `linkage`, `pch`, `unity`,
 `modules`, `asmFlags`, `nasmFormat`, `optimize`, `exports`, `after`,
-`defines`, `when`.
+`defines`, `when`, and — for custom targets — `cmd`, `inputs`, `outputs`.
 
 A custom target looks like this:
 
@@ -98,11 +98,11 @@ A custom target looks like this:
 }
 ```
 
-The command template speaks three placeholders — `{{in}}`, `{{out}}`,
+The command template uses three placeholders — `{{in}}`, `{{out}}`, and
 `{{stem}}` — which the emitter translates into real Ninja references.
 Outputs containing `{{stem}}` are a template (one build step per input);
-literal outputs run in batch (one step, all inputs). The shape speaks;
-there is no mode flag.
+literal outputs run in batch (one step, all inputs). The shape determines
+the behavior; there is no mode flag.
 
 ## Dependencies
 
@@ -110,6 +110,9 @@ Top-level `deps` maps dependency names to a source. Five kinds:
 
 ```json
 {
+  "registries": {
+    "corp-git": { "kind": "vcpm-git", "url": "https://git.corp.internal/cpp/" }
+  },
   "deps": {
     "fmt":    "^10.0.0",
     "mymath": { "path": "../mymath" },
@@ -129,8 +132,8 @@ Top-level `deps` maps dependency names to a source. Five kinds:
 - **`prebuilt`** — a prebuilt binary archive, verified by SHA-256.
 
 Dependencies are resolved into `.dependencies/` by `vcpm install` and
-consumed through pkg-config — exact include paths, link flags, and
-transitive defines, not guesswork.
+consumed through pkg-config, which gives exact include paths, link flags,
+and transitive defines rather than guesswork.
 
 ## Scripts
 
@@ -153,8 +156,9 @@ Two tokens are substituted in every script before the shell sees it:
 ## Platform conditions
 
 A target may carry `when` — an array of platform blocks. Each block matches
-on `os`, `arch`, or `triple` predicates and merges `src`, `defines`, `deps`,
-and `systemLibs` into the target when it matches:
+on `os`, `arch`, or `triple` predicates and, when it matches, merges fields
+into the target: `src`, `defines`, `systemLibs`, `asmFlags`, and `exports`
+append, while `deps` merges first-wins (your top-level declaration stands):
 
 ```json
 {
@@ -184,16 +188,18 @@ apply.
 }
 ```
 
-`targets` names app/lib targets to stage (`bin/`, `lib/`, `include/`);
-`assets` copies files or glob-expanded trees. Every staged file is recorded
-in a SHA-256 receipt, so `vcpm uninstall` can remove exactly what it placed
-— and nothing else.
+`targets` names the DECLARED app/lib targets to stage (`bin/`, `lib/`,
+`include/`; listing a test or custom target is an error); `assets` copies
+files or glob-expanded trees. Every staged file is recorded in a SHA-256
+receipt, so `vcpm uninstall` can remove exactly what it placed and nothing
+else.
 
 ## The config block
 
 `config` declares machine-local settings (paths, toggles) that `vcpm config`
 resolves into `.vcpmrc`: it prompts on a TTY (validating before saving) and
-never blocks in CI. Each entry carries a `prompt` and a default.
+never blocks in CI. Each entry requires an `env` variable name, `prompt`
+text, and `type`; `default` and `required` are optional.
 
 ## Plugins
 
@@ -210,9 +216,9 @@ Declare it in `plugins`, then use it as a target `type`:
 ```
 
 A bare name resolves to `vcpm-plugin-<name>` on your `PATH`; a path entry
-points at a repo-relative executable. Plugins speak a simple stdio
-protocol — open config, closed protocol — and vcpm forwards the target's
-fields verbatim. `vcpm-plugin-glsl` (GLSL → SPIR-V) ships with vcpm.
+points at a repo-relative executable. Plugins use a simple stdio protocol
+(open config, closed protocol), and vcpm forwards the target's fields
+verbatim. `vcpm-plugin-glsl` (GLSL → SPIR-V) ships with vcpm.
 
 ## Next steps
 
