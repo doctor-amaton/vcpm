@@ -418,8 +418,20 @@ static int stage_project(const vcpm::manifest::model& m,
             }
         }
         for (const auto& asset : m.install_assets) {
-            for (const auto& match :
-                 vcpm::glob::glob_expand(fs::path(root_s), asset.from)) {
+            const auto matches =
+                vcpm::glob::glob_expand(fs::path(root_s), asset.from);
+            // The zero-match law (the src-glob precedent): a glob matching
+            // nothing is an error, never a silent empty — a dead asset is
+            // a typo or a moved directory, and staging nothing under it is
+            // the silent-failure class.
+            if (matches.empty()) {
+                std::fprintf(stderr,
+                             "vcpm: error: install asset \"%s\": glob "
+                             "matches nothing\n",
+                             asset.from.c_str());
+                return 1;
+            }
+            for (const auto& match : matches) {
                 std::printf("  %s/%s  (asset %s)\n", asset.to.c_str(),
                             asset_rel(asset.from, match).c_str(),
                             asset.from.c_str());
@@ -497,9 +509,19 @@ static int stage_project(const vcpm::manifest::model& m,
     // Assets: glob-expanded from the source tree, relative subdirectories
     // below the glob's static prefix preserved. Glob against root_s (the
     // house pattern: an empty parent_path is NOT a valid glob root).
+    // The zero-match law applies (the src-glob precedent): a dead asset
+    // glob dies naming the pattern before anything is staged.
     for (const auto& asset : m.install_assets) {
-        for (const auto& match :
-             vcpm::glob::glob_expand(fs::path(root_s), asset.from)) {
+        const auto matches =
+            vcpm::glob::glob_expand(fs::path(root_s), asset.from);
+        if (matches.empty()) {
+            std::fprintf(stderr,
+                         "vcpm: error: install asset \"%s\": glob "
+                         "matches nothing\n",
+                         asset.from.c_str());
+            return 1;
+        }
+        for (const auto& match : matches) {
             planned[asset.to + "/" + asset_rel(asset.from, match)] =
                 fs::path(root_s) / match;
             is_app[asset.to + "/" + asset_rel(asset.from, match)] = false;

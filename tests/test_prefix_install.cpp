@@ -396,6 +396,35 @@ static void test_dry_run_writes_nothing() {
 }
 
 // ---------------------------------------------------------------------------
+// 7. THE ZERO-MATCH LAW: an asset glob matching nothing dies naming the
+//    pattern — a silently empty asset is the stale-binary bug class (the
+//    src-glob law, extended to the install block). The dry run tells the
+//    same truth: the plan is the product, and a dead glob is not a plan.
+// ---------------------------------------------------------------------------
+
+static void test_dead_asset_glob_dies() {
+    auto m = nlohmann::json::parse(k_install_manifest);
+    m["install"]["assets"] = nlohmann::json::array(
+        {{{"from", "data/nothing/*.txt"}, {"to", "share/v12proj/data"}}});
+    const std::string root = write_project("deadglob", m.dump(2));
+    const std::string pfx = (fs::path(root) / "pfx").string();
+    const auto r = run("cd " + root + " && " + g_vcpm + " install --prefix " +
+                       pfx + " vcpm.json");
+    CHECK_MSG(r.code != 0,
+              "a dead asset glob fails the install — got: " + r.out);
+    CHECK_MSG(r.out.find("data/nothing/*.txt") != std::string::npos,
+              "the death names the pattern — got: " + r.out);
+    CHECK_MSG(!fs::exists(fs::path(pfx) / "bin"),
+              "a failed install stages nothing — got: " + r.out);
+    const auto d = run("cd " + root + " && " + g_vcpm + " install --dry-run " +
+                       "--prefix " + pfx + " vcpm.json");
+    CHECK_MSG(d.code != 0,
+              "a dead asset glob fails the dry run too — got: " + d.out);
+    CHECK_MSG(d.out.find("data/nothing/*.txt") != std::string::npos,
+              "the dry-run death names the pattern — got: " + d.out);
+}
+
+// ---------------------------------------------------------------------------
 
 int main(int argc, char** argv) {
     if (argc > 1) {
@@ -412,6 +441,7 @@ int main(int argc, char** argv) {
     test_staging_is_idempotent();
     test_staging_triggers();
     test_dry_run_writes_nothing();
+    test_dead_asset_glob_dies();
 
     return harness::summary("test_prefix_install");
 }

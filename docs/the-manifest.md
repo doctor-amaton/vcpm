@@ -188,7 +188,7 @@ apply.
 {
   "install": {
     "targets": ["hello", "mathlib"],
-    "assets": [{ "from": "share/hello", "to": "share/hello" }]
+    "assets": [{ "from": "share/hello/*", "to": "share/hello" }]
   }
 }
 ```
