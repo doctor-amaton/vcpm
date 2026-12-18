@@ -7,7 +7,7 @@
 // Same posture as sha256.hpp: a header, not libcrypto — vcpm is a
 // single-binary tool with zero runtime dependencies, and the IDE export's
 // GUIDs must be computable everywhere vcpm runs. The NIST/RFC vectors are
-// pinned in tests/test_v20_export.cpp ("", "abc", the 56-byte boundary
+// pinned in tests/test_export.cpp ("", "abc", the 56-byte boundary
 // case) — the implementation is evidence, not faith.
 #pragma once
 

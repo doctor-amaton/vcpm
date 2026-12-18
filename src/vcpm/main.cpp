@@ -1,7 +1,7 @@
 // src/vcpm/main.cpp — the vcpm CLI.
 //
-// Verbs (contract pinned by tests/test_v1_manifest.cpp + test_v2_ninja.cpp
-// + test_v3_install.cpp):
+// Verbs (contract pinned by tests/test_manifest.cpp + test_ninja.cpp
+// + test_install.cpp):
 //   --help / -h        usage, exit 0
 //   validate <file>     parse + schema-check; exit 0/1, path:line:col: error:
 //   install [vcpm.json] fetch + build top-level deps into .dependencies/ via
@@ -2988,7 +2988,7 @@ int cmd_export(int argc, char** argv) {
     }
     // THE DETERMINISM LAW, serialized: nlohmann's objects are ordered maps
     // (sorted keys) and every array is inserted in sorted order — two runs
-    // are BYTE-IDENTICAL (the law, pinned by test_v20_export).
+    // are BYTE-IDENTICAL (the law, pinned by test_export).
     file << ir.dump(2) << "\n";
     file.close();
     if (!file) {

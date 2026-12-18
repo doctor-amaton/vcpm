@@ -12,7 +12,7 @@
 // (RFC 4122 §4.3: SHA-1 over the DNS namespace UUID + a scoped name,
 // version/variant bits set); every xcodeId is the first 24 hex chars of
 // SHA-256 over the scoped path. Two runs are BYTE-IDENTICAL — pinned in
-// tests/test_v20_export.cpp.
+// tests/test_export.cpp.
 //
 // SCOPE OF R1: the built-in compile channels (app/lib/test). Custom
 // targets (customCommands), plugin targets, and the ext-dep flag lowering

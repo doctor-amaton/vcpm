@@ -3,7 +3,7 @@
 // Why a header and not libcrypto: vcpm is a single-binary tool with ZERO
 // runtime dependencies beyond the toolchain; the install receipt's SHA-256
 // column must be computable everywhere vcpm runs. ~80 lines of FIPS 180-4
-// buys that. The NIST vectors are pinned in tests/test_v12_prefix_install.cpp
+// buys that. The NIST vectors are pinned in tests/test_prefix_install.cpp
 // (empty string, "abc", the 448-bit example) — the implementation is
 // evidence, not faith.
 #pragma once

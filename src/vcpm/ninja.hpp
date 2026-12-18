@@ -4,7 +4,7 @@
 // toolchain probe. No product knowledge: app/lib/test/custom are four generic
 // primitives; this file knows ninja, not shaders.
 //
-// Layout contract (pinned by tests/test_v2_ninja.cpp):
+// Layout contract (pinned by tests/test_ninja.cpp):
 //   <build_dir>/obj/<target>/<source-path-with-.o>  one object per source
 //   <build_dir>/bin/<name>                          app/test executables
 //   <build_dir>/bin/lib<name>.a | lib<name>.so       lib targets

@@ -3,7 +3,7 @@
 //
 // Product knowledge about GLSL lives HERE and nowhere else — the vcpm schema
 // stays product-free (the Commander's law). The contract is pinned by
-// tests/test_v8_glsl_plugin.cpp.
+// tests/test_glsl_plugin.cpp.
 //
 // CONFIG (open per the V8 law; the plugin enforces its own shape):
 //   src       required: array of non-empty strings, project-root relative;

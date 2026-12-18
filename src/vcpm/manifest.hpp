@@ -712,7 +712,7 @@ inline validation_result validate(std::string_view text, std::string_view origin
 
     // V15: probes — the declarative configure measurement. Closed shape
     // {header, checks}; every death below is a wire-shape law pinned by
-    // test_v15_library_interop: unknown block member, non-object probes,
+    // test_library_interop: unknown block member, non-object probes,
     // missing/empty header name, non-array checks, unknown check member,
     // missing define, two probe kinds in one check, zero kinds in one check.
     if (v.contains("probes")) {

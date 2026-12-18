@@ -164,7 +164,7 @@ static target_flag_state take_target_flag(std::vector<std::string>& args,
 // level, before anything consumes the graph: one namespace, one coordinate
 // system, one truth.
 //
-// Laws (each pinned by tests/test_v13_path_deps.cpp):
+// Laws (each pinned by tests/test_path_deps.cpp):
 //   1. ONLY LIB TARGETS LOWER — a dep's apps/tests/custom targets are the
 //      dep's business, never the root graph's (proof: the ghost-source
 //      dep_app fixture cannot fail the root build).

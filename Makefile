@@ -19,7 +19,7 @@ HEADERS := src/vcpm/json.hpp src/vcpm/glob.hpp src/vcpm/lockfile.hpp src/vcpm/co
 
 PREFIX ?= /usr/local
 
-all: $(BUILD)/vcpm $(BUILD)/vcpm-plugin-glsl $(BUILD)/test_v1_manifest $(BUILD)/test_v2_ninja $(BUILD)/test_v3_install $(BUILD)/test_v4_custom $(BUILD)/test_v5_dogfood $(BUILD)/test_v6_sysdeps $(BUILD)/test_v7_test_globs $(BUILD)/test_v8_plugins $(BUILD)/test_v8_glsl_plugin $(BUILD)/test_v8_sysdeps $(BUILD)/test_v9_selfhost $(BUILD)/test_v10_dist $(BUILD)/test_v10_lockfile $(BUILD)/test_v11_compdb $(BUILD)/test_v12_prefix_install $(BUILD)/test_v12_uninstall $(BUILD)/test_v13_registries $(BUILD)/test_v13_path_deps $(BUILD)/test_v13_git_deps $(BUILD)/test_v14_cross $(BUILD)/test_v15_library_interop $(BUILD)/test_v16_distro_packaging $(BUILD)/test_v17_modern_cpp $(BUILD)/test_v18_adoption $(BUILD)/test_v19_assembly $(BUILD)/test_v20_export $(BUILD)/test_v21_transitive_graph $(BUILD)/test_v21_when_fold $(BUILD)/test_v21_topological $(BUILD)/test_v21_lockfile_v2 $(BUILD)/test_v22_env $(BUILD)/test_v22_cchannel $(BUILD)/test_v22_optchannel $(BUILD)/test_v22_exports $(BUILD)/test_v23_sbom_and_add $(BUILD)/test_v23_evidence $(BUILD)/test_v23_sbom $(BUILD)/test_v24_config $(BUILD)/test_v24_cli $(BUILD)/test_v25_prebuilt $(BUILD)/test_favorite_color $(BUILD)/test_structure
+all: $(BUILD)/vcpm $(BUILD)/vcpm-plugin-glsl $(BUILD)/test_manifest $(BUILD)/test_ninja $(BUILD)/test_install $(BUILD)/test_custom $(BUILD)/test_dogfood $(BUILD)/test_sysdeps $(BUILD)/test_globs $(BUILD)/test_plugins $(BUILD)/test_glsl_plugin $(BUILD)/test_plugin_sysdeps $(BUILD)/test_selfhost $(BUILD)/test_dist $(BUILD)/test_lockfile $(BUILD)/test_compdb $(BUILD)/test_prefix_install $(BUILD)/test_uninstall $(BUILD)/test_registries $(BUILD)/test_path_deps $(BUILD)/test_git_deps $(BUILD)/test_cross $(BUILD)/test_library_interop $(BUILD)/test_distro_packaging $(BUILD)/test_modern_cpp $(BUILD)/test_adoption $(BUILD)/test_assembly $(BUILD)/test_export $(BUILD)/test_transitive_graph $(BUILD)/test_when_fold $(BUILD)/test_topological $(BUILD)/test_lockfile_v2 $(BUILD)/test_env $(BUILD)/test_cchannel $(BUILD)/test_optchannel $(BUILD)/test_exports $(BUILD)/test_sbom_and_add $(BUILD)/test_evidence $(BUILD)/test_sbom $(BUILD)/test_config $(BUILD)/test_cli $(BUILD)/test_prebuilt $(BUILD)/test_favorite_color $(BUILD)/test_structure
 
 # The CLI is several translation units: main.cpp (dispatch + the organs not
 # yet extracted) links with the extracted organs (cli_util, license_gate,
@@ -41,125 +41,125 @@ $(BUILD)/vcpm: $(CLI_OBJS) | $(BUILD)
 $(BUILD)/vcpm-plugin-glsl: src/plugins/glsl_main.cpp third_party/nlohmann/json.hpp $(HEADERS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ src/plugins/glsl_main.cpp
 
-$(BUILD)/test_v1_manifest: tests/test_v1_manifest.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v1_manifest.cpp
+$(BUILD)/test_manifest: tests/test_manifest.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_manifest.cpp
 
-$(BUILD)/test_v2_ninja: tests/test_v2_ninja.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v2_ninja.cpp
+$(BUILD)/test_ninja: tests/test_ninja.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_ninja.cpp
 
-$(BUILD)/test_v3_install: tests/test_v3_install.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v3_install.cpp
+$(BUILD)/test_install: tests/test_install.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_install.cpp
 
-$(BUILD)/test_v4_custom: tests/test_v4_custom.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v4_custom.cpp
+$(BUILD)/test_custom: tests/test_custom.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_custom.cpp
 
-$(BUILD)/test_v5_dogfood: tests/test_v5_dogfood.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v5_dogfood.cpp
+$(BUILD)/test_dogfood: tests/test_dogfood.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_dogfood.cpp
 
-$(BUILD)/test_v6_sysdeps: tests/test_v6_sysdeps.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v6_sysdeps.cpp
+$(BUILD)/test_sysdeps: tests/test_sysdeps.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_sysdeps.cpp
 
-$(BUILD)/test_v7_test_globs: tests/test_v7_test_globs.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v7_test_globs.cpp
+$(BUILD)/test_globs: tests/test_globs.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_globs.cpp
 
-$(BUILD)/test_v8_plugins: tests/test_v8_plugins.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v8_plugins.cpp
+$(BUILD)/test_plugins: tests/test_plugins.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_plugins.cpp
 
-$(BUILD)/test_v8_glsl_plugin: tests/test_v8_glsl_plugin.cpp $(HEADERS) $(BUILD)/vcpm-plugin-glsl | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v8_glsl_plugin.cpp
+$(BUILD)/test_glsl_plugin: tests/test_glsl_plugin.cpp $(HEADERS) $(BUILD)/vcpm-plugin-glsl | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_glsl_plugin.cpp
 
-$(BUILD)/test_v8_sysdeps: tests/test_v8_sysdeps.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v8_sysdeps.cpp
+$(BUILD)/test_plugin_sysdeps: tests/test_plugin_sysdeps.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_plugin_sysdeps.cpp
 
-$(BUILD)/test_v9_selfhost: tests/test_v9_selfhost.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v9_selfhost.cpp
+$(BUILD)/test_selfhost: tests/test_selfhost.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_selfhost.cpp
 
-$(BUILD)/test_v10_dist: tests/test_v10_dist.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v10_dist.cpp
+$(BUILD)/test_dist: tests/test_dist.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_dist.cpp
 
-$(BUILD)/test_v10_lockfile: tests/test_v10_lockfile.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v10_lockfile.cpp
+$(BUILD)/test_lockfile: tests/test_lockfile.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_lockfile.cpp
 
-$(BUILD)/test_v11_compdb: tests/test_v11_compdb.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v11_compdb.cpp
+$(BUILD)/test_compdb: tests/test_compdb.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_compdb.cpp
 
-$(BUILD)/test_v12_prefix_install: tests/test_v12_prefix_install.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v12_prefix_install.cpp
+$(BUILD)/test_prefix_install: tests/test_prefix_install.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_prefix_install.cpp
 
-$(BUILD)/test_v12_uninstall: tests/test_v12_uninstall.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v12_uninstall.cpp
+$(BUILD)/test_uninstall: tests/test_uninstall.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_uninstall.cpp
 
-$(BUILD)/test_v13_registries: tests/test_v13_registries.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v13_registries.cpp
+$(BUILD)/test_registries: tests/test_registries.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_registries.cpp
 
-$(BUILD)/test_v13_path_deps: tests/test_v13_path_deps.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v13_path_deps.cpp
+$(BUILD)/test_path_deps: tests/test_path_deps.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_path_deps.cpp
 
-$(BUILD)/test_v13_git_deps: tests/test_v13_git_deps.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v13_git_deps.cpp
+$(BUILD)/test_git_deps: tests/test_git_deps.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_git_deps.cpp
 
-$(BUILD)/test_v14_cross: tests/test_v14_cross.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v14_cross.cpp
+$(BUILD)/test_cross: tests/test_cross.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_cross.cpp
 
-$(BUILD)/test_v15_library_interop: tests/test_v15_library_interop.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v15_library_interop.cpp
+$(BUILD)/test_library_interop: tests/test_library_interop.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_library_interop.cpp
 
-$(BUILD)/test_v16_distro_packaging: tests/test_v16_distro_packaging.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v16_distro_packaging.cpp
+$(BUILD)/test_distro_packaging: tests/test_distro_packaging.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_distro_packaging.cpp
 
-$(BUILD)/test_v17_modern_cpp: tests/test_v17_modern_cpp.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v17_modern_cpp.cpp
+$(BUILD)/test_modern_cpp: tests/test_modern_cpp.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_modern_cpp.cpp
 
-$(BUILD)/test_v18_adoption: tests/test_v18_adoption.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v18_adoption.cpp
+$(BUILD)/test_adoption: tests/test_adoption.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_adoption.cpp
 
-$(BUILD)/test_v19_assembly: tests/test_v19_assembly.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v19_assembly.cpp
+$(BUILD)/test_assembly: tests/test_assembly.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_assembly.cpp
 
-$(BUILD)/test_v20_export: tests/test_v20_export.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v20_export.cpp
+$(BUILD)/test_export: tests/test_export.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_export.cpp
 
-$(BUILD)/test_v21_transitive_graph: tests/test_v21_transitive_graph.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v21_transitive_graph.cpp
+$(BUILD)/test_transitive_graph: tests/test_transitive_graph.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_transitive_graph.cpp
 
-$(BUILD)/test_v21_when_fold: tests/test_v21_when_fold.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v21_when_fold.cpp
+$(BUILD)/test_when_fold: tests/test_when_fold.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_when_fold.cpp
 
-$(BUILD)/test_v21_topological: tests/test_v21_topological.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v21_topological.cpp
+$(BUILD)/test_topological: tests/test_topological.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_topological.cpp
 
-$(BUILD)/test_v21_lockfile_v2: tests/test_v21_lockfile_v2.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v21_lockfile_v2.cpp
+$(BUILD)/test_lockfile_v2: tests/test_lockfile_v2.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_lockfile_v2.cpp
 
-$(BUILD)/test_v22_env: tests/test_v22_env.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v22_env.cpp
+$(BUILD)/test_env: tests/test_env.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_env.cpp
 
-$(BUILD)/test_v22_cchannel: tests/test_v22_cchannel.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v22_cchannel.cpp
+$(BUILD)/test_cchannel: tests/test_cchannel.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_cchannel.cpp
 
-$(BUILD)/test_v22_optchannel: tests/test_v22_optchannel.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v22_optchannel.cpp
+$(BUILD)/test_optchannel: tests/test_optchannel.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_optchannel.cpp
 
-$(BUILD)/test_v22_exports: tests/test_v22_exports.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v22_exports.cpp
+$(BUILD)/test_exports: tests/test_exports.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_exports.cpp
 
-$(BUILD)/test_v23_sbom_and_add: tests/test_v23_sbom_and_add.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v23_sbom_and_add.cpp
+$(BUILD)/test_sbom_and_add: tests/test_sbom_and_add.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_sbom_and_add.cpp
 
-$(BUILD)/test_v23_evidence: tests/test_v23_evidence.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v23_evidence.cpp
+$(BUILD)/test_evidence: tests/test_evidence.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_evidence.cpp
 
-$(BUILD)/test_v23_sbom: tests/test_v23_sbom.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v23_sbom.cpp
+$(BUILD)/test_sbom: tests/test_sbom.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_sbom.cpp
 
-$(BUILD)/test_v24_config: tests/test_v24_config.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v24_config.cpp
+$(BUILD)/test_config: tests/test_config.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_config.cpp
 
-$(BUILD)/test_v24_cli: tests/test_v24_cli.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v24_cli.cpp
+$(BUILD)/test_cli: tests/test_cli.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_cli.cpp
 
-$(BUILD)/test_v25_prebuilt: tests/test_v25_prebuilt.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_v25_prebuilt.cpp
+$(BUILD)/test_prebuilt: tests/test_prebuilt.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_prebuilt.cpp
 
 $(BUILD)/test_favorite_color: tests/test_favorite_color.cpp $(HEADERS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ tests/test_favorite_color.cpp
@@ -170,47 +170,47 @@ $(BUILD)/test_structure: tests/test_structure.cpp $(HEADERS) | $(BUILD)
 $(BUILD):
 	mkdir -p $(BUILD)
 
-check: $(BUILD)/test_v1_manifest $(BUILD)/test_v2_ninja $(BUILD)/test_v3_install $(BUILD)/test_v4_custom $(BUILD)/test_v5_dogfood $(BUILD)/test_v6_sysdeps $(BUILD)/test_v7_test_globs $(BUILD)/test_v8_plugins $(BUILD)/test_v8_glsl_plugin $(BUILD)/test_v8_sysdeps $(BUILD)/test_v9_selfhost $(BUILD)/test_v10_dist $(BUILD)/test_v10_lockfile $(BUILD)/test_v11_compdb $(BUILD)/test_v12_prefix_install $(BUILD)/test_v12_uninstall $(BUILD)/test_v13_registries $(BUILD)/test_v13_path_deps $(BUILD)/test_v13_git_deps $(BUILD)/test_v14_cross $(BUILD)/test_v15_library_interop $(BUILD)/test_v16_distro_packaging $(BUILD)/test_v17_modern_cpp $(BUILD)/test_v18_adoption $(BUILD)/test_v19_assembly $(BUILD)/test_v20_export $(BUILD)/test_v21_transitive_graph $(BUILD)/test_v21_when_fold $(BUILD)/test_v21_topological $(BUILD)/test_v21_lockfile_v2 $(BUILD)/test_v22_env $(BUILD)/test_v22_cchannel $(BUILD)/test_v22_optchannel $(BUILD)/test_v22_exports $(BUILD)/test_v23_sbom_and_add $(BUILD)/test_v23_evidence $(BUILD)/test_v23_sbom $(BUILD)/test_v24_config $(BUILD)/test_v24_cli $(BUILD)/test_v25_prebuilt $(BUILD)/test_favorite_color $(BUILD)/test_structure $(BUILD)/vcpm
-	./$(BUILD)/test_v1_manifest ./$(BUILD)/vcpm
-	./$(BUILD)/test_v2_ninja ./$(BUILD)/vcpm
-	./$(BUILD)/test_v3_install ./$(BUILD)/vcpm
-	./$(BUILD)/test_v4_custom ./$(BUILD)/vcpm
-	./$(BUILD)/test_v5_dogfood ./$(BUILD)/vcpm
-	./$(BUILD)/test_v6_sysdeps ./$(BUILD)/vcpm
-	./$(BUILD)/test_v7_test_globs ./$(BUILD)/vcpm
-	./$(BUILD)/test_v8_plugins ./$(BUILD)/vcpm
-	./$(BUILD)/test_v8_glsl_plugin ./$(BUILD)/vcpm
-	./$(BUILD)/test_v8_sysdeps ./$(BUILD)/vcpm
-	./$(BUILD)/test_v9_selfhost ./$(BUILD)/vcpm
-	./$(BUILD)/test_v10_dist ./$(BUILD)/vcpm
-	./$(BUILD)/test_v10_lockfile ./$(BUILD)/vcpm
-	./$(BUILD)/test_v11_compdb ./$(BUILD)/vcpm
-	./$(BUILD)/test_v12_prefix_install ./$(BUILD)/vcpm
-	./$(BUILD)/test_v12_uninstall ./$(BUILD)/vcpm
-	./$(BUILD)/test_v13_registries ./$(BUILD)/vcpm
-	./$(BUILD)/test_v13_path_deps ./$(BUILD)/vcpm
-	./$(BUILD)/test_v13_git_deps ./$(BUILD)/vcpm
-	./$(BUILD)/test_v14_cross ./$(BUILD)/vcpm
-	./$(BUILD)/test_v15_library_interop ./$(BUILD)/vcpm
-	./$(BUILD)/test_v16_distro_packaging ./$(BUILD)/vcpm
-	./$(BUILD)/test_v17_modern_cpp ./$(BUILD)/vcpm
-	./$(BUILD)/test_v18_adoption ./$(BUILD)/vcpm
-	./$(BUILD)/test_v19_assembly ./$(BUILD)/vcpm
-	./$(BUILD)/test_v20_export ./$(BUILD)/vcpm
-	./$(BUILD)/test_v21_transitive_graph ./$(BUILD)/vcpm
-	./$(BUILD)/test_v21_when_fold ./$(BUILD)/vcpm
-	./$(BUILD)/test_v21_topological ./$(BUILD)/vcpm
-	./$(BUILD)/test_v21_lockfile_v2 ./$(BUILD)/vcpm
-	./$(BUILD)/test_v22_env ./$(BUILD)/vcpm
-	./$(BUILD)/test_v22_cchannel ./$(BUILD)/vcpm
-	./$(BUILD)/test_v22_optchannel ./$(BUILD)/vcpm
-	./$(BUILD)/test_v22_exports ./$(BUILD)/vcpm
-	./$(BUILD)/test_v23_sbom_and_add ./$(BUILD)/vcpm
-	./$(BUILD)/test_v23_evidence ./$(BUILD)/vcpm
-	./$(BUILD)/test_v23_sbom ./$(BUILD)/vcpm
-	./$(BUILD)/test_v24_config ./$(BUILD)/vcpm
-	./$(BUILD)/test_v24_cli ./$(BUILD)/vcpm
-	./$(BUILD)/test_v25_prebuilt ./$(BUILD)/vcpm
+check: $(BUILD)/test_manifest $(BUILD)/test_ninja $(BUILD)/test_install $(BUILD)/test_custom $(BUILD)/test_dogfood $(BUILD)/test_sysdeps $(BUILD)/test_globs $(BUILD)/test_plugins $(BUILD)/test_glsl_plugin $(BUILD)/test_plugin_sysdeps $(BUILD)/test_selfhost $(BUILD)/test_dist $(BUILD)/test_lockfile $(BUILD)/test_compdb $(BUILD)/test_prefix_install $(BUILD)/test_uninstall $(BUILD)/test_registries $(BUILD)/test_path_deps $(BUILD)/test_git_deps $(BUILD)/test_cross $(BUILD)/test_library_interop $(BUILD)/test_distro_packaging $(BUILD)/test_modern_cpp $(BUILD)/test_adoption $(BUILD)/test_assembly $(BUILD)/test_export $(BUILD)/test_transitive_graph $(BUILD)/test_when_fold $(BUILD)/test_topological $(BUILD)/test_lockfile_v2 $(BUILD)/test_env $(BUILD)/test_cchannel $(BUILD)/test_optchannel $(BUILD)/test_exports $(BUILD)/test_sbom_and_add $(BUILD)/test_evidence $(BUILD)/test_sbom $(BUILD)/test_config $(BUILD)/test_cli $(BUILD)/test_prebuilt $(BUILD)/test_favorite_color $(BUILD)/test_structure $(BUILD)/vcpm
+	./$(BUILD)/test_manifest ./$(BUILD)/vcpm
+	./$(BUILD)/test_ninja ./$(BUILD)/vcpm
+	./$(BUILD)/test_install ./$(BUILD)/vcpm
+	./$(BUILD)/test_custom ./$(BUILD)/vcpm
+	./$(BUILD)/test_dogfood ./$(BUILD)/vcpm
+	./$(BUILD)/test_sysdeps ./$(BUILD)/vcpm
+	./$(BUILD)/test_globs ./$(BUILD)/vcpm
+	./$(BUILD)/test_plugins ./$(BUILD)/vcpm
+	./$(BUILD)/test_glsl_plugin ./$(BUILD)/vcpm
+	./$(BUILD)/test_plugin_sysdeps ./$(BUILD)/vcpm
+	./$(BUILD)/test_selfhost ./$(BUILD)/vcpm
+	./$(BUILD)/test_dist ./$(BUILD)/vcpm
+	./$(BUILD)/test_lockfile ./$(BUILD)/vcpm
+	./$(BUILD)/test_compdb ./$(BUILD)/vcpm
+	./$(BUILD)/test_prefix_install ./$(BUILD)/vcpm
+	./$(BUILD)/test_uninstall ./$(BUILD)/vcpm
+	./$(BUILD)/test_registries ./$(BUILD)/vcpm
+	./$(BUILD)/test_path_deps ./$(BUILD)/vcpm
+	./$(BUILD)/test_git_deps ./$(BUILD)/vcpm
+	./$(BUILD)/test_cross ./$(BUILD)/vcpm
+	./$(BUILD)/test_library_interop ./$(BUILD)/vcpm
+	./$(BUILD)/test_distro_packaging ./$(BUILD)/vcpm
+	./$(BUILD)/test_modern_cpp ./$(BUILD)/vcpm
+	./$(BUILD)/test_adoption ./$(BUILD)/vcpm
+	./$(BUILD)/test_assembly ./$(BUILD)/vcpm
+	./$(BUILD)/test_export ./$(BUILD)/vcpm
+	./$(BUILD)/test_transitive_graph ./$(BUILD)/vcpm
+	./$(BUILD)/test_when_fold ./$(BUILD)/vcpm
+	./$(BUILD)/test_topological ./$(BUILD)/vcpm
+	./$(BUILD)/test_lockfile_v2 ./$(BUILD)/vcpm
+	./$(BUILD)/test_env ./$(BUILD)/vcpm
+	./$(BUILD)/test_cchannel ./$(BUILD)/vcpm
+	./$(BUILD)/test_optchannel ./$(BUILD)/vcpm
+	./$(BUILD)/test_exports ./$(BUILD)/vcpm
+	./$(BUILD)/test_sbom_and_add ./$(BUILD)/vcpm
+	./$(BUILD)/test_evidence ./$(BUILD)/vcpm
+	./$(BUILD)/test_sbom ./$(BUILD)/vcpm
+	./$(BUILD)/test_config ./$(BUILD)/vcpm
+	./$(BUILD)/test_cli ./$(BUILD)/vcpm
+	./$(BUILD)/test_prebuilt ./$(BUILD)/vcpm
 	./$(BUILD)/test_favorite_color ./$(BUILD)/vcpm
 	./$(BUILD)/test_structure ./$(BUILD)/vcpm
 
