@@ -524,6 +524,352 @@ ex_version_help() {
     case_end
 }
 
+# --- Phase 2: build shapes (docs/build-shapes.md) -------------------------
+
+# docs/build-shapes.md — "Configure probes": the guide's exact probes
+# block; the app includes the generated header and branches on the
+# verdicts. Every verdict the header records, the app must agree with —
+# the values are the platform's, the honesty is vcpm's.
+ex_probes() {
+    run_case "probes"
+    cat > vcpm.json <<'EOF'
+{
+  "name": "probe-demo",
+  "std": "c++20",
+  "probes": {
+    "header": "vcpm_config.h",
+    "checks": [
+      { "define": "HAVE_SYS_EPOLL_H", "hasHeader": "sys/epoll.h" },
+      { "define": "HAVE_MEMFD_CREATE", "hasSymbol": "memfd_create",
+        "headers": ["sys/mman.h"] },
+      { "define": "HAVE_AVX2", "compiles": "#include <immintrin.h>\nstatic int f(){ return 0; }" }
+    ]
+  },
+  "targets": {
+    "app": { "type": "app", "src": ["src/*.cpp"] }
+  },
+  "scripts": { "start": ".build/bin/app" }
+}
+EOF
+    mkdir -p src
+    cat > src/main.cpp <<'EOF'
+#include <cstdio>
+#include "vcpm_config.h"
+static const char* st(bool on) { return on ? "on" : "off"; }
+int main() {
+#ifdef HAVE_SYS_EPOLL_H
+    std::printf("HAVE_SYS_EPOLL_H:%s\n", st(true));
+#else
+    std::printf("HAVE_SYS_EPOLL_H:%s\n", st(false));
+#endif
+#ifdef HAVE_MEMFD_CREATE
+    std::printf("HAVE_MEMFD_CREATE:%s\n", st(true));
+#else
+    std::printf("HAVE_MEMFD_CREATE:%s\n", st(false));
+#endif
+#ifdef HAVE_AVX2
+    std::printf("HAVE_AVX2:%s\n", st(true));
+#else
+    std::printf("HAVE_AVX2:%s\n", st(false));
+#endif
+    return 0;
+}
+EOF
+    assert "build exits 0" "$VCPM" build
+    assert_file "the generated header exists" .build/generated/vcpm_config.h
+    CHECKS=$((CHECKS + 1))
+    local app_out
+    app_out="$("$VCPM" run 2>&1)"
+    if [ $? -ne 0 ]; then
+        _fail "the app runs" "$app_out"
+    fi
+    # The consistency law: every check the manifest declared gets a verdict
+    # line in the header, and the app agrees with it. (The header's include
+    # guard is not a verdict — the loop walks the DECLARED defines, not the
+    # header's lines.)
+    local hdr name hdr_on app_on
+    hdr="$(cat .build/generated/vcpm_config.h)"
+    for name in HAVE_SYS_EPOLL_H HAVE_MEMFD_CREATE HAVE_AVX2; do
+        CHECKS=$((CHECKS + 1))
+        hdr_on=no
+        app_on=no
+        case "$hdr" in
+            *"/* #undef $name */"*) hdr_on=no ;;
+            *"#define $name 1"*) hdr_on=yes ;;
+            *) _fail "the header records no verdict for $name" "$hdr"
+               continue ;;
+        esac
+        case "$app_out" in
+            *"$name:on"*) app_on=yes ;;
+            *"$name:off"*) app_on=no ;;
+            *) _fail "the app reports no verdict for $name" "$app_out"
+               continue ;;
+        esac
+        if [ "$hdr_on" != "$app_on" ]; then
+            _fail "the app disagrees with the header on $name" "$app_out"
+        fi
+    done
+    case_end
+}
+
+# docs/build-shapes.md — "Symbol exports": a shared lib declares exactly
+# which symbols leave the building. The version script is written and the
+# link obeys it: declared symbols ride the dynamic symbol table, the rest
+# are demoted to local visibility.
+ex_exports_shared() {
+    run_case "exports-shared"
+    if ! command -v nm >/dev/null 2>&1; then
+        skip "exports-shared" "nm not on PATH"
+        return
+    fi
+    mkdir -p src
+    cat > vcpm.json <<'EOF'
+{
+  "name": "expdemo",
+  "std": "c++20",
+  "targets": {
+    "mylib": {
+      "type": "lib",
+      "linkage": "shared",
+      "src": ["src/api.cpp"],
+      "exports": ["api_init", "api_deinit"]
+    }
+  }
+}
+EOF
+    cat > src/api.cpp <<'EOF'
+extern "C" int api_helper(int x) { return x * 2; }
+extern "C" int api_init(void) { return api_helper(21); }
+extern "C" int api_deinit(void) { return 0; }
+EOF
+    assert "build exits 0" "$VCPM" build
+    assert_file "the shared lib exists" .build/bin/libmylib.so
+    assert_file "the GNU version script exists" .build/exports/mylib.ver
+    CHECKS=$((CHECKS + 1))
+    local dyn all
+    dyn="$(nm -D .build/bin/libmylib.so 2>&1)"
+    if ! printf '%s\n' "$dyn" | grep -q ' T api_init' ||
+        ! printf '%s\n' "$dyn" | grep -q ' T api_deinit'; then
+        _fail "declared symbols are exported (dynamic symbol table)" "$dyn"
+    fi
+    CHECKS=$((CHECKS + 1))
+    all="$(nm .build/bin/libmylib.so 2>&1)"
+    if ! printf '%s\n' "$all" | grep -q ' t api_helper'; then
+        _fail "undeclared symbols are demoted to local visibility" "$all"
+    fi
+    case_end
+}
+
+# docs/build-shapes.md — "Precompiled headers": the header is staged,
+# the .gch compiled beside it, and injected with -include — the source
+# uses what the pch provides without including it. Editing the header
+# rebuilds the target (freshness rides order-only).
+ex_pch() {
+    run_case "pch"
+    mkdir -p src
+    cat > vcpm.json <<'EOF'
+{
+  "name": "pchdemo",
+  "std": "c++20",
+  "targets": {
+    "app": { "type": "app", "src": ["src/*.cpp"], "pch": "std_pch.h" }
+  },
+  "scripts": { "start": ".build/bin/app" }
+}
+EOF
+    cat > std_pch.h <<'EOF'
+#pragma once
+#include <cstdio>
+EOF
+    cat > src/main.cpp <<'EOF'
+int main() { std::printf("pch ok\n"); return 0; }
+EOF
+    assert "build exits 0" "$VCPM" build
+    assert_file "the header is staged" .build/pch/app/std_pch.h
+    assert_file "the .gch is compiled beside it" .build/pch/app/std_pch.h.gch
+    assert_out "run: the pch rode the compile" "pch ok" "$VCPM" run
+    touch std_pch.h
+    assert_out "editing the header rebuilds the target" "CXX" "$VCPM" build
+    case_end
+}
+
+# docs/build-shapes.md — "Unity builds": four sources with unity: 2
+# produce two objects instead of four, with the same semantics.
+ex_unity() {
+    run_case "unity"
+    mkdir -p src
+    cat > vcpm.json <<'EOF'
+{
+  "name": "unitydemo",
+  "std": "c++20",
+  "targets": {
+    "app": { "type": "app", "src": ["src/*.cpp"], "unity": 2 }
+  },
+  "scripts": { "start": ".build/bin/app" }
+}
+EOF
+    cat > src/main.cpp <<'EOF'
+#include <cstdio>
+int f1(); int f2(); int f3();
+int main() { std::printf("unity %d\n", f1() + f2() + f3()); return 0; }
+EOF
+    printf 'int f1() { return 1; }\n' > src/f1.cpp
+    printf 'int f2() { return 2; }\n' > src/f2.cpp
+    printf 'int f3() { return 3; }\n' > src/f3.cpp
+    assert "build exits 0" "$VCPM" build
+    CHECKS=$((CHECKS + 1))
+    local objs
+    objs="$(find .build/obj/app/unity -name '*.o' 2>/dev/null | wc -l)"
+    if [ "$objs" -ne 2 ]; then
+        _fail "4 sources with unity: 2 produced $objs objects, want 2" ""
+    fi
+    assert_out "the batched build keeps the semantics" "unity 6" \
+        "$VCPM" run
+    case_end
+}
+
+# docs/build-shapes.md — "Assembly": .asm rides the NASM channel with
+# asmFlags and nasmFormat, and links into the app.
+ex_asm_nasm() {
+    run_case "asm-nasm"
+    if ! command -v nasm >/dev/null 2>&1; then
+        skip "asm-nasm" "nasm not on PATH"
+        return
+    fi
+    mkdir -p src
+    cat > vcpm.json <<'EOF'
+{
+  "name": "asmdemo",
+  "std": "c++20",
+  "targets": {
+    "app": {
+      "type": "app",
+      "src": ["src/*.cpp", "src/*.asm"],
+      "asmFlags": ["-Wa,--noexecstack"],
+      "nasmFormat": "elf64"
+    }
+  },
+  "scripts": { "start": ".build/bin/app" }
+}
+EOF
+    cat > src/add.asm <<'EOF'
+section .text
+global add_asm
+add_asm:
+    mov eax, edi
+    add eax, esi
+    ret
+EOF
+    cat > src/main.cpp <<'EOF'
+#include <cstdio>
+extern "C" int add_asm(int a, int b);
+int main() { std::printf("asm %d\n", add_asm(20, 22)); return 0; }
+EOF
+    assert "build exits 0" "$VCPM" build
+    assert_out "the NASM object links and runs" "asm 42" "$VCPM" run
+    case_end
+}
+
+# docs/build-shapes.md — "Target ordering": after names a declared
+# target; the build waits for it (order-only), and the codegen step runs.
+ex_target_ordering() {
+    run_case "target-ordering"
+    mkdir -p src
+    touch gen.in
+    cat > vcpm.json <<'EOF'
+{
+  "name": "orderdemo",
+  "std": "c++20",
+  "targets": {
+    "codegen": { "type": "custom", "cmd": "true", "inputs": ["gen.in"],
+                 "outputs": ["gen.out"] },
+    "app": { "type": "app", "src": ["src/*.cpp"], "after": ["codegen"] }
+  },
+  "scripts": { "start": ".build/bin/app" }
+}
+EOF
+    cat > src/main.cpp <<'EOF'
+#include <cstdio>
+int main() { std::printf("order ok\n"); return 0; }
+EOF
+    assert_out "the codegen step runs" "CUSTOM" "$VCPM" build
+    assert_out "run works" "order ok" "$VCPM" run
+    case_end
+}
+
+# docs/build-shapes.md — "Profiles and optimization": profile release
+# relocates the tree (.build/release/), translates to the toolchain's
+# flags, and profile + optimize together are rejected.
+ex_profiles() {
+    run_case "profiles"
+    mkdir -p src
+    cat > vcpm.json <<'EOF'
+{
+  "name": "profdemo",
+  "std": "c++20",
+  "profile": "release",
+  "targets": {
+    "app": { "type": "app", "src": ["src/*.cpp"] }
+  },
+  "scripts": { "start": ".build/release/bin/app" }
+}
+EOF
+    cat > src/main.cpp <<'EOF'
+#include <cstdio>
+int main() { std::printf("prof ok\n"); return 0; }
+EOF
+    assert "build exits 0" "$VCPM" build
+    assert_file "the release tree holds the binary" .build/release/bin/app
+    assert_contains_file "release rides -O3" .build/release/build.ninja "-O3"
+    assert_contains_file "release rides -DNDEBUG" .build/release/build.ninja \
+        "-DNDEBUG"
+    assert_out "run works" "prof ok" "$VCPM" run
+    cat > both.json <<'EOF'
+{
+  "name": "both",
+  "std": "c++20",
+  "profile": "release",
+  "optimize": 2,
+  "targets": { "app": { "type": "app", "src": ["src/*.cpp"] } }
+}
+EOF
+    assert_err "profile + optimize is rejected" "mutually exclusive" \
+        "$VCPM" validate both.json
+    case_end
+}
+
+# docs/build-shapes.md — "C++20 modules": interfaces compile, importers
+# ride order-only deps on them, and the app runs. The ladder's
+# test_modern_cpp gates this channel per toolchain; this case proves the
+# guide's example end-to-end.
+ex_modules() {
+    run_case "modules"
+    mkdir -p src
+    cat > vcpm.json <<'EOF'
+{
+  "name": "moddemo",
+  "std": "c++20",
+  "targets": {
+    "app": { "type": "app", "src": ["src/main.cpp"],
+             "modules": ["src/foo.cppm"] }
+  },
+  "scripts": { "start": ".build/bin/app" }
+}
+EOF
+    cat > src/foo.cppm <<'EOF'
+export module foo;
+export int foo_answer() { return 42; }
+EOF
+    cat > src/main.cpp <<'EOF'
+#include <cstdio>
+import foo;
+int main() { std::printf("mod %d\n", foo_answer()); return 0; }
+EOF
+    assert "build exits 0" "$VCPM" build
+    assert_out "the module app runs" "mod 42" "$VCPM" run
+    case_end
+}
+
 # --- run -------------------------------------------------------------------
 
 ex_init_app
@@ -537,6 +883,14 @@ ex_plugin_glsl
 ex_doctor
 ex_compdb
 ex_version_help
+ex_probes
+ex_exports_shared
+ex_pch
+ex_unity
+ex_asm_nasm
+ex_target_ordering
+ex_profiles
+ex_modules
 
 printf '\n%d case(s) passed, %d failed, %d skipped (%d checks, %d failures)\n' \
     "$CASES_PASSED" "$CASES_FAILED" "$CASES_SKIPPED" "$CHECKS" "$FAILURES"
