@@ -26,6 +26,7 @@
 #include "vcpm/run.hpp"
 #include "vcpm/test.hpp"
 #include "vcpm/doctor.hpp"
+#include "vcpm/usage.hpp"
 #include "vcpm/plugins.hpp"
 #include "vcpm/prebuilt.hpp"
 #include "vcpm/sbom_cli.hpp"
@@ -84,6 +85,7 @@ using vcpm::cli::run_script;
 using vcpm::cli::cmd_test;
 using vcpm::cli::cmd_colors;
 using vcpm::cli::cmd_doctor;
+using vcpm::cli::usage;
 
 using vcpm::cli::have_command;
 using vcpm::cli::captured_run;
@@ -100,95 +102,6 @@ using vcpm::cli::current_platform_identity;
 // The version stamp — the single source of truth every build path compiles
 // from. Semver, because `--version` is the first command a user runs.
 static constexpr const char* k_version = "0.15.59";
-
-void usage(std::FILE* out) {
-    std::fputs(
-        "usage: vcpm [--help] [--version] <command> [args]\n"
-        "\n"
-        "commands:\n"
-        "  validate <vcpm.json>  parse + schema-check a manifest;\n"
-        "                        exits nonzero on any diagnostic\n"
-        "  install [vcpm.json]   fetch + build deps into .dependencies/ via\n"
-        "                        vcpkg; project-local binary cache; runs the\n"
-        "                        host-prerequisite preflight (--no-preflight\n"
-        "                        to skip). With --prefix <dir>: build, then\n"
-        "                        stage the manifest's install block into\n"
-        "                        <dir> (bin/, lib/, include/, share/) with a\n"
-        "                        SHA-256 receipt; --dry-run announces only\n"
-        "  uninstall [vcpm.json] remove what the receipt at\n"
-        "                        <prefix>/share/<name>/.vcpm-receipt.json\n"
-        "                        proves is ours (hash-verified; tampered\n"
-        "                        files kept). Prefix: --prefix <dir> or\n"
-        "                        VCPM_PREFIX\n"
-        "  doctor [vcpm.json]    report the host prerequisites the dep graph\n"
-        "                        demands; exits nonzero when one is missing\n"
-        "  config [--check|--non-interactive] [vcpm.json]\n"
-        "                        resolve the \"config\" block into .vcpmrc:\n"
-        "                        prompts on a TTY (validating path existence\n"
-        "                        before saving), NEVER blocks in CI; --check /\n"
-        "                        --non-interactive preflight non-interactively\n"
-        "  build [vcpm.json]     generate .build/build.ninja and run ninja\n"
-        "  test [vcpm.json]      build, then run the \"test\" script\n"
-        "                        (logs through tail -n 40); a non-file\n"
-        "                        argument filters test binaries by stem\n"
-        "  run [vcpm.json|name] build, then run the \"start\" script —\n"
-        "                        or any declared script (vcpm run <name>)\n"
-        "  compdb [vcpm.json]   generate .build/compile_commands.json — the\n"
-        "                        LSP contract (clangd/VS Code/Neovim); --link\n"
-        "                        also places a root-relative symlink\n"
-        "  export <ide> --out <dir> [vcpm.json]\n"
-        "                        lower the resolved graph into the canonical\n"
-        "                        deterministic JSON IR (export-ir.json) and\n"
-        "                        render the IDE template bundle; ide: vs2022\n"
-        "                        | xcode; the bundle resolves via --template-\n"
-        "                        dir <path>, then $VCPM_TEMPLATE_PATH/<ide>,\n"
-        "                        then ~/.local/share/vcpm/templates/<ide>\n"
-        "  sbom [--format cyclonedx|spdx] [--out <file>] [--check-licenses]\n"
-        "                        [--full-closure] [vcpm.json]\n"
-        "                        emit a deterministic SBOM of the resolved\n"
-        "                        graph: every dep's license rides only when a\n"
-        "                        source states it (the honor law); default\n"
-        "                        format cyclonedx, default output stdout.\n"
-        "                        --check-licenses instead runs the licensePolicy\n"
-        "                        copyleft gate: a denied/unknown license dies\n"
-        "                        nonzero with the provenance chain\n"
-        "                        --full-closure widens the emission to the full\n"
-        "                        transitive graph (the bean-counters' ask)\n"
-        "  add <name>[@<spec>] [--git <url> [--tag <t>|--rev <r>]]\n"
-        "                        [--path <dir> | --registry <reg> --package\n"
-        "                        <pkg>] [--scope <name>|--dev] [vcpm.json]\n"
-        "                        declare a dependency in vcpm.json: the\n"
-        "                        licensePolicy pre-check runs BEFORE any byte\n"
-        "                        lands (a denied dep dies with zero disk\n"
-        "                        mutation); the rewrite preserves the\n"
-        "                        manifest's formatting and key order\n"
-        "  remove <name> [vcpm.json]\n"
-        "                        excise a declared dep from vcpm.json — the\n"
-        "                        member's comma and dangling whitespace ride\n"
-        "                        out, every other byte preserved; the result\n"
-        "                        re-validates before the write\n"
-        "  init [--app|--lib]   scaffold vcpm.json + src/main.cpp +\n"
-        "                        tests/test_smoke.cpp + .clangd in the\n"
-        "                        current directory (refuses to overwrite)\n"
-        "  package [--format tar.zst|zip] [--prefix <dir>] [vcpm.json]\n"
-        "                        bundle the staged install tree (verified\n"
-        "                        against .vcpm-receipt.json) into a release\n"
-        "                        archive; --prefix or VCPM_PREFIX names it\n"
-        "\n"
-        "the target axis (install/build/test/run/compdb):\n"
-        "  --target <triple|path>  the platform identity for \"when\" blocks;\n"
-        "                        a builtin triple (x86_64-w64-mingw32,\n"
-        "                        aarch64-linux-gnu, wasm32-emscripten,\n"
-        "                        aarch64-apple-darwin) or a path to a\n"
-        "                        closed-schema toolchain JSON. Env: VCPM_TARGET\n"
-        "                        (the flag beats the env; last flag wins).\n"
-        "                        Cross builds land under .build/<triple>/;\n"
-        "                        install maps the profile's vcpkg_triplet to\n"
-        "                        vcpkg's --triplet (\"none\" bypasses vcpkg);\n"
-        "                        vcpm test routes matched binaries through the\n"
-        "                        profile's \"emulator\" (cross + none = [SKIPPED])\n",
-        out);
-}
 
 // --- validation -----------------------------------------------------------
 
