@@ -88,7 +88,18 @@ void usage(std::FILE* out) {
         "                        install maps the profile's vcpkg_triplet to\n"
         "                        vcpkg's --triplet (\"none\" bypasses vcpkg);\n"
         "                        vcpm test routes matched binaries through the\n"
-        "                        profile's \"emulator\" (cross + none = [SKIPPED])\n",
+        "                        profile's \"emulator\" (cross + none = [SKIPPED])\n"
+        "\n"
+        "global flags:\n"
+        "  --system-deps  distro mode: resolve string-spec deps against the\n"
+        "                 host's pkg-config instead of vcpkg; systemDependencies\n"
+        "                 are probed and reported with install suggestions\n"
+        "                 (vcpm never runs the package manager itself)\n"
+        "  --offline      no network: git clones and prebuilt downloads die\n"
+        "                 honestly; --vendor-dir <dir> consumes vendored deps\n"
+        "  --respect-env  honor CC/CXX/AR/CXXFLAGS/LDFLAGS from the environment\n"
+        "                 (VCPM_DISTRO_MODE=1 is the ambient twin)\n"
+        "  --sanitize <list>  enable sanitizers (e.g. address,undefined)\n",
         out);
 }
 

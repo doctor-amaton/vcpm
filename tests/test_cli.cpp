@@ -223,6 +223,22 @@ static void test_config_usage_lists_verb() {
 }
 
 // ---------------------------------------------------------------------------
+// 8. usage lists the global flags
+// ---------------------------------------------------------------------------
+//
+// The flags the dispatch strips before verb dispatch are real citizens of
+// the CLI; the help text owes the user their names.
+
+static void test_usage_lists_global_flags() {
+    const auto r = run(g_vcpm + " --help");
+    for (const char* flag : {"--system-deps", "--offline", "--respect-env",
+                             "--sanitize"}) {
+        CHECK_MSG(r.out.find(flag) != std::string::npos,
+                  std::string("usage lists ") + flag);
+    }
+}
+
+// ---------------------------------------------------------------------------
 
 int main(int argc, char** argv) {
     if (argc > 1) {
@@ -239,5 +255,6 @@ int main(int argc, char** argv) {
     test_config_no_block_declared();
     test_doctor_surfaces_missing_config();
     test_config_usage_lists_verb();
+    test_usage_lists_global_flags();
     return harness::summary("test_cli");
 }
