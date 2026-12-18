@@ -6,6 +6,8 @@
 #include <fstream>
 #include <string>
 
+#include "vcpm/config.hpp"
+
 namespace fs = std::filesystem;
 
 namespace vcpm::cli {
@@ -168,6 +170,11 @@ int cmd_init(int argc, char** argv) {
             return 1;
         }
     }
+    // .gitignore hygiene — .build/ and .dependencies/ are generated:
+    // append-once (the same law the config block rides for .vcpmrc); a
+    // pre-existing .gitignore keeps every byte.
+    vcpm::config::ensure_gitignored(".gitignore", ".build/");
+    vcpm::config::ensure_gitignored(".gitignore", ".dependencies/");
     std::printf("vcpm: scaffolded %s project \"%s\" in %s\n",
                 lib ? "lib" : "app", name.c_str(), cwd.string().c_str());
     return 0;

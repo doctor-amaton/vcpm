@@ -374,6 +374,49 @@ static void test_init() {
     fs::remove_all(xroot);
 }
 
+// ---------------------------------------------------------------------------
+// 4b. `vcpm init` — .gitignore hygiene
+// ---------------------------------------------------------------------------
+//
+// The scaffolded project must not pollute git: .build/ and .dependencies/
+// are generated. The scaffold gitignores them APPEND-ONCE — the same law
+// the config block rides for .vcpmrc: a pre-existing .gitignore keeps
+// every byte and gains the two lines; the lines never duplicate.
+
+static void test_init_gitignore() {
+    // t1: a fresh scaffold gitignores .build/ and .dependencies/.
+    const std::string root = "/tmp/vcpm-v18-init-git";
+    fs::remove_all(root);
+    fs::create_directories(root);
+    const auto b = run("cd '" + root + "' && '" + g_vcpm + "' init");
+    CHECK_MSG(b.code == 0, "vcpm init succeeds — got: " + trim(b.out));
+    std::ifstream gi(root + "/.gitignore");
+    const std::string text((std::istreambuf_iterator<char>(gi)),
+                           std::istreambuf_iterator<char>());
+    CHECK_MSG(contains(text, ".build/") && contains(text, ".dependencies/"),
+              "the scaffolded .gitignore covers .build/ and "
+              ".dependencies/");
+
+    // t2: a pre-existing .gitignore keeps its bytes and GAINS the lines.
+    const std::string root2 = "/tmp/vcpm-v18-init-git2";
+    fs::remove_all(root2);
+    fs::create_directories(root2);
+    write_file(root2 + "/.gitignore", "node_modules/\n");
+    const auto b2 = run("cd '" + root2 + "' && '" + g_vcpm + "' init");
+    CHECK_MSG(b2.code == 0,
+              "vcpm init succeeds over a pre-existing .gitignore — got: " +
+                  trim(b2.out));
+    std::ifstream gi2(root2 + "/.gitignore");
+    const std::string text2((std::istreambuf_iterator<char>(gi2)),
+                            std::istreambuf_iterator<char>());
+    CHECK_MSG(contains(text2, "node_modules/") && contains(text2, ".build/"),
+              "the pre-existing .gitignore keeps its content and gains "
+              ".build/ — got: " + text2);
+
+    fs::remove_all(root);
+    fs::remove_all(root2);
+}
+
 // `vcpm package` : the release archive. `vcpm package
 // [--format tar.zst|zip] [--prefix <dir>]` reads the install receipt
 // (<prefix>/share/<name>/.vcpm-receipt.json — the staging truth),
@@ -500,6 +543,7 @@ int main(int argc, char** argv) {
     test_cmake_bridge_pc_channel();
     test_cmake_bridge_honest_deaths();
     test_init();
+    test_init_gitignore();
     test_package();
     return harness::summary("test_adoption");
 }
