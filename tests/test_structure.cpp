@@ -5,7 +5,8 @@
 // under the line budget, and the budget only ever moves DOWN — when the
 // monolith shrinks, the budget is re-pinned to the new actual count,
 // tightening the ratchet. Any change that grows the monolith past the budget
-// fails here. The floor is 1500 — the target for a fully modularized CLI.
+// fails here. The 1500-line mark — the fully-modularized-CLI target — is
+// behind us; the ratchet keeps tightening.
 //
 // The second check is manifest hygiene: every literal src entry in
 // vcpm.json must exist on disk. A renamed or deleted source that the
@@ -25,7 +26,7 @@ namespace fs = std::filesystem;
 
 // THE RATCHET BUDGET. main.cpp must stay <= this many lines. This number
 // only ever decreases: each extraction ratchets it to the new actual.
-static constexpr size_t k_main_line_budget = 1528;
+static constexpr size_t k_main_line_budget = 1331;
 
 static std::string find_repo_root(const char* vcpm_bin) {
     std::error_code ec;
