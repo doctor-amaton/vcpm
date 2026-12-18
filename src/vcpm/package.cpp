@@ -1,0 +1,224 @@
+// src/vcpm/package.cpp — the package organ: the release archive.
+#include "vcpm/package.hpp"
+
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "vcpm/cli_util.hpp"
+#include "vcpm/manifest.hpp"
+#include "vcpm/sha256.hpp"
+
+namespace fs = std::filesystem;
+
+namespace vcpm::cli {
+
+// --- Package — the release archive ------------------------------------
+//
+// `vcpm package [--format tar.zst|zip] [--prefix <dir>] [vcpm.json]` bundles
+// the STAGED install tree into a distributable archive. The receipt
+// (<prefix>/share/<name>/.vcpm-receipt.json — the staging truth) is the
+// manifest of record: every listed file is VERIFIED (existence + SHA-256 —
+// a mismatch dies naming the file, expected AND actual) before anything is
+// bundled. The receipt itself rides the archive (self-describing — the
+// recipient verifies and uninstalls). THE REPRODUCIBILITY LAW (the spec's
+// own word): the tar.zst channel is byte-identical across runs — sorted
+// members, fixed mtime (@0), fixed ownership (0/0, numeric), deterministic
+// compression. .deb awaits a deb box (the probe law — dpkg-deb decides;
+// not built).
+
+int cmd_package(int argc, char** argv) {
+    std::string format = "tar.zst";
+    std::string prefix;
+    std::string manifest = "vcpm.json";
+    for (int i = 0; i < argc; ++i) {
+        const std::string a = argv[i];
+        if (a == "--format" || a.rfind("--format=", 0) == 0) {
+            if (a == "--format") {
+                if (i + 1 >= argc) {
+                    std::fputs("vcpm: error: flag '--format' requires a"
+                               " value\n",
+                               stderr);
+                    return 1;
+                }
+                format = argv[++i];
+            } else {
+                format = a.substr(9);
+            }
+            continue;
+        }
+        if (a == "--prefix" || a.rfind("--prefix=", 0) == 0) {
+            if (a == "--prefix") {
+                if (i + 1 >= argc) {
+                    std::fputs("vcpm: error: flag '--prefix' requires a"
+                               " value\n",
+                               stderr);
+                    return 1;
+                }
+                prefix = argv[++i];
+            } else {
+                prefix = a.substr(9);
+            }
+            continue;
+        }
+        manifest = a; // the positional contract (the manifest path)
+    }
+    // THE CLOSED SET: an unknown format dies HERE, naming the members —
+    // never a mystery archive at the end.
+    if (format != "tar.zst" && format != "zip") {
+        std::fprintf(stderr,
+                     "vcpm: error: unknown package format \"%s\" (the closed"
+                     " set: tar.zst, zip)\n",
+                     format.c_str());
+        return 1;
+    }
+    // The prefix law (the install law's own posture): the flag is intent,
+    // the env is ambient, neither is a lie.
+    if (prefix.empty()) {
+        if (const char* env = std::getenv("VCPM_PREFIX"); env && *env)
+            prefix = env;
+    }
+    if (prefix.empty()) {
+        std::fputs("vcpm: error: no prefix given; pass --prefix <dir> or set"
+                   " VCPM_PREFIX\n",
+                   stderr);
+        return 1;
+    }
+
+    // The manifest: the name + the version (the total parser's channel —
+    // invalid JSON dies with its own file:line:col diagnostics).
+    std::ifstream min(manifest, std::ios::binary);
+    std::ostringstream mss;
+    mss << min.rdbuf();
+    const auto vr = vcpm::manifest::validate(mss.str(), manifest);
+    if (!vr.ok) return print_diagnostics(manifest, vr.errors);
+    const std::string& name = vr.manifest.name;
+
+    // THE RECEIPT — the staging truth. Absent: honest death naming the
+    // path (the install-first pointer, not a mystery).
+    const fs::path receipt_path =
+        fs::path(prefix) / "share" / name / ".vcpm-receipt.json";
+    std::error_code ec;
+    if (!fs::is_regular_file(receipt_path, ec)) {
+        std::fprintf(stderr,
+                     "vcpm: error: no install receipt at %s; run `vcpm"
+                     " install --prefix <dir>` first\n",
+                     receipt_path.string().c_str());
+        return 1;
+    }
+    std::ifstream rin(receipt_path, std::ios::binary);
+    std::ostringstream rss;
+    rss << rin.rdbuf();
+    nlohmann::json doc;
+    try {
+        doc = nlohmann::json::parse(rss.str());
+    } catch (const std::exception& e) {
+        std::fprintf(stderr,
+                     "vcpm: error: receipt %s is not valid JSON: %s\n",
+                     receipt_path.string().c_str(), e.what());
+        return 1;
+    }
+    if (!doc.contains("files") || !doc["files"].is_object()) {
+        std::fprintf(stderr,
+                     "vcpm: error: receipt %s has no \"files\" object\n",
+                     receipt_path.string().c_str());
+        return 1;
+    }
+
+    // VERIFY EVERY LISTED FILE (existence + SHA-256) — the receipt is the
+    // manifest of record; a tampered tree dies naming the file, expected
+    // AND actual (the debug gold). std::map: iteration order is the sorted
+    // law, made explicit (nlohmann objects are ordered maps too — the
+    // receipt was dumped sorted).
+    std::map<std::string, std::string> listed;
+    for (auto it = doc["files"].begin(); it != doc["files"].end(); ++it) {
+        if (!it.value().is_string()) {
+            std::fprintf(stderr,
+                         "vcpm: error: receipt entry \"%s\" has a non-string"
+                         " hash\n",
+                         it.key().c_str());
+            return 1;
+        }
+        listed[it.key()] = it.value().get<std::string>();
+    }
+    std::vector<std::string> files;
+    for (const auto& kv : listed) {
+        const fs::path f = fs::path(prefix) / kv.first;
+        if (!fs::is_regular_file(f, ec)) {
+            std::fprintf(stderr,
+                         "vcpm: error: receipt lists \"%s\" but it is"
+                         " missing under %s\n",
+                         kv.first.c_str(), prefix.c_str());
+            return 1;
+        }
+        std::ifstream fin(f, std::ios::binary);
+        std::ostringstream bytes;
+        bytes << fin.rdbuf();
+        const std::string actual = vcpm::sha256::hex(bytes.str());
+        if (actual != kv.second) {
+            std::fprintf(stderr,
+                         "vcpm: error: receipt hash mismatch for \"%s\""
+                         " (expected %s, got %s)\n",
+                         kv.first.c_str(), kv.second.c_str(),
+                         actual.c_str());
+            return 1;
+        }
+        files.push_back(kv.first);
+    }
+    // The receipt itself rides the archive (self-describing: the recipient
+    // verifies, uninstalls, and knows what it holds).
+    files.push_back(
+        "share/" + name + "/.vcpm-receipt.json");
+    std::sort(files.begin(), files.end());
+
+    // The archive name: <name>[-<version>].<ext> (the version when declared
+    // — the manifest's own words).
+    const std::string ext = (format == "zip") ? "zip" : "tar.zst";
+    const std::string archive =
+        name + (vr.manifest.version.empty() ? std::string()
+                                            : "-" + vr.manifest.version) +
+        "." + ext;
+
+    // THE TWO SHAPES. tar.zst: the reproducibility law baked into the
+    // invocation — sorted members (--sort=name), fixed mtime (--mtime=@0),
+    // fixed ownership (--owner=0 --group=0 --numeric-owner); zstd compresses
+    // deterministically. zip: -X (no extra fields), sorted member list.
+    std::string cmd;
+    if (format == "tar.zst") {
+        cmd = "tar --sort=name --mtime='@0' --owner=0 --group=0"
+              " --numeric-owner -C '" +
+              prefix + "' -cf -";
+        for (const auto& f : files) cmd += " '" + f + "'";
+        // zstd -f: re-packaging OVERWRITES (a release archive is a build
+        // artifact — idempotent by law; zstd's default refuses, and the
+        // refusal once made a reproducibility check pass by accident).
+        cmd += " | zstd -q -f -o '" + archive + "'";
+    } else {
+        // zip against an existing archive UPDATES it (stale entries persist
+        // — an idempotence lie): the fresh-archive law, rm -f first (a
+        // release archive is a build artifact, like every ninja output).
+        cmd = "rm -f '" + fs::absolute(archive, ec).string() +
+              "' && cd '" + prefix + "' && zip -q -X '" +
+              fs::absolute(archive, ec).string() + "'";
+        for (const auto& f : files) cmd += " '" + f + "'";
+    }
+    std::string out;
+    if (capture_cmd(cmd, out) != 0) {
+        std::fprintf(stderr, "vcpm: error: packaging failed:\n%s\n",
+                     out.c_str());
+        return 1;
+    }
+    std::printf("vcpm: packaged %zu files to %s\n", files.size(),
+                archive.c_str());
+    return 0;
+}
+
+}  // namespace vcpm::cli
