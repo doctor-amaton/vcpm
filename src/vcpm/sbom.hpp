@@ -1,4 +1,4 @@
-// src/vcpm/sbom.hpp — V23-R5: DETERMINISTIC SBOM EMITTERS.
+// src/vcpm/sbom.hpp — DETERMINISTIC SBOM EMITTERS.
 //
 // The drawn spec's SBOM scope: given the resolved project's components (the
 // root + every transitive dependency, each carrying its license evidence from

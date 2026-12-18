@@ -1,4 +1,4 @@
-// tests/test_prefix_install.cpp — V12: prefix installation & bundle layout
+// tests/test_prefix_install.cpp — prefix installation & bundle layout
 //
 // The laws pinned here, each a claim the implementation must honor:
 //   1. SCHEMA — the "install" block is a CLOSED schema member (CAMELCASE

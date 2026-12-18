@@ -1,4 +1,4 @@
-// tests/test_config.cpp — V24-R1: the closed "config" schema.
+// tests/test_config.cpp — the closed "config" schema.
 //
 // The "config" block declares machine-local settings (SDK paths, env vars —
 // VULKAN_SDK, VITASDK, console SDKs) that cannot be committed to vcpm.json

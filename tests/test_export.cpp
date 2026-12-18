@@ -1,4 +1,4 @@
-// tests/test_export.cpp — V20: the IDE export (first cut: the IR).
+// tests/test_export.cpp — the IDE export (first cut: the IR).
 //
 // THE CANONICAL JSON IR : `vcpm export <ide> --out <dir>` lowers
 // the RESOLVED graph (V13 merges, V14 when-fold, the platform identity)

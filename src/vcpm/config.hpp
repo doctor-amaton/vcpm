@@ -1,4 +1,4 @@
-// src/vcpm/config.hpp — V24-R2: CONFIG RESOLUTION, the shared loader.
+// src/vcpm/config.hpp — CONFIG RESOLUTION, the shared loader.
 //
 // The Commander's stone tablet (MILESTONES.md §V24): machine-local settings
 // (SDK paths, env vars — VULKAN_SDK, VITASDK, console SDKs) are DECLARED in

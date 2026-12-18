@@ -1,4 +1,4 @@
-// src/vcpm/compdb.hpp — V11: the compile database, born from the build graph.
+// src/vcpm/compdb.hpp — the compile database, born from the build graph.
 //
 // The LSP contract, in one shape: a JSON array of
 //     {"arguments": [...], "directory": "/abs", "file": "/abs"}

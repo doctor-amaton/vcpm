@@ -1,4 +1,4 @@
-// tests/test_registries.cpp — V13: external vcpm packages & custom registries
+// tests/test_registries.cpp — external vcpm packages & custom registries
 //
 // The laws pinned here, each a claim the implementation must honor:
 //   1. POLYMORPHIC DEPS — a deps value is EITHER a string (vcpkg version
@@ -19,7 +19,7 @@
 //      naming the registry.
 //   4. TOTAL PARSER — every bad shape above dies with a positional
 //      diagnostic, never a throw, never a silent accept.
-//   5. A REGISTRY DEP NAMES A PACKAGE (V13-R3) — {"registry": ...,
+//   5. A REGISTRY DEP NAMES A PACKAGE — {"registry": ...,
 //      "package": ...}: the package member is REQUIRED at parse time (an
 //      address with no destination is dead). tag/rev is GIT's domain: on a
 //      vcpkg-kind registry dep it dies at parse time (the vcpkg channel pins
@@ -34,7 +34,7 @@
 //      b. vcpkg-kind registries forward the package name as a BARE dep into
 //         the vcpkg channel, RENAMING the manifest key to the package name.
 //         Two deps forwarding to the same package die honestly.
-//      c. ROOT-LEVEL ONLY — V21 supersedes V13's scope law: transitive
+//      c. ROOT-LEVEL ONLY — supersedes V13's scope law: transitive
 //         registry deps now RESOLVE through the ROOT's registry table
 //         (pinned in test_transitive_graph). What STAYS: registries are
 //         a root-level jurisdiction — a dependency manifest declaring its
@@ -141,7 +141,7 @@ static void test_git_dep_accepted() {
            "git dep + tag");
     accept(wrap_deps(R"({"vcpm-net": {"git": "https://github.com/example/vcpm-net.git", "rev": "a1b2c3d"}})"),
            "git dep + rev");
-    // Neither pin: HEAD tracking — legal, the LOCKFILE (V10-R2) is what
+    // Neither pin: HEAD tracking — legal, the LOCKFILE is what
     // makes it reproducible, not the manifest.
     accept(wrap_deps(R"({"vcpm-net": {"git": "https://github.com/example/vcpm-net.git"}})"),
            "git dep, no pin (HEAD tracking, lock-pinned)");
@@ -219,7 +219,7 @@ static void test_registry_block() {
 }
 
 // ---------------------------------------------------------------------------
-// 4. A registry dep names a package; tag/rev is git's domain (V13-R3)
+// 4. A registry dep names a package; tag/rev is git's domain
 // ---------------------------------------------------------------------------
 
 static void test_registry_dep_requires_package() {
@@ -269,7 +269,7 @@ static void test_unknown_top_level_lists_registries() {
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
-// 6. END-TO-END: the forwarding laws (V13-R3)
+// 6. END-TO-END: the forwarding laws
 // ---------------------------------------------------------------------------
 //
 // The laws above are schema claims; these are resolution claims: what

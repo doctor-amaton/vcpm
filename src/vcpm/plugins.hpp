@@ -1,4 +1,4 @@
-// src/vcpm/plugins.hpp — V8: extendable build plugins, JSON over stdio.
+// src/vcpm/plugins.hpp — extendable build plugins, JSON over stdio.
 //
 // A plugin is an EXECUTABLE (bare name → vcpm-plugin-<name> on PATH; path
 // entry → a repo-relative executable whose derived name is the basename minus

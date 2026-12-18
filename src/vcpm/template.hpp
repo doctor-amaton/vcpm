@@ -1,4 +1,4 @@
-// src/vcpm/template.hpp — V20-R2: THE ZERO-DEPENDENCY MULTI-FILE TEMPLATE
+// src/vcpm/template.hpp — THE ZERO-DEPENDENCY MULTI-FILE TEMPLATE
 // ENGINE.
 //
 // The IR (export_ir.hpp) is the contract; the templates are the voice. A

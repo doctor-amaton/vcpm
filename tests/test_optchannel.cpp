@@ -1,4 +1,4 @@
-// tests/test_optchannel.cpp — V22-R5: THE PER-TARGET OPTIMIZE CHANNEL
+// tests/test_optchannel.cpp — THE PER-TARGET OPTIMIZE CHANNEL
 //
 // The dogfood (PVR_PSP2) proved the need: the GT .vcxproj files carry a
 // PER-PROJECT <OptimizationLevel> (Level3 for the driver libs, Level2 for

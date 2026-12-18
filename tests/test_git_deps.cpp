@@ -1,4 +1,4 @@
-// tests/test_git_deps.cpp — V13-R2: git deps, lock-pinned commits
+// tests/test_git_deps.cpp — git deps, lock-pinned commits
 //
 // The laws pinned here, each a claim the implementation must honor:
 //   1. GIT DEPS RESOLVE — a deps value {"git": url, "tag"|"rev": pin} names

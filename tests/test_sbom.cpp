@@ -1,4 +1,4 @@
-// tests/test_sbom.cpp — V23-R5: DETERMINISTIC SBOM EMITTERS.
+// tests/test_sbom.cpp — DETERMINISTIC SBOM EMITTERS.
 //
 // The drawn spec's SBOM scope, library layer: `src/vcpm/sbom.hpp` turns a
 // resolved component set (the root + every transitive dependency, each carrying

@@ -1,4 +1,4 @@
-// tests/test_uninstall.cpp — V12-R2: uninstall, VCPM_PREFIX, RPATH
+// tests/test_uninstall.cpp — uninstall, VCPM_PREFIX, RPATH
 //
 // The laws pinned here, each a claim the implementation must honor:
 //   1. UNINSTALL — `vcpm uninstall --prefix <dir> [vcpm.json]` is

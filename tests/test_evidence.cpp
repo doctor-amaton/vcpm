@@ -1,4 +1,4 @@
-// tests/test_evidence.cpp — V23-R2: THE LICENSE EVIDENCE EXTRACTOR
+// tests/test_evidence.cpp — THE LICENSE EVIDENCE EXTRACTOR
 // (the vcpkg-port channel).
 //
 // WHY THIS RUNG EXISTS: the SBOM emitters and the copyleft gate both consume
@@ -28,7 +28,7 @@
 //      mistaken for it (a wrong match would surface the wrong license).
 //   5. THE TOTALITY LAW — a malformed vcpkg.spdx.json degrades to NOASSERTION;
 //      the extractor never throws, never crashes on bad evidence.
-//   6. THE BOOTSTRAP SYNC GATE — this suite rides `make check` (V16-R5).
+//   6. THE BOOTSTRAP SYNC GATE — this suite rides `make check`.
 //
 // Magic numbers are evidence: every literal below is a claim.
 

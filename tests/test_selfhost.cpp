@@ -25,11 +25,11 @@
 //      through untouched: vcpm substitutes exactly two tokens, no magic.
 //   5. ONE LAW, EVERY ENTRY — substitution applies to every script invocation
 //      (`vcpm run`, `vcpm run <name>`, `vcpm test`), not just one.
-//   6. DEFINES (V9-R2) — top-level "defines" is an array of strings riding
+//   6. DEFINES — top-level "defines" is an array of strings riding
 //      every app/lib/test compile edge as -D<entry>; NEVER a custom target.
 //      The dogfood evidence: json.hpp #errors without
 //      JSON_DIAGNOSTIC_POSITIONS=1 — the repo-root vcpm.json carries it.
-//   7. SELF-HOSTING (V9-R2) — `vcpm build` at the repo root lands
+//   7. SELF-HOSTING — `vcpm build` at the repo root lands
 //      .build/bin/vcpm, and the self-built CLI passes the contract suite.
 //
 // Magic numbers are evidence: every literal below is a claim the implementation
@@ -120,7 +120,7 @@ static std::string make_root(const std::string& name,
 }
 
 // ---------------------------------------------------------------------------
-// 1. custom script verbs + exit-code propagation (V9-R1)
+// 1. custom script verbs + exit-code propagation
 // ---------------------------------------------------------------------------
 
 // One manifest, every script shape the law claims: start/test (built-in
@@ -216,7 +216,7 @@ static void test_custom_script_verbs() {
 }
 
 // ---------------------------------------------------------------------------
-// 2. env substitution: {deps_inc} / {deps_lib} (V9-R1)
+// 2. env substitution: {deps_inc} / {deps_lib}
 // ---------------------------------------------------------------------------
 
 // A fabricated vcpkg-channel install: two deps whose .pc files live under

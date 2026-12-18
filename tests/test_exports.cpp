@@ -1,4 +1,4 @@
-// tests/test_exports.cpp — V22-R6: TARGET SYMBOL EXPORT CONTROL.
+// tests/test_exports.cpp — TARGET SYMBOL EXPORT CONTROL.
 //
 // The dogfood (PVR_PSP2) proved the need: shared libs and console PRX
 // modules linked with --whole-archive export EVERY STB_GLOBAL symbol in

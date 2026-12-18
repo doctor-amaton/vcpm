@@ -188,7 +188,7 @@ static std::string shim_env(const std::string& shim_dir,
 }
 
 // The generated .dependencies/vcpkg.json the shim copied out: the dependencies
-// array as written strings ("fakelib", ... — V13-R3: bare names only, the
+// array as written strings ("fakelib", ... — bare names only, the
 // `name@spec` form is dead; resolved pins ride "overrides").
 static std::vector<std::string> recorded_deps(const std::string& rec) {
     std::vector<std::string> out;

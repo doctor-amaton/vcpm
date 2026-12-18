@@ -1,4 +1,4 @@
-// tests/test_transitive_graph.cpp — V21-R1: the transitive graph.
+// tests/test_transitive_graph.cpp — the transitive graph.
 //
 // THE LAW THIS SUITE PINS (the Commander's drawn spec, scope block 1+2):
 // V13 scoped git/registry resolution to ROOT-LEVEL deps only — nested

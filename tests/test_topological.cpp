@@ -1,4 +1,4 @@
-// tests/test_topological.cpp — V21-R3: topological lowering &
+// tests/test_topological.cpp — topological lowering &
 // transitive visibility.
 //
 // THE LAW THIS SUITE PINS: the ambient lib order is the LINK LINE's order,

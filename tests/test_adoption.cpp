@@ -1,4 +1,4 @@
-// tests/test_adoption.cpp — V18: the adoption milestone.
+// tests/test_adoption.cpp — the adoption milestone.
 //
 // THE CMAKE BRIDGE (V18-R1, the adoption headline): a deps path/git entry
 // pointing at a legacy CMake-only library — CMakeLists.txt, NO vcpm.json —
@@ -288,7 +288,7 @@ static void test_cmake_bridge_honest_deaths() {
 }
 
 // ---------------------------------------------------------------------------
-// 4. `vcpm init` — THE ZERO-FRICTION SCAFFOLD (V18-R2)
+// 4. `vcpm init` — THE ZERO-FRICTION SCAFFOLD
 // ---------------------------------------------------------------------------
 //
 // `vcpm init` scaffolds an idiomatic, immediately buildable project in the

@@ -942,7 +942,7 @@ int cmd_install(int argc, char** argv) {
 
     // Prefix staging — explicit intent only. The --prefix flag is
     // intent that MUST be answered honestly (no install block → error);
-    // VCPM_PREFIX (V12-R2) is ambient staging intent: it upgrades a bare
+    // VCPM_PREFIX is ambient staging intent: it upgrades a bare
     // install to staging ONLY when the manifest declares an install block —
     // an env var can never turn a successful deps-only contract into an
     // error (ledgered asymmetry).

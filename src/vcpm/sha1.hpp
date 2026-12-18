@@ -1,4 +1,4 @@
-// src/vcpm/sha1.hpp — V20: SHA-1 (FIPS 180-4), the UUIDv5 engine.
+// src/vcpm/sha1.hpp — SHA-1 (FIPS 180-4), the UUIDv5 engine.
 //
 // Why SHA-1 when SHA-256 already lives here: RFC 4122 §4.3 DEFINES UUIDv5
 // over SHA-1 — the version is not a choice, it is the standard's own recipe

@@ -1,22 +1,20 @@
 // src/vcpm/manifest.hpp — the vcpm.json schema: closed, precise, recovering.
 //
 // The schema's entire special-case budget is FOUR target types: app|lib|test|
-// custom (Commander's ruling, 2026-12-11: "leave it generic"). Unknown fields
-// die HERE, at parse time, with file:line:col: error: diagnostics — not at
-// build time with a ninja mystery. Validation RECOVERS: independent violations
-// all get reported, not bail-at-first.
+// custom. Unknown fields die HERE, at parse time, with file:line:col: error:
+// diagnostics — not at build time with a ninja mystery. Validation RECOVERS:
+// independent violations all get reported, not bail-at-first.
 //
-// V1 pinned types and the type enum. V2 (this revision) pins the VALUE
-// DOMAINS where they become flags: std ∈ {c++17,c++20,c++23}, optimize ∈
-// [0,3], linkage ∈ {static,shared}, plus the in-project channels src (globs)
-// and deps (must name lib targets). The emitter (src/vcpm/ninja.hpp) turns
-// meaning into probed toolchain flags — raw flags never leak into the manifest.
+// The VALUE DOMAINS are pinned where they become flags: std ∈
+// {c++17,c++20,c++23}, optimize ∈ [0,3], linkage ∈ {static,shared}, plus the
+// in-project channels src (globs) and deps (must name lib targets). The
+// emitter (src/vcpm/ninja.hpp) turns meaning into probed toolchain flags —
+// raw flags never leak into the manifest.
 //
-// V4 grows FOUR target-level fields and nothing product-specific: cmd, inputs,
-// outputs (the custom channels — type-appropriateness enforced at parse time)
-// and after (universal ordering: names declared targets, wired order-only by
-// the emitter). Shaders, avif transforms, and codegen all ride these four;
-// the schema holds ZERO product knowledge (Commander's ruling, standing).
+// The custom channels are cmd, inputs, outputs (type-appropriateness enforced
+// at parse time) and after (universal ordering: names declared targets, wired
+// order-only by the emitter). Shaders, avif transforms, and codegen all ride
+// these four; the schema holds ZERO product knowledge.
 #pragma once
 
 #include "vcpm/hostdeps.hpp"
@@ -39,12 +37,9 @@ namespace vcpm::manifest {
 // predicates matches unconditionally) and optional merge fields (src,
 // defines, systemLibs, deps) that fold into the target when it matches.
 // The closed shape is enforced at parse time; the merge itself is a model-
-// level pass in main.cpp (merge_when_blocks — generate_project for the
-// build graph, cmd_install for the wire), evaluated against the probed
-// target platform. The deps channel landed at V14-R6 (FIRST-WINS, the
-// merge_path_deps law); the systemLibs channel landed at V14-R7 (the
-// target's OWN link layer — append, the defines precedent); the wire shape
-// is closed HERE.
+// level pass in main.cpp (merge_when_blocks), evaluated against the probed
+// target platform. The deps channel is FIRST-WINS; the systemLibs channel is
+// the target's OWN link layer (append, the defines precedent).
 struct when_block {
     std::vector<std::string> os;
     std::vector<std::string> arch;
@@ -99,12 +94,12 @@ struct target {
                                                 // (the when-merge channel; bare
                                                 // names → -l on link edges; a
                                                 // static archive has no link step)
-    // THE PER-TARGET SDK LANE (the Commander's ruling, 2026-12-15:
-    // SDK selectivity wants PER-TARGET resolution, NOT the global ext_deps
-    // bake). sdk_dep_names: the sdk-kind dep names THIS target declares
-    // (object-form deps at parse; matching when-blocks at fold) — the
-    // association fact that must survive the global m.deps fold. The resolved
-    // vendor flags ride only this target's compile/link edges.
+    // THE PER-TARGET SDK LANE — SDK selectivity wants PER-TARGET resolution,
+    // NOT the global ext_deps bake. sdk_dep_names: the sdk-kind dep names
+    // THIS target declares (object-form deps at parse; matching when-blocks
+    // at fold) — the association fact that must survive the global m.deps
+    // fold. The resolved vendor flags ride only this target's compile/link
+    // edges.
     std::vector<std::string> sdk_dep_names;
     std::string sdk_cppflags;
     std::string sdk_libs;
@@ -834,7 +829,7 @@ inline validation_result validate(std::string_view text, std::string_view origin
         vr.manifest.name = v["name"].get<std::string>();
     }
 
-    // version: optional string (V15-R2). The project's own version; the .pc
+    // version: optional string. The project's own version; the .pc
     // export stamps it (pkgconf 3.x skips a Version-less .pc as invalid —
     // probed: /usr/bin/pkg-config is pkgconf 3.0.11 on this box). Absent =
     // undeclared; the .pc fallback stamps 0.0.0.

@@ -1,4 +1,4 @@
-// tests/test_cli.cpp — V24-R5: the CLI surface of the config loader.
+// tests/test_cli.cpp — the CLI surface of the config loader.
 //
 // The loader (src/vcpm/config.hpp) is tested in-process by test_config;
 // THIS suite drives the REAL binary as a subprocess — the verb dispatch, the

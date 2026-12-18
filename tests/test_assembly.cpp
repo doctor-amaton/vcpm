@@ -1,4 +1,4 @@
-// tests/test_assembly.cpp — V19: first-class assembly support.
+// tests/test_assembly.cpp — first-class assembly support.
 //
 // THE GAS CHANNELS : a target's sources classify by extension into
 // dedicated channels — `.s` (pure GAS) rides rule `as` (the C++ driver's

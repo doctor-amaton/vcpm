@@ -1,4 +1,4 @@
-// src/vcpm/dep_graph.hpp — V21: THE TRANSITIVE GRAPH LEDGER.
+// src/vcpm/dep_graph.hpp — THE TRANSITIVE GRAPH LEDGER.
 //
 // The diamond law's brain: one package NAME, one VERSION (the C/C++
 // single-symbol law — two versions of lib-core can never coexist in one

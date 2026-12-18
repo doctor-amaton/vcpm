@@ -1,4 +1,4 @@
-// tests/test_env.cpp — V22-R1: THE ENV-EXPANSION LAW.
+// tests/test_env.cpp — THE ENV-EXPANSION LAW.
 //
 // The Commander's ruling (2026-12-15, verbatim spirit): installing the SDK
 // is the USER's job; the vcpm.json maintainer READS the environment

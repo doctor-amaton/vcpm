@@ -1,4 +1,4 @@
-// tests/test_distro_packaging.cpp — V16: source-distro & sandboxed
+// tests/test_distro_packaging.cpp — source-distro & sandboxed
 // packaging. The laws pinned here, each a claim the implementation must
 // honor:
 //   1. THE SYSTEM-DEPS LANE (V16-R1, --system-deps): the distro's own
@@ -68,7 +68,7 @@ static void write_file(const std::string& path, const std::string& content) {
 }
 
 // ---------------------------------------------------------------------------
-// 1. THE SYSTEM-DEPS LANE (V16-R1)
+// 1. THE SYSTEM-DEPS LANE
 // ---------------------------------------------------------------------------
 
 static void test_system_deps() {
@@ -578,7 +578,7 @@ int main() { std::printf("r4 says %d\n", vendlib_answer()); return 0; }
 }
 
 // ---------------------------------------------------------------------------
-// 5. THE BOOTSTRAP INVARIANT (V16-R5)
+// 5. THE BOOTSTRAP INVARIANT
 // ---------------------------------------------------------------------------
 //
 // The eternal law: a clean checkout with NO pre-installed vcpm cold-compiles

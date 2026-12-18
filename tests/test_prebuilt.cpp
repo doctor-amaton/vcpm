@@ -1,4 +1,4 @@
-// tests/test_prebuilt.cpp — V25-R1 + V25-R2: the closed "prebuilt" dep
+// tests/test_prebuilt.cpp — + V25-R2: the closed "prebuilt" dep
 // schema, and the download + SHA-256 tamper guard.
 //
 // Prebuilt binary release fetching. A dep may now declare a prebuilt

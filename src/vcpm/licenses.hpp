@@ -1,4 +1,4 @@
-// src/vcpm/licenses.hpp — V23: LICENSE EVIDENCE, the SBOM's raw material.
+// src/vcpm/licenses.hpp — LICENSE EVIDENCE, the SBOM's raw material.
 //
 // The drawn spec assumed the evidence came from share/<port>/vcpkg.json or a
 // CONTROL stanza. PROBED FALSE on the real installed layout (diesel's

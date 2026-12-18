@@ -1,4 +1,4 @@
-// tests/test_library_interop.cpp — V15: library ecosystem interop.
+// tests/test_library_interop.cpp — library ecosystem interop.
 //
 // The laws pinned here, each a claim the implementation must honor:
 //   1. CONFIGURE PROBES — a top-level "probes" {header, checks} runs small
@@ -20,7 +20,7 @@
 //      record is honest. The app reports each macro's state and the header
 //      must AGREE with it. Deterministic claims (a header that exists on
 //      Linux, a header that exists nowhere) are pinned directly.
-//   3. PKG-CONFIG EXPORT (V15-R2) — `vcpm install --prefix <pfx>` emits
+//   3. PKG-CONFIG EXPORT — `vcpm install --prefix <pfx>` emits
 //      <pfx>/lib/pkgconfig/<name>.pc for EVERY installed lib target:
 //      `prefix=<abs>`, `Version: <manifest version>`,
 //      `Cflags: -I${prefix}/include/<name>` (the lib's public-header
@@ -29,7 +29,7 @@
 //      dep-free lib (the mapping channel demands a resolvable external dep
 //      first — a future failing test's job). Apps get no .pc: pkg-config is
 //      the LIBRARY contract. The receipt lists the .pc (every staged file
-//      is receipted — V12 law — so uninstall removal is free). THE PROOF
+//      is receipted — law — so uninstall removal is free). THE PROOF
 //      (the spec's own): a downstream NON-vcpm consumer compiles+links
 //      via `pkg-config --cflags --libs` + raw g++ and RUNS. Dry-run
 //      announces the .pc and writes NOTHING (the zero-side-effect law).
@@ -268,7 +268,7 @@ int main() {
 }
 
 // ---------------------------------------------------------------------------
-// 2. PKG-CONFIG EXPORT — the ecosystem contract on prefix install (V15-R2)
+// 2. PKG-CONFIG EXPORT — the ecosystem contract on prefix install
 // ---------------------------------------------------------------------------
 
 static void test_pkgconfig_export() {
@@ -675,7 +675,7 @@ int main() {
     fs::remove_all(root);
 }
 
-// 5. PER-TARGET SDK SELECTIVITY — V15-R4 (the Commander's ruling, 2026-12-15:
+// 5. PER-TARGET SDK SELECTIVITY — (the Commander's ruling, 2026-12-15:
 // SDK selectivity wants PER-TARGET resolution, NOT the global ext_deps bake).
 // A target declaring "deps": {"<name>": "sdk"} gets -I/-L/-l on ITS OWN edges;
 // a target declaring no SDK deps rides none. The oracle is the generated
@@ -1051,7 +1051,7 @@ static void test_sdks_type_laws() {
     fs::remove_all(root);
 }
 
-// 8. THE PKG-CONFIG FALLBACK — V15-R7 (the Commander's ruling: the wire is
+// 8. THE PKG-CONFIG FALLBACK — (the Commander's ruling: the wire is
 // a STRING — the pkg-config package name; explicit provenance, the vendor's
 // .pc name may differ from our locator key). THE FALLBACK LAW: the env list
 // finds no root → `pkg-config --cflags/--libs <name>` supplies the flags
@@ -1188,7 +1188,7 @@ int main() {
     fs::remove_all(root);
 }
 
-// 9. THE OS-SELECTION LAW — V15-R8 (the drawn member earns its name here:
+// 9. THE OS-SELECTION LAW — (the drawn member earns its name here:
 // libsWindows). The platform's OWN words select the lib pair: a windows
 // identity (uname lowered, or the axis profile when the axis is live) takes
 // libs_windows; every other identity takes libs_posix. Absent pair = no

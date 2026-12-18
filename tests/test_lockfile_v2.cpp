@@ -1,4 +1,4 @@
-// tests/test_lockfile_v2.cpp — V21-R4: lockfileVersion 2 + offline
+// tests/test_lockfile_v2.cpp — lockfileVersion 2 + offline
 // vendor parity.
 //
 // THE LAWS THIS SUITE PINS:

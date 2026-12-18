@@ -1,4 +1,4 @@
-// tests/test_when_fold.cpp — V21-R2: the when-block fold on DEP
+// tests/test_when_fold.cpp — the when-block fold on DEP
 // manifests.
 //
 // THE LAW THIS SUITE PINS: V14 built the when-block fold for the ROOT's own

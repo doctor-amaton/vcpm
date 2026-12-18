@@ -1,4 +1,4 @@
-// src/vcpm/export_ir.hpp — V20-R1: THE CANONICAL EXPORT IR.
+// src/vcpm/export_ir.hpp — THE CANONICAL EXPORT IR.
 //
 // `vcpm export <ide> --out <dir>` lowers the RESOLVED graph (V13 merges,
 // V14 when-fold, the platform identity — the same pipeline `build` rides,

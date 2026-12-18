@@ -61,7 +61,7 @@ struct prebuilt_pin {
 
 // The resolved history: three channels, one dependency namespace. The vcpkg
 // channel maps name -> version (verbatim from vcpkg's status file); the git
-// channel maps name -> {url, rev}; the prebuilt channel (V25-R5) maps name
+// channel maps name -> {url, rev}; the prebuilt channel maps name
 // -> {version, url, sha256}. std::map keeps all three sorted, which is
 // half of the determinism law (the other half is the write format).
 struct model {

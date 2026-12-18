@@ -1,4 +1,4 @@
-// tests/test_path_deps.cpp — V13-R1: path deps, consumed in place
+// tests/test_path_deps.cpp — path deps, consumed in place
 //
 // The laws pinned here, each a claim the implementation must honor:
 //   1. AMBIENT CONSUMPTION — a deps value {"path": "..."} names a sibling

@@ -1,4 +1,4 @@
-// tests/test_compdb.cpp — V11: LSP & IDE integration (compile_commands.json)
+// tests/test_compdb.cpp — LSP & IDE integration (compile_commands.json)
 //
 // The laws pinned here, each a claim the implementation must honor:
 //   1. SHAPE — `vcpm compdb` produces .build/compile_commands.json: a JSON

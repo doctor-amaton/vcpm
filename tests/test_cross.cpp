@@ -1,4 +1,4 @@
-// tests/test_cross.cpp — V14: cross-compilation, platform conditionals
+// tests/test_cross.cpp — cross-compilation, platform conditionals
 //
 // The laws pinned here, each a claim the implementation must honor:
 //   1. DECLARATIVE "when" BLOCKS — a target may carry "when": an ARRAY of
@@ -24,28 +24,28 @@
 //      Anything else dies at parse time with a positional diagnostic.
 //   6. A TARGET WITHOUT "when" IS UNCHANGED — the conditional axis is
 //      additive; the native default build keeps its exact behavior.
-//   7. THE TARGET AXIS (V14-R2) — --target <triple|path>, --target=<...>
+//   7. THE TARGET AXIS — --target <triple|path>, --target=<...>
 //      and VCPM_TARGET resolve a CLOSED toolchain schema (triple required,
 //      at least one compiler, unknown fields die naming the field). Builtin
 //      triples synthesize their compiler names and PROBES them against PATH
 //      (a name is a promise, PATH is the judge). The resolved profile's
 //      triple becomes the platform identity for "when" predicates — a block
 //      keyed on the DECLARED triple merges; one keyed on another dies out.
-//   8. THE CROSS LAYOUT (V14-R3) — with --target, the WHOLE build tree moves
+//   8. THE CROSS LAYOUT — with --target, the WHOLE build tree moves
 //      to .build/<triple>/ (build.ninja, obj/, bin/, compile DB) so native
 //      and cross incremental caches never clobber each other; the emitted
 //      graph names the DECLARED cross toolchain on every app/lib/test edge
 //      (the recorder log is the proof), and the profile's cflags/ldflags
 //      ride those edges. Native (no axis): .build/ exactly as R1. A triple
 //      is a single path component — "a/b" and "../evil" die at parse.
-//   9. THE TRIPLET WIRE (V14-R4) — install accepts the axis: the profile's
+//   9. THE TRIPLET WIRE — install accepts the axis: the profile's
 //      vcpkg_triplet IS the wire (--triplet=<it> rides the vcpkg call, the
 //      shim record is the proof); an undeclared vcpkg_triplet leaves the
 //      wire to vcpkg's own default (vcpkg decides, vcpm discovers); "none"
 //      is a bypass that refuses vcpkg-channel deps naming the field, before
 //      any artifact; the shape law extends (vcpkg_triplet is a single path
 //      component too). Native (no axis): the wire is unchanged.
-//   10. THE EMULATOR LAW + THE SKIP LAW (V14-R5) — vcpm test's pattern
+//   10. THE EMULATOR LAW + THE SKIP LAW — vcpm test's pattern
 //      path is the ONLY place vcpm LAUNCHES target artifacts; under the
 //      axis the profile's word is the law: a declared "emulator" routes
 //      every matched binary through it (the emulator string is shell —
@@ -56,14 +56,14 @@
 //      moot. Native (triple == host's) runs direct; no axis: unchanged.
 //      The pattern path's axis strip: --target reaches the resolver on
 //      EVERY test form (it used to die as "no test binaries match").
-//   11. THE DEPS MERGE CHANNEL (V14-R6) — a target "when" block's "deps"
+//   11. THE DEPS MERGE CHANNEL — a target "when" block's "deps"
 //      fold into the project's external dep set when the predicate matches
 //      the target platform identity: FIRST-WINS (the merge_path_deps law —
 //      one package, one constraint), vcpkg-channel form. The install wire
 //      NAMES the merged dep; a NON-matching block's deps never enter; the
 //      build resolves the merged dep through real pkg-config (the V3
 //      fabrication is the oracle: fakelib.pc + libfakelib.a, the app links).
-//   12. THE SYSLIBS MERGE CHANNEL (V14-R7) — a target "when" block's
+//   12. THE SYSLIBS MERGE CHANNEL — a target "when" block's
 //      "systemLibs" fold into the TARGET's own link layer when the predicate
 //      matches the target platform identity: bare names become -l flags on
 //      the target's link edges (app/test/solink; a static archive has no
@@ -391,7 +391,7 @@ const char* platform_banner() { return "plain"; }
 }
 
 // ---------------------------------------------------------------------------
-// 7. THE TARGET AXIS (V14-R2) — --target flag, VCPM_TARGET env, closed
+// 7. THE TARGET AXIS — --target flag, VCPM_TARGET env, closed
 //    toolchain JSON schema, builtin triple resolution
 // ---------------------------------------------------------------------------
 
@@ -637,7 +637,7 @@ int main() {
 }
 
 // ---------------------------------------------------------------------------
-// 8. THE CROSS LAYOUT LAWS (V14-R3) — .build/<triple>/ tree + host/target
+// 8. THE CROSS LAYOUT LAWS — .build/<triple>/ tree + host/target
 //    split: the DECLARED cross compilers run every target edge (the recorder
 //    is the proof), objects never clobber the native cache, profile
 //    cflags/ldflags ride their edges, and native stays EXACTLY R1.
@@ -806,7 +806,7 @@ int main() { std::printf("cross-app|%d\n", cross_lib_value()); return 0; }
 }
 
 // ---------------------------------------------------------------------------
-// 9. THE TRIPLET WIRE (V14-R4) — install + the axis: the profile's
+// 9. THE TRIPLET WIRE — install + the axis: the profile's
 //    vcpkg_triplet is the WIRE law (--triplet=<it> on the vcpkg call), the
 //    fake vcpkg's record is the proof, "none" is a named bypass, and the
 //    shape law extends to the triplet vcpkg names. Native: unchanged wire.
@@ -1023,7 +1023,7 @@ mkdir -p "$PWD/vcpkg_installed/$t/include" "$PWD/vcpkg_installed/$t/lib"
 }
 
 // ---------------------------------------------------------------------------
-// 10. THE EMULATOR LAW + THE SKIP LAW (V14-R5) — vcpm test's pattern path
+// 10. THE EMULATOR LAW + THE SKIP LAW — vcpm test's pattern path
 //     is the only place vcpm LAUNCHES target artifacts. Under the axis the
 //     profile's word is the law: a declared emulator routes every matched
 //     binary through it; a cross triple with no emulator reports the skip
@@ -1174,7 +1174,7 @@ exec "$@"
 }
 
 // ---------------------------------------------------------------------------
-// 11. THE DEPS MERGE CHANNEL (V14-R6) — a target "when" block's "deps" fold
+// 11. THE DEPS MERGE CHANNEL — a target "when" block's "deps" fold
 //     into the project's external dep set when the predicate matches the
 //     target platform identity. FIRST-WINS (merge_path_deps's law), vcpkg-
 //     channel form. Install must SEE the merged dep (the generated wire names

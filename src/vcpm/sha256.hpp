@@ -1,4 +1,4 @@
-// src/vcpm/sha256.hpp — V12: SHA-256 (FIPS 180-4), the receipt's truth serum.
+// src/vcpm/sha256.hpp — SHA-256 (FIPS 180-4), the receipt's truth serum.
 //
 // Why a header and not libcrypto: vcpm is a single-binary tool with ZERO
 // runtime dependencies beyond the toolchain; the install receipt's SHA-256

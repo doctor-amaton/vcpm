@@ -1,4 +1,4 @@
-// tests/test_sbom_and_add.cpp — V23: DEPENDENCY MUTATOR (`vcpm add`),
+// tests/test_sbom_and_add.cpp — DEPENDENCY MUTATOR (`vcpm add`),
 // DETERMINISTIC SBOM & LICENSE COMPLIANCE.
 //
 // WHY THIS MILESTONE EXISTS (the drawn spec): corporate, automotive, medical,

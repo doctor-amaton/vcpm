@@ -1,4 +1,4 @@
-// src/vcpm/toolchains.hpp — V14: cross-compilation toolchain profiles.
+// src/vcpm/toolchains.hpp — cross-compilation toolchain profiles.
 //
 // The CLOSED schema of a --target toolchain file:
 //   { triple, os, arch, vcpkg_triplet, cc, cxx, ar, sysroot, cflags,

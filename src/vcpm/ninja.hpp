@@ -1131,7 +1131,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                 // Commander's ruling), .s -> rule as (pure GAS: asmFlags
                 // alone ride, no preprocessor), .S -> rule as_cpp
                 // (preprocessed: the -I/-D world WITHOUT the pch -include +
-                // asmFlags), .asm -> the nasm channel (V19-R2). Everything
+                // asmFlags), .asm -> the nasm channel. Everything
                 // else rides the C++ channel (the depfile law intact).
                 const std::string ext = fs::path(source).extension().string();
                 if (ext == ".c") {

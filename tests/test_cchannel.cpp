@@ -1,4 +1,4 @@
-// tests/test_cchannel.cpp — V22: THE C CHANNEL.
+// tests/test_cchannel.cpp — THE C CHANNEL.
 //
 // The PVR_PSP2 dogfood exposed the gap: the driver stack is 100% C (zero
 // .cpp — the extension census is the evidence), but vcpm's C++ channel feeds

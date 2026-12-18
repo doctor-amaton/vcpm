@@ -1,4 +1,4 @@
-// tests/test_modern_cpp.cpp — V17: modern C++ velocity.
+// tests/test_modern_cpp.cpp — modern C++ velocity.
 //
 // THE SANITIZER LAW (V17-R1, --sanitize=asan,ubsan): the flag rides compile
 // AND link edges (the runtime ships with the link); clean tests stay clean
@@ -79,7 +79,7 @@ static void write_file(const std::string& path, const std::string& content) {
 }
 
 // ---------------------------------------------------------------------------
-// 1. THE SANITIZER LAW (V17-R1)
+// 1. THE SANITIZER LAW
 // ---------------------------------------------------------------------------
 
 static void test_sanitize() {

@@ -1,4 +1,4 @@
-// src/vcpm/prebuilt.hpp — V25-R2: the prebuilt binary channel's mechanism.
+// src/vcpm/prebuilt.hpp — the prebuilt binary channel's mechanism.
 //
 // Pure + total: URL templating, digest resolution, fetch through the probed
 // downloader, SHA-256 verification. The install lane (main.cpp) composes
