@@ -63,6 +63,20 @@ using vcpm::cli::print_diagnostics;
 using vcpm::cli::read_lockfile;
 using vcpm::cli::scan_triplets;
 
+// The host-probe cluster (PATH probes, capture helpers, the platform
+// axis) lives in cli_util now; same deal: call sites unchanged.
+using vcpm::cli::have_command;
+using vcpm::cli::captured_run;
+using vcpm::cli::capture;
+using vcpm::cli::capture_cmd;
+using vcpm::cli::capture_stdout;
+using vcpm::cli::trim;
+using vcpm::cli::probe_toolchain;
+using vcpm::cli::platform_id;
+using vcpm::cli::probe_platform;
+using vcpm::cli::target_platform_identity;
+using vcpm::cli::current_platform_identity;
+
 // V10-R1: the version stamp — the single source of truth every build path
 // (Makefile bootstrap AND self-hosted vcpm.json) compiles from. Semver,
 // because npm's first command after install is `--version`, and a
@@ -268,37 +282,6 @@ int cmd_config(int argc, char** argv) {
         std::printf("vcpm config: %s = %s (from %s)\n", v.key.c_str(),
                     v.value.c_str(), v.source.c_str());
     return 0;
-}
-
-// --- toolchain probe: measured, not assumed ---------------------------------
-
-bool have_command(const std::string& name) {
-    std::string cmd = "command -v " + name + " >/dev/null 2>&1";
-    int rc = std::system(cmd.c_str());
-    return rc == 0;
-}
-
-// Capture a command's combined output + exit code. Preflight is the one place the
-// CLI must READ a subprocess's output rather than just inherit it: the dry-run
-// plan on stdout is data (the resolved graph), not terminal noise. stderr is
-// folded in (2>&1); parse_plan ignores prose, so warnings cannot poison it.
-struct captured_run {
-    int code;
-    std::string out;
-};
-
-captured_run capture(const std::string& cmd) {
-    std::string full = cmd + " 2>&1";
-    FILE* p = popen(full.c_str(), "r");
-    if (!p) return {-1, "<popen failed>"};
-    std::string out;
-    char buf[4096];
-    size_t n;
-    while ((n = std::fread(buf, 1, sizeof buf, p)) > 0) out.append(buf, n);
-    const int status = pclose(p);
-    const int code = (status >= 0 && WIFEXITED(status)) ? WEXITSTATUS(status)
-                                                        : -1;
-    return {code, out};
 }
 
 // Forward declarations: the V3/V5 spec helpers live further down the file but are
@@ -723,76 +706,6 @@ int install_preflight(const fs::path& deps_dir, bool enabled,
     return print_preflight(report, false) ? 1 : 0;
 }
 
-vcpm::ninja::toolchain probe_toolchain(bool& found) {
-    found = false;
-    // gcc family first, then clang. MSVC arrives with its own probe (V3+).
-    // V22: the C channel rides cc alongside — if the box has g++ but no gcc
-    // (pathological), cc stays empty and rule cc borrows cxx; the probe
-    // stays honest, the fallback is documented, never a hope.
-    if (have_command("g++")) {
-        found = true;
-        return {"gcc", have_command("gcc") ? "gcc" : "", "g++", "ar"};
-    }
-    if (have_command("clang++")) {
-        found = true;
-        return {"clang", have_command("clang") ? "clang" : "", "clang++",
-                "ar"};
-    }
-    return {};
-}
-
-// --- V3 helpers: capture, trim, spec normalization ---------------------------
-
-std::string trim(const std::string& s) {
-    const size_t b = s.find_first_not_of(" \t\r\n");
-    if (b == std::string::npos) return "";
-    const size_t e = s.find_last_not_of(" \t\r\n");
-    return s.substr(b, e - b + 1);
-}
-
-// Runs a shell command, capturing combined output; returns the exit code.
-int capture_cmd(const std::string& cmd, std::string& out) {
-    FILE* p = popen((cmd + " 2>&1").c_str(), "r");
-    if (!p) return -1;
-    char buf[4096];
-    size_t n;
-    while ((n = std::fread(buf, 1, sizeof buf, p)) > 0) out.append(buf, n);
-    int status = pclose(p);
-    return (status >= 0 && WIFEXITED(status)) ? WEXITSTATUS(status) : 1;
-}
-
-// --- V14: the platform axis -------------------------------------------------
-//
-// A "when" block's predicates evaluate against the TARGET platform. The
-// native build's target IS the host, and the host's identity comes from the
-// platform's OWN words — uname for os/arch, the compiler's -dumpmachine for
-// the triple. Provenance over folklore: nothing is hardcoded about WHERE
-// vcpm runs. An unprobeable identity is "" — which matches NO predicate list
-// (honest non-match, never a fabricated one).
-
-struct platform_id {
-    std::string os;     // "linux" (uname -s, lowered); "" = unprobeable
-    std::string arch;   // "x86_64" (uname -m); "" = unprobeable
-    std::string triple; // "x86_64-pc-linux-gnu" (<cxx> -dumpmachine); "" = none
-};
-
-static std::string lower_ascii(std::string s) {
-    for (auto& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
-
-static platform_id probe_platform(const vcpm::ninja::toolchain& tc) {
-    platform_id p;
-    std::string out;
-    if (capture_cmd("uname -s", out) == 0) p.os = lower_ascii(trim(out));
-    out.clear();
-    if (capture_cmd("uname -m", out) == 0) p.arch = trim(out);
-    out.clear();
-    if (!tc.cxx.empty() && capture_cmd("'" + tc.cxx + "' -dumpmachine", out) == 0)
-        p.triple = trim(out);
-    return p;
-}
-
 // V19-R2: THE NASM FORMAT INFERENCE — the triple's OWN words (the
 // platform-identity law): x86_64/amd64 -> win64 (windows), macho64 (apple),
 // elf64 (everything else — linux/posix); i386..i686 -> win32 (windows),
@@ -1035,48 +948,6 @@ static bool resolve_target_axis(std::vector<std::string>& args) {
     // triple shape is parse-validated: single path component, no escapes.)
     g_build_prefix = ".build/" + g_target.triple;
     return true;
-}
-
-// With the target axis live, the platform identity IS the profile's:
-// declared os/arch win, the probe fills the gaps, and the profile triple
-// ALWAYS wins (it names the build layout, so it names the predicate axis
-// too). Native (no axis): probe_platform — the host's own words, R1's law.
-static platform_id target_platform_identity(const vcpm::ninja::toolchain& tc) {
-    platform_id p = probe_platform(tc);
-    if (!g_target.os.empty()) p.os = g_target.os;
-    if (!g_target.arch.empty()) p.arch = g_target.arch;
-    p.triple = g_target.triple;
-    return p;
-}
-
-// V14-R6: the platform identity when-block predicates ride, from wherever
-// the merge happens — install's wire AND the build's graph. Both commands
-// must name the SAME deps, so both ride this one function. Axis live: the
-// profile IS the identity (R2's law). Native: the host's own words (R1).
-// Best-effort compiler probe: no compiler on PATH leaves triple "" — triple
-// predicates fail closed (R1's law); os/arch still probe from uname. An
-// unprobeable identity matches NO predicate list: honest non-match, never
-// a fabricated one.
-static platform_id current_platform_identity() {
-    bool found = false;
-    const auto tc = probe_toolchain(found);
-    (void)found; // deliberately unread: best-effort, not a hard death
-    return g_target_axis ? target_platform_identity(tc) : probe_platform(tc);
-}
-
-// V11: captures STDOUT only; stderr passes through to the terminal (honesty
-// by passthrough). Used to query ninja's compdb — merging stderr into the
-// JSON pipe would corrupt the payload. The exit code is deliberately not
-// consulted: content validation (vcpm::compdb::render) is the authority.
-std::string capture_stdout(const std::string& cmd) {
-    FILE* p = popen(cmd.c_str(), "r");
-    if (!p) return "<popen failed>";
-    std::string out;
-    char buf[4096];
-    size_t n;
-    while ((n = std::fread(buf, 1, sizeof buf, p)) > 0) out.append(buf, n);
-    pclose(p);
-    return out;
 }
 
 // Version-spec normalization (semantics in, flags out): empty/`*` → bare
