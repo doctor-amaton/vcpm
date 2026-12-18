@@ -6,7 +6,7 @@
   "targets": {
     "vcpm": {
       "type": "app",
-      "src": ["src/vcpm/main.cpp", "src/vcpm/cli_util.cpp", "src/vcpm/license_gate.cpp", "src/vcpm/sbom_cli.cpp", "src/vcpm/mutators.cpp"],
+      "src": ["src/vcpm/main.cpp", "src/vcpm/cli_util.cpp", "src/vcpm/resolution.cpp", "src/vcpm/license_gate.cpp", "src/vcpm/sbom_cli.cpp", "src/vcpm/mutators.cpp"],
       "includeDirs": ["src", "third_party"]
     },
     "vcpm-plugin-glsl": {

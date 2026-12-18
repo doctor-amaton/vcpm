@@ -66,6 +66,11 @@ std::vector<std::string> scan_triplets(const std::string& dir_s) {
     return out;
 }
 
+std::string env_get(const std::string& name) {
+    const char* v = std::getenv(name.c_str());
+    return v ? std::string(v) : std::string();
+}
+
 namespace {
 
 std::string lower_ascii(std::string s) {

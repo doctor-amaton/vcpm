@@ -41,6 +41,10 @@ bool read_lockfile(const std::filesystem::path& root,
 // prefixes count as triplets.
 std::vector<std::string> scan_triplets(const std::string& dir_s);
 
+// The env accessor the CLI injects into the config loader (the injection
+// law: tests fake everything, the CLI wires the real world).
+std::string env_get(const std::string& name);
+
 // --- host probes: measured, not assumed --------------------------------------
 
 // True when `name` resolves on PATH (command -v). The probe law: every
