@@ -17,12 +17,14 @@
 // generation time. Semantics in, flags out.
 #include "vcpm/caps_cache.hpp"
 #include "vcpm/cli_state.hpp"
+#include "vcpm/cli_util.hpp"
 #include "vcpm/compdb.hpp"
 #include "vcpm/config.hpp"
 #include "vcpm/dep_graph.hpp"
 #include "vcpm/export_ir.hpp"
 #include "vcpm/template.hpp"
 #include "vcpm/glob.hpp"
+#include "vcpm/license_gate.hpp"
 #include "vcpm/lockfile.hpp"
 #include "vcpm/licenses.hpp"
 #include "vcpm/manifest.hpp"
@@ -30,7 +32,7 @@
 #include "vcpm/hostdeps.hpp"
 #include "vcpm/plugins.hpp"
 #include "vcpm/prebuilt.hpp"
-#include "vcpm/sbom.hpp"
+#include "vcpm/sbom_cli.hpp"
 #include "vcpm/sha256.hpp"
 #include "vcpm/toolchains.hpp"
 
@@ -55,6 +57,16 @@
 namespace fs = std::filesystem;
 
 namespace {
+
+// The CLI's shared helpers live in their own modules now (cli_util, the
+// license gate); these using-declarations keep this file's call sites
+// unchanged.
+using vcpm::cli::print_diagnostics;
+using vcpm::cli::read_lockfile;
+using vcpm::cli::scan_triplets;
+using vcpm::lic::license_policy_violation;
+using vcpm::lic::prov_graph;
+using vcpm::lic::prov_node;
 
 // V10-R1: the version stamp — the single source of truth every build path
 // (Makefile bootstrap AND self-hosted vcpm.json) compiles from. Semver,
@@ -152,15 +164,6 @@ void usage(std::FILE* out) {
 }
 
 // --- validation -----------------------------------------------------------
-
-int print_diagnostics(const std::string& origin,
-                      const std::vector<vcpm::json::error>& errors) {
-    for (const auto& e : errors) {
-        std::fprintf(stderr, "%s:%zu:%zu: error: %s\n", origin.c_str(), e.line,
-                     e.col, e.message.c_str());
-    }
-    return 1;
-}
 
 int cmd_validate(int argc, char** argv) {
     if (argc < 1) {
@@ -649,35 +652,6 @@ bool write_generated_vcpkg_manifest(
     return static_cast<bool>(out);
 }
 
-// Reads + validates the project's vcpm.lock, when one exists. Install and
-// doctor read it through THIS one channel — no drift between the two. A
-// missing lock is not an error (it is born on the first successful install);
-// a corrupt or wrong-shape one is diagnosed positionally and fails the
-// command BEFORE vcpkg runs. Returns the full lock model (both channels:
-// vcpkg version pins + git pins) via `out`; false means "diagnostics
-// printed, exit nonzero".
-bool read_lockfile(const fs::path& root, vcpm::lockfile::model& out) {
-    std::error_code ec;
-    const fs::path lock_path = root / "vcpm.lock";
-    std::error_code exists_ec;
-    if (!fs::exists(lock_path, exists_ec)) return true;
-    std::ifstream in(lock_path, std::ios::binary);
-    if (!in) {
-        std::fprintf(stderr, "%s: error: cannot open lockfile\n",
-                     lock_path.string().c_str());
-        return false;
-    }
-    std::ostringstream ss;
-    ss << in.rdbuf();
-    const auto lr = vcpm::lockfile::parse(ss.str());
-    if (!lr.ok) {
-        print_diagnostics(lock_path.string(), lr.errors);
-        return false;
-    }
-    out = lr.value;
-    return true;
-}
-
 // Render the preflight verdict. Install wants a terse fail-fast; doctor wants the
 // full picture (verbose adds the satisfied line + the detected manager). Returns
 // true when something is missing — the caller turns that into its exit code.
@@ -1152,27 +1126,6 @@ bool is_vcpkg_package_name(const std::string& s) {
         if (!ok) return false;
     }
     return true;
-}
-
-// Scans a directory for triplet subdirectories; returns sorted names.
-// A triplet is a PREFIX: it holds include/ or lib/ (the vcpkg layout protocol).
-// vcpkg 2026-11-30 also drops a metadata dir beside the triplet dirs
-// (vcpkg_installed/vcpkg/{status,manifest-info.json,...}) — probed 2026-12-11
-// on diesel. The structural rule is name-independent: whatever future vcpkg
-// metadata appears, only prefixes count as triplets.
-std::vector<std::string> scan_triplets(const std::string& dir_s) {
-    std::vector<std::string> out;
-    std::error_code ec;
-    if (!fs::is_directory(dir_s, ec)) return out;
-    for (const auto& e : fs::directory_iterator(dir_s, ec)) {
-        if (!fs::is_directory(e.path(), ec)) continue;
-        const fs::path p = e.path();
-        if (fs::is_directory(p / "include", ec) ||
-            fs::is_directory(p / "lib", ec))
-            out.push_back(p.filename().string());
-    }
-    std::sort(out.begin(), out.end());
-    return out;
 }
 
 // V3 law: link flags come from pkg-config, not filename archaeology. Every
@@ -5544,490 +5497,6 @@ int cmd_package(int argc, char** argv) {
     return 0;
 }
 
-// --- V23-R7: the licensePolicy copyleft gate --------------------------------
-
-// The licensePolicy glob matcher: '*' matches any sequence — the policy's
-// patterns are SPDX-id globs ("GPL-*", "AGPL-*"). The two-pointer wildcard
-// match; no '?' or '[]' (the policy's vocabulary is '*', exact, prefix,
-// suffix). A pattern with no '*' is an exact match.
-bool license_glob_match(const std::string& pat, const std::string& str) {
-    std::size_t p = 0, s = 0;
-    std::size_t star = std::string::npos, mark = 0;
-    while (s < str.size()) {
-        if (p < pat.size() && pat[p] == str[s]) {
-            ++p;
-            ++s;
-        } else if (p < pat.size() && pat[p] == '*') {
-            star = p++;
-            mark = s;
-        } else if (star != std::string::npos) {
-            p = star + 1;
-            s = ++mark;
-        } else {
-            return false;
-        }
-    }
-    while (p < pat.size() && pat[p] == '*') ++p;
-    return p == pat.size();
-}
-
-// V23-R11: THE EXEMPTION LAW — a scoped dep the policy exempts is skipped by
-// the gate. The Commander's ruling (stone tablet, 2026-12-16): scope is an
-// open vocabulary (dev/ci/qa/staging/whatever); ignoreDevDeps exempts the
-// "dev" scope; ignoreScopes exempts each named scope. An UNSCOPED dep is
-// NEVER exempt (production is always gated) — the exemption is opt-in, never
-// automatic.
-bool dep_scope_exempt(const std::string& scope,
-                      const vcpm::manifest::license_policy_block& policy) {
-    if (scope.empty()) return false; // unscoped = production = gated
-    if (scope == "dev" && policy.ignoreDevDeps) return true;
-    for (const auto& s : policy.ignoreScopes)
-        if (s == scope) return true;
-    return false;
-}
-
-// V23-R12: THE TRANSITIVE PROVENANCE GRAPH. One node per package the gate
-// must judge: the root project, the top-level deps (their scopes from the
-// manifest, their licenses from the channel evidence), and every transitive
-// package the resolved graph reaches. Edges are "A depends on B". The gate
-// walks it to name the FULL chain for a BURIED violation (app -> mid -> gpl)
-// — a copyleft dep two edges down is still copyleft; the honor law does not
-// stop at the top level. THE HONOR LAW extends: a transitive package with no
-// license evidence is NOASSERTION, never a fabrication.
-struct prov_node {
-    std::string license;           // the license the gate judges
-    std::string version;           // the resolved version (evidence)
-    std::string scope;             // V23-R11: "" = unscoped = gated
-    std::vector<std::string> deps; // outgoing edges (dep names)
-    // V23-R13: the channel a transitive node came from ("vcpkg" = the graph
-    // cache, "git" = a lock git-pin edge, "" = a top-level dep). --full-closure
-    // uses it to build the honest purl (a vcpkg package is pkg:vcpkg/..., a
-    // native package is pkg:generic/...). The gate never reads it.
-    std::string channel;
-};
-
-struct prov_graph {
-    std::string root;                       // the project name
-    std::map<std::string, prov_node> nodes; // name -> node (sorted)
-};
-
-// THE CHAIN: the shortest path root -> ... -> target, rendered "a -> b -> c".
-// A target the graph cannot reach (a malformed edge) degrades to "root ->
-// target" — the chain names what it knows, honestly. BFS over a FIFO queue;
-// deterministic (the graph's nodes are a sorted std::map).
-std::string prov_chain(const prov_graph& g, const std::string& target) {
-    std::map<std::string, std::string> prev;
-    std::vector<std::string> queue{g.root};
-    prev[g.root] = g.root;
-    for (size_t head = 0; head < queue.size(); ++head) {
-        const std::string& cur = queue[head];
-        if (cur == target) break;
-        auto it = g.nodes.find(cur);
-        if (it == g.nodes.end()) continue;
-        for (const auto& d : it->second.deps)
-            if (prev.find(d) == prev.end()) {
-                prev[d] = cur;
-                queue.push_back(d);
-            }
-    }
-    if (prev.find(target) == prev.end()) return g.root + " -> " + target;
-    std::vector<std::string> path;
-    for (std::string cur = target; cur != g.root; cur = prev[cur])
-        path.push_back(cur);
-    path.push_back(g.root);
-    std::reverse(path.begin(), path.end());
-    std::string chain = path[0];
-    for (size_t i = 1; i < path.size(); ++i) chain += " -> " + path[i];
-    return chain;
-}
-
-// THE GRAPH CACHE: .dependencies/vcpm-graph.json — the vcpkg channel's
-// depend-info closure, normalized and cached at install ({"graphVersion":N,
-// "packages":{name:{version,license,deps}}}). ABSENT or MALFORMED = honest
-// degrade (no transitive edges): the cache is vcpm's own artifact, and a
-// corrupt one must never crash the gate. A cache package already a top-level
-// node gets its edges merged; a new package becomes a transitive node (the
-// cache's license — empty degrades to NOASSERTION — and scope "" = gated).
-void add_graph_cache(prov_graph& graph, const fs::path& deps_dir) {
-    std::ifstream in(deps_dir / "vcpm-graph.json", std::ios::binary);
-    if (!in) return; // absent: honest degrade
-    std::ostringstream ss;
-    ss << in.rdbuf();
-    const auto pr = vcpm::json::parse(ss.str(), "vcpm-graph.json");
-    if (!pr.ok || !pr.value.is_object()) return; // malformed: honest degrade
-    const auto& root = pr.value;
-    if (!root.contains("packages") || !root["packages"].is_object()) return;
-    for (auto it = root["packages"].begin(); it != root["packages"].end();
-         ++it) {
-        if (!it.value().is_object()) continue;
-        prov_node n;
-        const auto& pkg = it.value();
-        if (pkg.contains("license") && pkg["license"].is_string())
-            n.license = pkg["license"].get<std::string>();
-        if (pkg.contains("version") && pkg["version"].is_string())
-            n.version = pkg["version"].get<std::string>();
-        if (pkg.contains("deps") && pkg["deps"].is_array())
-            for (const auto& d : pkg["deps"])
-                if (d.is_string() && !d.get<std::string>().empty())
-                    n.deps.push_back(d.get<std::string>());
-        auto existing = graph.nodes.find(it.key());
-        if (existing == graph.nodes.end()) {
-            if (n.license.empty()) n.license = "NOASSERTION";
-            n.channel = "vcpkg"; // V23-R13: the cache is the vcpkg channel
-            graph.nodes[it.key()] = n;
-        } else {
-            for (const auto& d : n.deps) {
-                const auto& cur = existing->second.deps;
-                if (std::find(cur.begin(), cur.end(), d) == cur.end())
-                    existing->second.deps.push_back(d);
-            }
-        }
-    }
-}
-
-// The lock's git-pin edges (V21-R4's v2 `deps`): a git dep's own vcpm.json
-// demands. Merged as outgoing edges; a git dep not already a node becomes one
-// (license NOASSERTION — its evidence is the native channel, read separately;
-// the gate degrades honestly rather than fabricate).
-void add_lock_git_edges(prov_graph& graph,
-                        const vcpm::lockfile::model& lock) {
-    for (const auto& kv : lock.git) {
-        if (kv.second.deps.empty()) continue;
-        auto it = graph.nodes.find(kv.first);
-        if (it == graph.nodes.end()) {
-            prov_node n;
-            n.license = "NOASSERTION";
-            n.deps = kv.second.deps;
-            n.channel = "git"; // V23-R13: a lock git-pin edge is the git channel
-            graph.nodes[kv.first] = n;
-        } else {
-            for (const auto& d : kv.second.deps) {
-                const auto& cur = it->second.deps;
-                if (std::find(cur.begin(), cur.end(), d) == cur.end())
-                    it->second.deps.push_back(d);
-            }
-        }
-    }
-}
-
-// V23-R13: the provenance graph builder — root + top-level deps (their scopes
-// from the manifest, their licenses from the channel evidence) + the
-// transitive closure (the graph cache + the lock's git-pin edges). SHARED by
-// the gate (--check-licenses) and the full-closure SBOM (--full-closure): one
-// resolution, two consumers. The top-level components ride as-is; the cache
-// and the lock's git pins supply the transitive edges.
-prov_graph build_prov_graph(const vcpm::manifest::model& model,
-                            const vcpm::sbom::document& doc,
-                            const vcpm::lockfile::model& lock,
-                            const fs::path& deps_dir) {
-    prov_graph graph;
-    graph.root = model.name;
-    prov_node root_node;
-    for (const auto& c : doc.components)
-        root_node.deps.push_back(c.name);
-    graph.nodes[model.name] = root_node;
-    for (const auto& c : doc.components) {
-        prov_node n;
-        n.license = c.license;
-        n.version = c.version;
-        n.scope = c.scope;
-        graph.nodes[c.name] = n;
-    }
-    add_graph_cache(graph, deps_dir);
-    add_lock_git_edges(graph, lock);
-    return graph;
-}
-
-// Evaluate the manifest's licensePolicy across the provenance graph. THE
-// FAILURE MODES (the manifest's own words): an explicit deny match, OR an
-// unknown license (NOASSERTION / empty) when allowUnknown is explicitly false.
-// Returns the first violation as the FULL provenance chain ("app -> mid ->
-// dep (license)"); an empty string means clean. A project with NO licensePolicy
-// has nothing to enforce — clean by construction. V23-R12: the walk covers the
-// transitive closure, so a BURIED violation is caught and its whole chain
-// named; the exemption law (V23-R11) still applies per node.
-std::string license_policy_violation(const prov_graph& graph,
-                                     const vcpm::manifest::model& model) {
-    const auto& policy = model.license_policy;
-    if (!policy.has_policy) return "";
-    for (const auto& kv : graph.nodes) {
-        const std::string& name = kv.first;
-        if (name == graph.root) continue; // the project itself is not a dep
-        const auto& node = kv.second;
-        // THE EXEMPTION LAW (V23-R11): a scoped dep the policy exempts is
-        // skipped — the copyleft tool used locally, never shipped.
-        if (dep_scope_exempt(node.scope, policy)) continue;
-        const std::string& lic = node.license;
-        const bool unknown = lic.empty() || lic == "NOASSERTION";
-        for (const auto& glob : policy.deny)
-            if (license_glob_match(glob, lic))
-                return prov_chain(graph, name) + " (" +
-                       (unknown ? "NOASSERTION" : lic) + ") — denied by policy";
-        if (unknown && !policy.allowUnknown)
-            return prov_chain(graph, name) +
-                   " (NOASSERTION) — unknown license, allowUnknown is false";
-    }
-    return "";
-}
-
-// --- V23-R6: the SBOM CLI ---------------------------------------------------
-
-// `vcpm sbom` — fill the document model from the resolved graph + license
-// evidence, then emit a deterministic CycloneDX 1.6 or SPDX 2.3 document.
-//
-// THE HONOR LAW governs every channel: a license rides only when a source
-// states it. The vcpkg channel reads the installed port's vcpkg.spdx.json;
-// the native (path/git) channels read the package's own vcpm.json / LICENSE;
-// the SDK channel reads the locator's declaration. A channel with no evidence
-// degrades to NOASSERTION — honestly, never a fabrication, never a crash.
-//
-// THE REPRODUCIBLE LAW is inherited from the emitters (R5): no wall-clock
-// timestamp, every array sorted — two emissions of one graph are byte-identical.
-int cmd_sbom(int argc, char** argv) {
-    std::string format = "cyclonedx";
-    std::string out_path;
-    std::string manifest; // empty = the default vcpm.json
-    bool check_licenses = false; // V23-R7: the copyleft gate, not an emission
-    bool full_closure = false;   // V23-R13: emit the transitive closure too
-    for (int i = 0; i < argc; i++) {
-        const std::string a = argv[i];
-        if (a == "--check-licenses") {
-            check_licenses = true;
-        } else if (a == "--full-closure") {
-            full_closure = true; // V23-R13: the bean-counters' full graph
-        } else if (a == "--format") {
-            if (i + 1 >= argc) {
-                std::fputs("vcpm: error: flag '--format' requires a value\n",
-                           stderr);
-                return 1;
-            }
-            format = argv[++i];
-        } else if (a.rfind("--format=", 0) == 0) {
-            format = a.substr(9);
-        } else if (a == "--out") {
-            if (i + 1 >= argc) {
-                std::fputs("vcpm: error: flag '--out' requires a value\n",
-                           stderr);
-                return 1;
-            }
-            out_path = argv[++i];
-        } else if (a.rfind("--out=", 0) == 0) {
-            out_path = a.substr(6);
-        } else if (a.rfind("--", 0) == 0) {
-            std::fprintf(stderr, "vcpm: error: unknown flag '%.*s'\n",
-                         static_cast<int>(a.size()), a.data());
-            return 1;
-        } else if (manifest.empty()) {
-            manifest = a;
-        }
-    }
-    if (format != "cyclonedx" && format != "spdx") {
-        std::fprintf(stderr,
-                     "vcpm: error: unknown SBOM format '%s' (expected "
-                     "cyclonedx or spdx)\n",
-                     format.c_str());
-        return 1;
-    }
-    if (manifest.empty()) manifest = "vcpm.json";
-    std::ifstream in(manifest, std::ios::binary);
-    if (!in) {
-        std::fprintf(stderr, "%s: error: cannot open manifest\n",
-                     manifest.c_str());
-        return 1;
-    }
-    std::ostringstream ss;
-    ss << in.rdbuf();
-    const auto vr = vcpm::manifest::validate(ss.str(), manifest);
-    if (!vr.ok) return print_diagnostics(manifest, vr.errors);
-    const auto& model = vr.manifest;
-
-    // The root + the deps dir (absolute WITHOUT symlink resolution — the
-    // invocation contract's own posture, the install path's precedent).
-    std::error_code ec;
-    const fs::path manifest_abs = fs::absolute(manifest, ec);
-    const fs::path root =
-        ec ? fs::path(manifest).parent_path() : manifest_abs.parent_path();
-    const std::string root_s = root.empty() ? std::string(".") : root.string();
-    const fs::path deps_dir = fs::path(root_s) / ".dependencies";
-
-    // The lock is OPTIONAL here: a missing lock degrades honestly (the SBOM
-    // still rides the declared graph), a corrupt one dies at parse time (the
-    // total-parser law extends to the lock).
-    vcpm::lockfile::model lock;
-    if (!read_lockfile(root, lock)) return 1;
-
-    // The vcpkg channel's triplet: scan .dependencies/installed/. EXACTLY one
-    // triplet gives the evidence dir; zero (no install) or many (ambiguous)
-    // degrade every vcpkg dep to NOASSERTION — the honor law, never a guess.
-    std::string triplet;
-    const auto triplets = scan_triplets((deps_dir / "installed").string());
-    if (triplets.size() == 1) triplet = triplets[0];
-
-    // Fill the document: the root, then one component per declared dep.
-    vcpm::sbom::document doc;
-    doc.root.name = model.name;
-    doc.root.version = model.version;
-    doc.root.purl = "pkg:generic/" + model.name +
-                    (model.version.empty() ? "" : "@" + model.version);
-    doc.root.license = model.license; // honor law: empty = absent
-
-    for (const auto& kv : model.deps) {
-        const std::string& name = kv.first;
-        const auto& dep = kv.second;
-        vcpm::sbom::component c;
-        c.name = name;
-        // The honor law's default: NO evidence. The channel calls below
-        // REPLACE this wholesale; the registry / no-triplet branches keep it,
-        // so every no-evidence dep degrades to the SAME honest NOASSERTION.
-        vcpm::licenses::evidence ev;
-        ev.license = "NOASSERTION";
-        ev.source = "none";
-
-        if (dep.source_kind.empty()) {
-            // THE VCPKG CHANNEL: the resolved version rides the lock; the
-            // license rides the installed port's own SPDX document.
-            auto it = lock.deps.find(name);
-            c.version = it != lock.deps.end() ? it->second : std::string();
-            c.purl = "pkg:vcpkg/" + name +
-                     (c.version.empty() ? "" : "@" + c.version);
-            if (!triplet.empty())
-                ev = vcpm::licenses::from_installed_vcpkg_port(deps_dir,
-                                                               triplet, name);
-        } else if (dep.source_kind == "path") {
-            // THE NATIVE (PATH) CHANNEL: the package's own vcpm.json / LICENSE.
-            c.purl = "pkg:generic/" + name;
-            ev = vcpm::licenses::from_native_package(
-                fs::path(root_s) / dep.source_path, name);
-        } else if (dep.source_kind == "git") {
-            // THE NATIVE (GIT) CHANNEL: the clone at .dependencies/vcpm/<name>;
-            // the resolved commit rides the lock's git pin.
-            auto git_it = lock.git.find(name);
-            c.version = git_it != lock.git.end() ? git_it->second.rev
-                                                 : std::string();
-            c.purl = "pkg:generic/" + name +
-                     (c.version.empty() ? "" : "@" + c.version);
-            ev = vcpm::licenses::from_native_package(deps_dir / "vcpm" / name,
-                                                     name);
-        } else if (dep.source_kind == "sdk") {
-            // THE SDK CHANNEL: the locator's declaration IS the evidence.
-            c.purl = "pkg:generic/" + name;
-            auto sdk_it = model.sdks.find(name);
-            if (sdk_it != model.sdks.end())
-                ev = vcpm::licenses::from_sdk_locator(sdk_it->second, name);
-        } else {
-            // A registry dep (or any future kind): no installed evidence to
-            // read at this point — the honest NOASSERTION degrade.
-            c.purl = "pkg:generic/" + name;
-        }
-
-        c.license = ev.license;
-        c.sha256 = ev.copyright_sha256;
-        c.scope = dep.scope; // V23-R11: the scope rides the SBOM component
-        doc.components.push_back(c);
-        doc.root.depends_on.push_back(c.purl);
-    }
-
-    // V23-R7: --check-licenses runs the copyleft gate INSTEAD of emitting. The
-    // evidence is already collected (the document above); the gate evaluates
-    // the licensePolicy across it. A violation dies nonzero with the
-    // provenance chain; a clean graph passes.
-    if (check_licenses) {
-        // V23-R12/R13: THE TRANSITIVE PROVENANCE GRAPH — the shared builder
-        // (root + top-level deps + the graph cache + the lock's git-pin
-        // edges). Absent cache = honest degrade: the graph is the top-level
-        // deps only, and the gate behaves exactly as it did before R12.
-        const prov_graph graph = build_prov_graph(model, doc, lock, deps_dir);
-        const std::string violation = license_policy_violation(graph, model);
-        if (!violation.empty()) {
-            std::fprintf(stderr, "vcpm: error: license policy violation: %s\n",
-                         violation.c_str());
-            return 1;
-        }
-        // V23-R11: the clean pass reports the exemption count when any dep
-        // was exempted (the copyleft tool used locally, never shipped).
-        // V23-R12: the count covers the whole closure the gate walked (the
-        // root is not a dep; transitive deps are unscoped, never exempt).
-        size_t exempt = 0;
-        if (model.license_policy.has_policy)
-            for (const auto& kv : graph.nodes) {
-                if (kv.first == graph.root) continue;
-                if (dep_scope_exempt(kv.second.scope, model.license_policy))
-                    ++exempt;
-            }
-        const size_t checked = (graph.nodes.size() - 1) - exempt;
-        if (exempt > 0)
-            std::printf("vcpm: license policy: clean (%zu dep%s checked, "
-                        "%zu exempt)\n",
-                        checked, checked == 1 ? "" : "s", exempt);
-        else
-            std::printf("vcpm: license policy: clean (%zu dep%s checked)\n",
-                        checked, checked == 1 ? "" : "s");
-        return 0;
-    }
-
-    // V23-R13: --full-closure widens the emitted SBOM to the FULL resolved
-    // graph (the bean-counters' ask). The default SBOM stays top-level; the
-    // closure rides the SAME graph the gate walks — one resolution, two
-    // consumers. Absent cache = honest degrade: the closure is the top-level
-    // deps only and the emission is unchanged.
-    if (full_closure) {
-        const prov_graph graph = build_prov_graph(model, doc, lock, deps_dir);
-        // A name -> purl map of the current components (the edge targets).
-        std::map<std::string, std::string> purl_of;
-        for (const auto& c : doc.components) purl_of[c.name] = c.purl;
-        // THE TRANSITIVE COMPONENTS: every graph node not already a component.
-        // The purl is honest to the channel — a vcpkg package is pkg:vcpkg/...,
-        // a native (git) package is pkg:generic/... (the honor law: a version
-        // rides only when the evidence carries one).
-        for (const auto& kv : graph.nodes) {
-            const std::string& name = kv.first;
-            if (name == graph.root) continue;
-            if (purl_of.count(name)) continue; // already a component
-            const auto& node = kv.second;
-            vcpm::sbom::component c;
-            c.name = name;
-            c.version = node.version;
-            c.license = node.license;
-            if (node.channel == "vcpkg")
-                c.purl = "pkg:vcpkg/" + name +
-                         (node.version.empty() ? "" : "@" + node.version);
-            else
-                c.purl = "pkg:generic/" + name;
-            doc.components.push_back(c);
-            purl_of[name] = c.purl;
-        }
-        // THE EDGES: each component's depends_on = its graph deps' purls (the
-        // emitter sorts them; a dep that is not a component is dropped, never a
-        // dangling edge). The root's depends_on (the top-level deps) is untouched.
-        for (auto& c : doc.components) {
-            auto it = graph.nodes.find(c.name);
-            if (it == graph.nodes.end()) continue;
-            for (const auto& d : it->second.deps) {
-                auto pit = purl_of.find(d);
-                if (pit != purl_of.end()) c.depends_on.push_back(pit->second);
-            }
-        }
-    }
-
-    // Emit. THE REPRODUCIBLE LAW: the emitter's output is deterministic.
-    const std::string text = (format == "spdx")
-                                 ? vcpm::sbom::emit_spdx(doc)
-                                 : vcpm::sbom::emit_cyclonedx(doc);
-    if (out_path.empty()) {
-        std::fputs(text.c_str(), stdout);
-        std::fputc('\n', stdout);
-    } else {
-        std::ofstream out(out_path, std::ios::binary | std::ios::trunc);
-        if (!out) {
-            std::fprintf(stderr, "vcpm: error: cannot write '%s'\n",
-                         out_path.c_str());
-            return 1;
-        }
-        out << text << "\n";
-    }
-    return 0;
-}
-
 // --- V23-R8: the `vcpm add` mutator ---------------------------------------
 //
 // THE FORMATTING LAW's machinery: vcpm.json keeps its bytes. The new member
@@ -7105,7 +6574,7 @@ int main(int argc, char** argv) {
     if (verb == "config") return cmd_config(argc - 2, argv + 2);
     if (verb == "compdb") return cmd_compdb(argc - 2, argv + 2);
     if (verb == "export") return cmd_export(argc - 2, argv + 2);
-    if (verb == "sbom") return cmd_sbom(argc - 2, argv + 2);
+    if (verb == "sbom") return vcpm::cli::cmd_sbom(argc - 2, argv + 2);
     if (verb == "add") return cmd_add(argc - 2, argv + 2);
     if (verb == "remove") return cmd_remove(argc - 2, argv + 2);
     // The hidden easter-egg verb — never rides usage() until someone

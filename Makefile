@@ -13,16 +13,27 @@ CXX ?= g++
 CXXFLAGS := -std=c++20 -Wall -Wextra -DJSON_DIAGNOSTIC_POSITIONS=1 -Isrc -Ithird_party
 BUILD := build
 
-HEADERS := src/vcpm/json.hpp src/vcpm/glob.hpp src/vcpm/lockfile.hpp src/vcpm/compdb.hpp src/vcpm/sha256.hpp src/vcpm/sha1.hpp src/vcpm/export_ir.hpp src/vcpm/template.hpp src/vcpm/dep_graph.hpp src/vcpm/licenses.hpp src/vcpm/sbom.hpp src/vcpm/manifest.hpp src/vcpm/ninja.hpp src/vcpm/hostdeps.hpp src/vcpm/plugins.hpp src/vcpm/caps_cache.hpp src/vcpm/cli_state.hpp src/vcpm/toolchains.hpp third_party/nlohmann/json.hpp tests/harness.hpp
+HEADERS := src/vcpm/json.hpp src/vcpm/glob.hpp src/vcpm/lockfile.hpp src/vcpm/compdb.hpp src/vcpm/sha256.hpp src/vcpm/sha1.hpp src/vcpm/export_ir.hpp src/vcpm/template.hpp src/vcpm/dep_graph.hpp src/vcpm/licenses.hpp src/vcpm/sbom.hpp src/vcpm/manifest.hpp src/vcpm/ninja.hpp src/vcpm/hostdeps.hpp src/vcpm/plugins.hpp src/vcpm/caps_cache.hpp src/vcpm/cli_state.hpp src/vcpm/cli_util.hpp src/vcpm/license_gate.hpp src/vcpm/sbom_cli.hpp src/vcpm/toolchains.hpp third_party/nlohmann/json.hpp tests/harness.hpp
 
 .PHONY: all check clean install uninstall
 
 PREFIX ?= /usr/local
 
-all: $(BUILD)/vcpm $(BUILD)/vcpm-plugin-glsl $(BUILD)/test_v1_manifest $(BUILD)/test_v2_ninja $(BUILD)/test_v3_install $(BUILD)/test_v4_custom $(BUILD)/test_v5_dogfood $(BUILD)/test_v6_sysdeps $(BUILD)/test_v7_test_globs $(BUILD)/test_v8_plugins $(BUILD)/test_v8_glsl_plugin $(BUILD)/test_v8_sysdeps $(BUILD)/test_v9_selfhost $(BUILD)/test_v10_dist $(BUILD)/test_v10_lockfile $(BUILD)/test_v11_compdb $(BUILD)/test_v12_prefix_install $(BUILD)/test_v12_uninstall $(BUILD)/test_v13_registries $(BUILD)/test_v13_path_deps $(BUILD)/test_v13_git_deps $(BUILD)/test_v14_cross $(BUILD)/test_v15_library_interop $(BUILD)/test_v16_distro_packaging $(BUILD)/test_v17_modern_cpp $(BUILD)/test_v18_adoption $(BUILD)/test_v19_assembly $(BUILD)/test_v20_export $(BUILD)/test_v21_transitive_graph $(BUILD)/test_v21_when_fold $(BUILD)/test_v21_topological $(BUILD)/test_v21_lockfile_v2 $(BUILD)/test_v22_env $(BUILD)/test_v22_cchannel $(BUILD)/test_v22_optchannel $(BUILD)/test_v22_exports $(BUILD)/test_v23_sbom_and_add $(BUILD)/test_v23_evidence $(BUILD)/test_v23_sbom $(BUILD)/test_v24_config $(BUILD)/test_v24_cli $(BUILD)/test_v25_prebuilt $(BUILD)/test_favorite_color
+all: $(BUILD)/vcpm $(BUILD)/vcpm-plugin-glsl $(BUILD)/test_v1_manifest $(BUILD)/test_v2_ninja $(BUILD)/test_v3_install $(BUILD)/test_v4_custom $(BUILD)/test_v5_dogfood $(BUILD)/test_v6_sysdeps $(BUILD)/test_v7_test_globs $(BUILD)/test_v8_plugins $(BUILD)/test_v8_glsl_plugin $(BUILD)/test_v8_sysdeps $(BUILD)/test_v9_selfhost $(BUILD)/test_v10_dist $(BUILD)/test_v10_lockfile $(BUILD)/test_v11_compdb $(BUILD)/test_v12_prefix_install $(BUILD)/test_v12_uninstall $(BUILD)/test_v13_registries $(BUILD)/test_v13_path_deps $(BUILD)/test_v13_git_deps $(BUILD)/test_v14_cross $(BUILD)/test_v15_library_interop $(BUILD)/test_v16_distro_packaging $(BUILD)/test_v17_modern_cpp $(BUILD)/test_v18_adoption $(BUILD)/test_v19_assembly $(BUILD)/test_v20_export $(BUILD)/test_v21_transitive_graph $(BUILD)/test_v21_when_fold $(BUILD)/test_v21_topological $(BUILD)/test_v21_lockfile_v2 $(BUILD)/test_v22_env $(BUILD)/test_v22_cchannel $(BUILD)/test_v22_optchannel $(BUILD)/test_v22_exports $(BUILD)/test_v23_sbom_and_add $(BUILD)/test_v23_evidence $(BUILD)/test_v23_sbom $(BUILD)/test_v24_config $(BUILD)/test_v24_cli $(BUILD)/test_v25_prebuilt $(BUILD)/test_favorite_color $(BUILD)/test_structure
 
-$(BUILD)/vcpm: src/vcpm/main.cpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ src/vcpm/main.cpp
+# The CLI is several translation units: main.cpp (dispatch + the organs not
+# yet extracted) links with the extracted organs (cli_util, license_gate,
+# sbom_cli). Each .cpp compiles to an object; the link is one command.
+# HEADERS is the coarse dependency — a header change rebuilds every object
+# (the bootstrap build stays dependency-free by design).
+CLI_OBJS := $(BUILD)/main.o $(BUILD)/cli_util.o $(BUILD)/license_gate.o \
+            $(BUILD)/sbom_cli.o
+
+$(BUILD)/%.o: src/vcpm/%.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+$(BUILD)/vcpm: $(CLI_OBJS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ $(CLI_OBJS)
 
 # The bundled GLSL plugin: first-party C++, same flags, vendored nlohmann.
 # It is a normal program speaking the V8 wire protocol — product knowledge
@@ -153,10 +164,13 @@ $(BUILD)/test_v25_prebuilt: tests/test_v25_prebuilt.cpp $(HEADERS) | $(BUILD)
 $(BUILD)/test_favorite_color: tests/test_favorite_color.cpp $(HEADERS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ tests/test_favorite_color.cpp
 
+$(BUILD)/test_structure: tests/test_structure.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_structure.cpp
+
 $(BUILD):
 	mkdir -p $(BUILD)
 
-check: $(BUILD)/test_v1_manifest $(BUILD)/test_v2_ninja $(BUILD)/test_v3_install $(BUILD)/test_v4_custom $(BUILD)/test_v5_dogfood $(BUILD)/test_v6_sysdeps $(BUILD)/test_v7_test_globs $(BUILD)/test_v8_plugins $(BUILD)/test_v8_glsl_plugin $(BUILD)/test_v8_sysdeps $(BUILD)/test_v9_selfhost $(BUILD)/test_v10_dist $(BUILD)/test_v10_lockfile $(BUILD)/test_v11_compdb $(BUILD)/test_v12_prefix_install $(BUILD)/test_v12_uninstall $(BUILD)/test_v13_registries $(BUILD)/test_v13_path_deps $(BUILD)/test_v13_git_deps $(BUILD)/test_v14_cross $(BUILD)/test_v15_library_interop $(BUILD)/test_v16_distro_packaging $(BUILD)/test_v17_modern_cpp $(BUILD)/test_v18_adoption $(BUILD)/test_v19_assembly $(BUILD)/test_v20_export $(BUILD)/test_v21_transitive_graph $(BUILD)/test_v21_when_fold $(BUILD)/test_v21_topological $(BUILD)/test_v21_lockfile_v2 $(BUILD)/test_v22_env $(BUILD)/test_v22_cchannel $(BUILD)/test_v22_optchannel $(BUILD)/test_v22_exports $(BUILD)/test_v23_sbom_and_add $(BUILD)/test_v23_evidence $(BUILD)/test_v23_sbom $(BUILD)/test_v24_config $(BUILD)/test_v24_cli $(BUILD)/test_v25_prebuilt $(BUILD)/test_favorite_color $(BUILD)/vcpm
+check: $(BUILD)/test_v1_manifest $(BUILD)/test_v2_ninja $(BUILD)/test_v3_install $(BUILD)/test_v4_custom $(BUILD)/test_v5_dogfood $(BUILD)/test_v6_sysdeps $(BUILD)/test_v7_test_globs $(BUILD)/test_v8_plugins $(BUILD)/test_v8_glsl_plugin $(BUILD)/test_v8_sysdeps $(BUILD)/test_v9_selfhost $(BUILD)/test_v10_dist $(BUILD)/test_v10_lockfile $(BUILD)/test_v11_compdb $(BUILD)/test_v12_prefix_install $(BUILD)/test_v12_uninstall $(BUILD)/test_v13_registries $(BUILD)/test_v13_path_deps $(BUILD)/test_v13_git_deps $(BUILD)/test_v14_cross $(BUILD)/test_v15_library_interop $(BUILD)/test_v16_distro_packaging $(BUILD)/test_v17_modern_cpp $(BUILD)/test_v18_adoption $(BUILD)/test_v19_assembly $(BUILD)/test_v20_export $(BUILD)/test_v21_transitive_graph $(BUILD)/test_v21_when_fold $(BUILD)/test_v21_topological $(BUILD)/test_v21_lockfile_v2 $(BUILD)/test_v22_env $(BUILD)/test_v22_cchannel $(BUILD)/test_v22_optchannel $(BUILD)/test_v22_exports $(BUILD)/test_v23_sbom_and_add $(BUILD)/test_v23_evidence $(BUILD)/test_v23_sbom $(BUILD)/test_v24_config $(BUILD)/test_v24_cli $(BUILD)/test_v25_prebuilt $(BUILD)/test_favorite_color $(BUILD)/test_structure $(BUILD)/vcpm
 	./$(BUILD)/test_v1_manifest ./$(BUILD)/vcpm
 	./$(BUILD)/test_v2_ninja ./$(BUILD)/vcpm
 	./$(BUILD)/test_v3_install ./$(BUILD)/vcpm
@@ -198,6 +212,7 @@ check: $(BUILD)/test_v1_manifest $(BUILD)/test_v2_ninja $(BUILD)/test_v3_install
 	./$(BUILD)/test_v24_cli ./$(BUILD)/vcpm
 	./$(BUILD)/test_v25_prebuilt ./$(BUILD)/vcpm
 	./$(BUILD)/test_favorite_color ./$(BUILD)/vcpm
+	./$(BUILD)/test_structure ./$(BUILD)/vcpm
 
 # V10-R1: single-binary install — the npm `install -g` moment. The product
 # pair (vcpm + vcpm-plugin-glsl) lands in $(PREFIX)/bin; nothing else, ever.
