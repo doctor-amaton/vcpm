@@ -239,26 +239,44 @@ static void test_pch() {
     CHECK_MSG(r.code == 0 && contains(r.out, "pch says 42"),
               "the pch app runs — got: " + trim(r.out));
 
-    // t3 THE GRAPH: the cxx edge carries -include at the staged path AND
-    // depends on both artifacts (freshness: the original edits flow through
-    // copy -> gch -> obj).
+    // t3 THE GRAPH: the cxx_pch edge carries -include at the staged path,
+    // declares the ORIGINAL header (the freshness oracle — before any ||),
+    // rides the .gch order-only, and compiles $srcs (the declared header
+    // never reaches the command line).
     std::ifstream nin(root + "/.build/build.ninja");
     const std::string graph((std::istreambuf_iterator<char>(nin)),
                             std::istreambuf_iterator<char>());
     CHECK_MSG(contains(graph, "-include .build/pch/pch_app/src/pch.hpp"),
-              "the cxx edge carries -include at the staged path — got: " +
+              "the cxx_pch edge carries -include at the staged path — got: " +
                   graph);
-    bool edge_dep = false;
+    bool orig_declared = false;
+    bool gch_order_only = false;
+    bool srcs_set = false;
     {
         std::istringstream ls(graph);
         std::string line;
-        while (std::getline(ls, line))
-            if (line.find(
-                    "build .build/obj/pch_app/src/pch_user.o: cxx") == 0)
-                edge_dep = line.find(".build/pch/pch_app/src/pch.hpp.gch") !=
-                           std::string::npos;
+        while (std::getline(ls, line)) {
+            if (line.rfind(
+                    "build .build/obj/pch_app/src/pch_user.o: cxx_pch",
+                    0) == 0) {
+                const size_t oo = line.find("||");
+                const size_t orig = line.find(" src/pch.hpp ");
+                orig_declared = orig != std::string::npos &&
+                                (oo == std::string::npos || orig < oo);
+                gch_order_only =
+                    oo != std::string::npos &&
+                    line.find(".build/pch/pch_app/src/pch.hpp.gch") !=
+                        std::string::npos;
+            }
+            if (line == "  srcs =src/pch_user.cpp") srcs_set = true;
+        }
     }
-    CHECK_MSG(edge_dep, "the cxx edge depends on the .gch — got: " + graph);
+    CHECK_MSG(orig_declared,
+              "the edge declares the original header (freshness oracle) — "
+              "got: " +
+                  graph);
+    CHECK_MSG(gch_order_only, "the .gch rides order-only — got: " + graph);
+    CHECK_MSG(srcs_set, "the edge compiles $srcs — got: " + graph);
 
     // t4 THE PER-TARGET SWITCH: plain_app stages NOTHING (no pch directory,
     // no -include on its edge).
@@ -280,6 +298,22 @@ static void test_pch() {
     CHECK_MSG(bad.code != 0, "a non-string pch dies — got: " + trim(bad.out));
     CHECK_MSG(contains(bad.out, "pch"),
               "the death names the member — got: " + trim(bad.out));
+
+    // t6 THE FRESHNESS LAW: edit the pch header (42 -> 43); the rebuild
+    // recompiles the pch TU — the inline body rides the -include into the
+    // user object, so a stale object keeps printing the old number. The
+    // whole chain in one pin: edit -> rebuild -> the binary says 43.
+    write_file(root + "/src/pch.hpp",
+               "#pragma once\n#include <cstdio>\n"
+               "inline int pch_answer() { return std::printf(\"pch says %d"
+               "\\n\", 43); }\n");
+    const auto b3 = run("cd '" + root + "' && '" + g_vcpm + "' build");
+    CHECK_MSG(b3.code == 0,
+              "the edited-pch rebuild succeeds — got: " + trim(b3.out));
+    const auto r3 = run("'" + root + "/.build/bin/pch_app'");
+    CHECK_MSG(r3.code == 0 && contains(r3.out, "pch says 43"),
+              "the rebuilt binary carries the new pch body — got: " +
+                  trim(r3.out));
 
     fs::remove_all(root);
 }
@@ -617,10 +651,32 @@ int main() { std::printf("module says %d\n", bar()); return 0; }
                   "clang rides the explicit BMI mapping — got: " + trim(b.out));
     }
 
+    // t4b THE FRESHNESS MECHANISM: the importer edge lists the interface
+    // object as a DECLARED dep (before any ||), not order-only. Order-only
+    // orders but never triggers an mtime rebuild — an importer riding it
+    // would keep the old BMI forever (the staleness class this pin kills).
+    bool iface_declared = false;
+    {
+        std::istringstream ls(graph);
+        std::string line;
+        while (std::getline(ls, line)) {
+            if (line.rfind("build .build/obj/mod_app/src/main.o: cxx_mod",
+                           0) != 0)
+                continue;
+            const size_t pos = line.find(".build/obj/mod_app/src/foo.o");
+            const size_t oo = line.find("||");
+            iface_declared = pos != std::string::npos &&
+                             (oo == std::string::npos || pos < oo);
+        }
+    }
+    CHECK_MSG(iface_declared,
+              "the importer edge declares the interface object — got: " +
+                  graph);
+
     // t5 THE FRESHNESS LAW: edit the interface (42 → 43); the rebuild
-    // regenerates the BMI, recompiles the importer (the order-only dep on
-    // the interface object), relinks — the binary now says 43. The whole
-    // chain in one pin.
+    // regenerates the BMI, recompiles the importer (the DECLARED dep on
+    // the interface object — t4b), relinks — the binary now says 43. The
+    // whole chain in one pin.
     write_file(root + "/src/foo.cppm", R"CPP(export module foo;
 export int bar() { return 43; }
 )CPP");

@@ -667,11 +667,17 @@ inline result emit(const manifest::model& m, const toolchain& tc,
     // `deps = gcc` parser — the .gcm/.pcm appears as BOTH a target and an
     // input ("inputs may not also have inputs"), plus a `foo.c++-module`
     // phony pseudo-target and a `CXX_IMPORTS +=` make-variable line. So the
-    // module edges compile WITHOUT -MMD: freshness rides the declared inputs
-    // (the source itself) + the order-only interface-object dep (the pch
-    // lesson). The honest gap: a module TU's #included PROJECT headers are
-    // not depfile-tracked on this channel (a proper module-graph mechanism
-    // would replace this).
+    // module edges compile WITHOUT -MMD: freshness rides the DECLARED inputs
+    // (the source itself, the interface objects on importer edges, and the
+    // pch header when the target has one — the interface object is the
+    // importer's freshness oracle: ninja rebuilds the importer when it is
+    // newer). The rule compiles $srcs, NOT $in: the declared extras (the
+    // interface objects, the pch header) ride the edge for freshness +
+    // ordering but never reach the command line — a .o or a header passed
+    // to the compiler is a warning at best and a fatal error at worst
+    // (clang treats both as extra TUs). The honest gap: a module TU's
+    // #included PROJECT headers are not depfile-tracked on this channel (a
+    // proper module-graph mechanism would replace this).
     text += "rule cxx_mod\n";
     {
         std::string cmd = tc.cxx + " $cppflags";
@@ -681,13 +687,38 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         if (msvc)
             cmd += " /showIncludes /c $in /Fo$out";
         else
-            cmd += " -c $in -o $out"; // NO -MMD -MF: see above.
+            cmd += " -c $srcs -o $out"; // NO -MMD -MF: see above.
         text += "  command = " + cmd + "\n";
         text += "  description = CXX $out\n";
         // NO deps/depfile — the module depfile's syntax breaks ninja's gcc
-        // parser (probed). Freshness rides inputs + order-only deps.
+        // parser (probed). Freshness rides the declared inputs.
     }
     text += "\n";
+
+    // Rule cxx_pch — the PCH-CHANNEL compile rule. IDENTICAL to rule cxx
+    // EXCEPT it compiles $srcs, not $in. A pch target's C++ edges carry the
+    // ORIGINAL header as a declared input — the freshness oracle: ninja
+    // rebuilds the object when the header is newer. $srcs keeps that header
+    // (and any depfile-discovered header) off the command line: the compiler
+    // must not receive it (.hpp/.hxx are fatal there, .gch warns). The
+    // staged copy + .gch ride order-only for ORDERING (they must exist
+    // before the -include resolves) — order-only alone never triggers an
+    // mtime rebuild, which is why the declared header is the oracle.
+    if (!msvc) {
+        text += "rule cxx_pch\n";
+        {
+            std::string cmd = tc.cxx + " $cppflags";
+            if (!warn_f.empty()) cmd += " " + warn_f;
+            cmd += " " + std_f;
+            if (!tc.cflags.empty()) cmd += " " + detail::join(tc.cflags);
+            cmd += " -MMD -MF $out.d -c $srcs -o $out";
+            text += "  command = " + cmd + "\n";
+            text += "  description = CXX $out\n";
+            text += "  depfile = $out.d\n";
+            text += "  deps = gcc\n";
+        }
+        text += "\n";
+    }
 
     // THE GAS CHANNELS' rules. rule as: PURE assembly — the C++
     // driver's `-x assembler` (gcc/clang accept it through any of their
@@ -948,12 +979,23 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         for (const auto& f : tgt.asm_flags) asm_flags_str += " " + f;
 
         // THE PCH CHANNEL — the staged header + .gch edges, the
-        // -include injection, and the freshness deps (the original's edits
-        // flow copy -> gch -> obj). The probed mechanism: -include resolves
-        // the header FIRST; the .gch is honored only beside the RESOLVED
-        // header — so the .gch is compiled FROM the staged copy (path-
-        // consistent), and -include points at the staged path.
+        // -include injection, and the freshness wiring. The probed
+        // mechanism: -include resolves the header FIRST; the .gch is
+        // honored only beside the RESOLVED header — so the .gch is
+        // compiled FROM the staged copy (path-consistent), and -include
+        // points at the staged path.
+        //
+        // THE FRESHNESS LAW, honestly: the staged copy + .gch ride
+        // ORDER-ONLY — for ORDERING (they must exist before the -include
+        // resolves), because ninja's edge inputs ARE $in and a regular dep
+        // would hand the .gch to the compiler as a source. But order-only
+        // NEVER triggers an mtime rebuild — so freshness rides the
+        // ORIGINAL header as a declared input of the target's C++ edges
+        // (pch_declared below): edit the header, ninja rebuilds. The
+        // compile rule is cxx_pch (compiles $srcs), so the declared header
+        // never reaches the command line.
         std::vector<std::string> pch_deps;
+        std::string pch_declared; // the original header: the freshness oracle
         if (!tgt.pch.empty()) {
             if (msvc) {
                 errs.push_back("target \"" + tgt.name +
@@ -968,13 +1010,9 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                 cppflags += " -include " + staged;
                 pch_deps.push_back(staged);
                 pch_deps.push_back(gch);
+                pch_declared = tgt.pch;
             }
         }
-        // The pch artifacts ride ORDER-ONLY: ninja's edge inputs ARE $in —
-        // a regular dep would hand the .gch path to g++ as a source file
-        // (the compiler's own words: "cannot specify -o with -c and multiple
-        // files"). Order-only gives the freshness law (a newer .gch forces
-        // the rebuild) without polluting $in.
         // THE MODULES CHANNEL — the interfaces compile to objects +
         // BMI side effects; the importer edges ride an ORDER-ONLY dep on the
         // interface object (the pch lesson: ninja's edge inputs ARE $in, so a
@@ -1017,16 +1055,40 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         // The importer edges ride cppflags + mod_extra (the -fmodule-file
         // mappings are clang-only; gcc's implicit gcm.cache needs no mapping).
         const std::string imp_cppflags = cppflags + mod_extra;
-        // A target WITH modules compiles on rule cxx_mod (no depfile —
-        // the module depfile's syntax breaks ninja's gcc parser); every other
-        // target rides rule cxx (the depfile invariant intact).
-        const std::string compile_rule =
-            (!tgt.modules.empty() && !msvc) ? "cxx_mod" : "cxx";
+        // THE IMPORTER/INTERFACE EDGES' RULES: a target WITH modules
+        // compiles on rule cxx_mod (no depfile — the module depfile's
+        // syntax breaks ninja's gcc parser); a target WITH pch (and no
+        // modules) compiles on rule cxx_pch (the declared-header freshness
+        // oracle); every other target rides rule cxx (the depfile
+        // invariant intact). cxx_mod and cxx_pch both compile $srcs — the
+        // declared extras (interface objects, the pch header) ride the
+        // edges but never reach the command line.
+        std::string compile_rule = "cxx";
+        if (!tgt.modules.empty() && !msvc)
+            compile_rule = "cxx_mod";
+        else if (!tgt.pch.empty() && !msvc)
+            compile_rule = "cxx_pch";
 
-        // Two order-only pools. oo_base (pch + after) rides the INTERFACE
-        // edges — NEVER the module pool, or an interface edge would order-only
-        // dep on its OWN output (a ninja cycle). oo_str (pch + after +
-        // modules) rides the IMPORTER edges.
+        // THE DECLARED EXTRAS on the target's C++ edges: the interface
+        // objects (the importers' freshness oracle) and the original pch
+        // header (the pch target's freshness oracle). They ride the edge —
+        // ninja rebuilds the object when either is newer — and never reach
+        // the command line: cxx_mod / cxx_pch compile $srcs, and a .o or a
+        // header handed to the compiler is a warning at best, a fatal
+        // error at worst. Empty for plain targets (their edges are
+        // byte-identical to the pre-declared-extras shape).
+        std::string declared_extras;
+        for (const auto& o : mod_ifaces) declared_extras += " " + o;
+        if (!pch_declared.empty()) declared_extras += " " + pch_declared;
+        const bool srcs_rule = (compile_rule != "cxx");
+
+        // The order-only pool: oo_base (pch + after) rides the INTERFACE
+        // edges AND the importer edges alike. The module interface objects
+        // are NOT in this pool: they ride the importer edges as DECLARED
+        // deps (the freshness oracle — an order-only dep orders but never
+        // triggers an mtime rebuild, so an importer riding it would keep
+        // the old BMI forever). Declaring them also keeps them out of any
+        // cycle: an interface edge would order-only dep on its OWN output.
         std::vector<std::string> oo_pool = pch_deps;
         for (const auto& o : after_oo) oo_pool.push_back(o);
         std::string oo_base;
@@ -1041,26 +1103,25 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         // target expands into N plans sharing one tgt.name, and the interface
         // object is per-target (object_path keys on tgt.name), so the first
         // plan emits the edge and the rest ride it (order-only + link).
+        // The edge declares the pch header too (the interface TU rides the
+        // -include, so its freshness oracle is the same) and compiles
+        // $srcs — rule cxx_mod's command.
         if (!tgt.modules.empty() && !msvc &&
             emitted_mod_targets.insert(tgt.name).second) {
             for (const auto& msrc : p.modules) {
                 const std::string mobj =
                     detail::object_path(tgt.name, msrc, build_dir);
-                text += "build " + mobj + ": cxx_mod " + msrc + oo_base +
-                        "\n";
+                std::string iface_inputs = msrc;
+                if (!pch_declared.empty()) iface_inputs += " " + pch_declared;
+                text += "build " + mobj + ": cxx_mod " + iface_inputs +
+                        oo_base + "\n";
+                text += "  srcs =" + msrc + "\n";
                 if (!cppflags.empty())
                     text += "  cppflags =" + cppflags + "\n";
             }
         }
 
         std::string oo_str = oo_base;
-        if (!mod_ifaces.empty()) {
-            std::vector<std::string> oo = oo_pool;
-            for (const auto& o : mod_ifaces) oo.push_back(o);
-            std::sort(oo.begin(), oo.end());
-            oo.erase(std::unique(oo.begin(), oo.end()), oo.end());
-            oo_str = " || " + detail::join(oo);
-        }
 
         std::vector<std::string> inputs;
         // The interface objects ride the link inputs (the module's compiled
@@ -1115,7 +1176,8 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                 text += "  unity_up = " + up + "\n";
                 inputs.push_back(unity_obj);
                 text += "build " + unity_obj + ": " + compile_rule + " " +
-                        unity_src + oo_str + "\n";
+                        unity_src + declared_extras + oo_str + "\n";
+                if (srcs_rule) text += "  srcs =" + unity_src + "\n";
                 if (!imp_cppflags.empty())
                     text += "  cppflags =" + imp_cppflags + "\n";
                 ++batch;
@@ -1193,7 +1255,8 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                     continue;
                 }
                 text += "build " + obj + ": " + compile_rule + " " + source +
-                        oo_str + "\n";
+                        declared_extras + oo_str + "\n";
+                if (srcs_rule) text += "  srcs =" + source + "\n";
                 if (!imp_cppflags.empty())
                     text += "  cppflags =" + imp_cppflags + "\n";
             }

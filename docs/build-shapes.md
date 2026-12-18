@@ -57,7 +57,7 @@ Names must follow the linker-symbol shape (`[A-Za-z_][A-Za-z0-9_$]*`). A name th
 { "type": "app", "src": ["src/*.cpp"], "pch": "std_pch.h" }
 ```
 
-vcpm stages the header under `.build/pch/<target>/`, compiles the `.gch` beside the staged copy, and injects it with `-include` on every compile edge of the target. Freshness rides order-only: edit the header, the target rebuilds. It is per-target, so a target without `pch` stages nothing. (MSVC uses a different mechanism; it is not supported there yet.)
+vcpm stages the header under `.build/pch/<target>/`, compiles the `.gch` beside the staged copy, and injects it with `-include` on every compile edge of the target. Editing the header rebuilds the target: the original header is a declared input of every compile edge (the freshness oracle), while the staged copy and `.gch` ride order-only for ordering. It is per-target, so a target without `pch` stages nothing. (MSVC uses a different mechanism; it is not supported there yet.)
 
 ## Unity builds
 
@@ -73,7 +73,7 @@ Sources group into consecutive chunks of N, and each batch becomes one generated
 { "type": "app", "src": ["src/main.cpp"], "modules": ["src/foo.cppm"] }
 ```
 
-Module interfaces compile to objects with their build-info side effects, and importer edges ride order-only deps on the interfaces, so freshness is guaranteed. The mechanism is translated per the probed toolchain family (GCC's implicit cache vs clang's explicit module files): the manifest says `modules`, and the emitter speaks your compiler's dialect. Single-level for now — an interface importing another interface is not yet supported.
+Module interfaces compile to objects with their build-info side effects, and importer edges declare the interface objects as inputs, so editing an interface rebuilds every importer. The mechanism is translated per the probed toolchain family (GCC's implicit cache vs clang's explicit module files): the manifest says `modules`, and the emitter speaks your compiler's dialect. Single-level for now — an interface importing another interface is not yet supported.
 
 ## Assembly
 
