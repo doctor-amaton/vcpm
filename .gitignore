@@ -3,6 +3,7 @@ build/
 
 # Consumer-project outputs (vcpm never tracks these)
 .build/
+build-clang/
 .dependencies/
 .ninja_deps
 .ninja_log
