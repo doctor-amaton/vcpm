@@ -3,22 +3,8 @@
 // The CLI owns the origin name in diagnostics; the parser owns totality; the
 // emitter owns the ninja text. Link flags come from pkg-config, not filename
 // archaeology. Semantics in, flags out.
-#include "vcpm/caps_cache.hpp"
 #include "vcpm/cli_state.hpp"
-#include "vcpm/cli_util.hpp"
-#include "vcpm/resolution.hpp"
-#include "vcpm/compdb.hpp"
-#include "vcpm/config.hpp"
-#include "vcpm/dep_graph.hpp"
-#include "vcpm/export_ir.hpp"
-#include "vcpm/template.hpp"
-#include "vcpm/glob.hpp"
-#include "vcpm/lockfile.hpp"
-#include "vcpm/manifest.hpp"
 #include "vcpm/mutators.hpp"
-#include "vcpm/ninja.hpp"
-#include "vcpm/hostdeps.hpp"
-#include "vcpm/build.hpp"
 #include "vcpm/export.hpp"
 #include "vcpm/package.hpp"
 #include "vcpm/init.hpp"
@@ -30,25 +16,13 @@
 #include "vcpm/config_cli.hpp"
 #include "vcpm/compdb_cli.hpp"
 #include "vcpm/validate.hpp"
-#include "vcpm/plugins.hpp"
-#include "vcpm/prebuilt.hpp"
 #include "vcpm/sbom_cli.hpp"
-#include "vcpm/sha256.hpp"
-#include "vcpm/toolchains.hpp"
 
-#include <unistd.h>
 
-#include <nlohmann/json.hpp>
 
-#include <algorithm>
-#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
-#include <fstream>
-#include <map>
-#include <set>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -57,34 +31,13 @@ namespace fs = std::filesystem;
 
 namespace {
 
-using vcpm::cli::print_diagnostics;
-using vcpm::cli::read_lockfile;
-using vcpm::cli::scan_triplets;
 
-using vcpm::cli::merge_when_blocks;
-using vcpm::cli::resolve_target_axis;
-using vcpm::cli::probe_registry_baseline;
-using vcpm::cli::resolve_external_deps;
-using vcpm::cli::resolve_sdk_deps;
-using vcpm::cli::plugin_orchestration;
-using vcpm::cli::resolve_plugins;
-using vcpm::cli::report_plugin_errors;
-using vcpm::cli::resolve_registry_deps;
-using vcpm::cli::resolve_git_deps;
-using vcpm::cli::merge_path_deps;
-using vcpm::cli::resolve_prebuilt_deps;
-using vcpm::cli::env_get;
 using vcpm::cli::cmd_install;
 using vcpm::cli::cmd_uninstall;
-using vcpm::cli::write_generated_vcpkg_manifest;
-using vcpm::cli::print_preflight;
-using vcpm::cli::run_preflight_cached;
-using vcpm::cli::generate_project;
 using vcpm::cli::cmd_export;
 using vcpm::cli::cmd_package;
 using vcpm::cli::cmd_init;
 using vcpm::cli::execute;
-using vcpm::cli::run_script;
 using vcpm::cli::cmd_test;
 using vcpm::cli::cmd_colors;
 using vcpm::cli::cmd_doctor;
@@ -93,17 +46,6 @@ using vcpm::cli::cmd_config;
 using vcpm::cli::cmd_compdb;
 using vcpm::cli::cmd_validate;
 
-using vcpm::cli::have_command;
-using vcpm::cli::captured_run;
-using vcpm::cli::capture;
-using vcpm::cli::capture_cmd;
-using vcpm::cli::capture_stdout;
-using vcpm::cli::trim;
-using vcpm::cli::probe_toolchain;
-using vcpm::cli::platform_id;
-using vcpm::cli::probe_platform;
-using vcpm::cli::target_platform_identity;
-using vcpm::cli::current_platform_identity;
 
 // The version stamp — the single source of truth every build path compiles
 // from. Semver, because `--version` is the first command a user runs.
