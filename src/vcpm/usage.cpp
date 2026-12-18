@@ -77,7 +77,7 @@ void usage(std::FILE* out) {
         "                        against .vcpm-receipt.json) into a release\n"
         "                        archive; --prefix or VCPM_PREFIX names it\n"
         "\n"
-        "the target axis (install/build/test/run/compdb):\n"
+        "the target axis (install/build/test/run/compdb/export):\n"
         "  --target <triple|path>  the platform identity for \"when\" blocks;\n"
         "                        a builtin triple (x86_64-w64-mingw32,\n"
         "                        aarch64-linux-gnu, wasm32-emscripten,\n"
@@ -99,7 +99,11 @@ void usage(std::FILE* out) {
         "                 honestly; --vendor-dir <dir> consumes vendored deps\n"
         "  --respect-env  honor CC/CXX/AR/CXXFLAGS/LDFLAGS from the environment\n"
         "                 (VCPM_DISTRO_MODE=1 is the ambient twin)\n"
-        "  --sanitize <list>  enable sanitizers (e.g. address,undefined)\n",
+        "  --sanitize <list>  enable sanitizers: asan, ubsan, tsan\n"
+        "  --lto          enable link-time optimization (-flto; GCC/Clang)\n"
+        "  --coverage     enable coverage instrumentation (--coverage; GCC/Clang)\n"
+        "  --lint         run a clang-tidy post-pass (warnings are reported,\n"
+        "                 not fatal)\n",
         out);
 }
 
