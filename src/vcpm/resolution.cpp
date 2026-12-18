@@ -207,6 +207,26 @@ std::string rewrite_dep_pattern(const std::string& pattern,
     return (fs::path(rel_prefix) / pattern).string();
 }
 
+// A package name -> a SAFE single directory component for the generated
+// probe dir (<build>/generated/<pkg>/<header>). Every char outside
+// [A-Za-z0-9._-] becomes '_', and an empty or all-dots name (".", "..")
+// collapses to '_' — a generated dir name never path-traverses. Package
+// names are manifest data; the generated PATH is vcpm's responsibility.
+std::string sanitize_pkg_dir(const std::string& name) {
+    auto safe = [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+               (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
+    };
+    std::string out;
+    for (char c : name) out += safe(c) ? c : '_';
+    if (out.empty()) return "_";
+    bool all_dots = true;
+    for (char c : out)
+        if (c != '.') all_dots = false;
+    if (all_dots) return "_";
+    return out;
+}
+
 // A stack frame — the manifest path (the cycle guard's key) plus
 // the package NAME (the provenance chains' vocabulary: "rootproj -> lib-a
 // -> lib-core").
@@ -381,6 +401,18 @@ struct path_dep_merger {
                 s = rewrite_dep_pattern(s, prefix);
             for (auto& s : merged.public_include_dirs)
                 s = rewrite_dep_pattern(s, prefix);
+            // THE DEP'S GLOBAL DEFINES ride this lowered target's per-target
+            // defines. In the dep's OWN manifest the top-level defines ride
+            // EVERY target (the global channel); lowered into the root, the
+            // global channel is the ROOT's — so the dep's defines must ride
+            // its targets PER-TARGET. Without this, a dep whose headers are
+            // define-gated (the laf "#if LAF_LINUX -> #include <map>" shape)
+            // dies on the very first guarded include. Scoping is sacred:
+            // these ride the DEP's targets ONLY — never the root's.
+            for (const auto& d : dvr.manifest.defines)
+                if (std::find(merged.defines.begin(), merged.defines.end(),
+                              d) == merged.defines.end())
+                    merged.defines.push_back(d);
             root->targets.push_back(std::move(merged));
             ambient_libs.push_back(t.name);
         }
@@ -419,6 +451,17 @@ struct path_dep_merger {
                 resolve_nested(kv.first, kv.second, manifest_s);
                 continue;
             }
+            // THE VENDOR-LANE CARVE-OUT — prebuilt/sdk ride the ROOT's vendor
+            // lane (resolve_prebuilt_deps / resolve_sdk_deps), never the
+            // merger. A path dep's nested prebuilt/sdk is the root's business
+            // (the root declares whatever prebufts the merged graph needs);
+            // the merger skips it exactly as the root's own dep loop does.
+            // Without this, a path dep that declares a prebuilt — the
+            // laf-declares-skia shape — kills the merge "not yet resolvable"
+            // before a single consumer source can compile.
+            if (kv.second.source_kind == "sdk" ||
+                kv.second.source_kind == "prebuilt")
+                continue;
             if (!kv.second.source_kind.empty()) {
                 errors.push_back(root_manifest_s + ": error: dep \"" + kv.first +
                                  "\" in " + manifest_s + ": source kind \"" +
@@ -428,6 +471,22 @@ struct path_dep_merger {
             }
             if (!root->deps.count(kv.first))
                 root->deps[kv.first] = kv.second;
+        }
+
+        // THE DEP-PROBE RECORD — a path dep's own "probes" block rides the
+        // merge as a recorded measurement demand. Resolution never writes
+        // (the generation law): build.cpp's run_dep_probes measures it at
+        // generate time, writes <build>/generated/<pkg>/<header>, and wires
+        // the dir into every built-in target. Without this record, a dep
+        // whose headers #include their generated config (the laf
+        // base/config.h shape) dies "No such file" on EVERY lowered edge.
+        // The record is per-package and merge-ordered (the visited set makes
+        // merge_one run once per manifest — diamonds never double-record).
+        if (dvr.manifest.has_probes) {
+            vcpm::manifest::dep_probe dp;
+            dp.pkg = sanitize_pkg_dir(dvr.manifest.name);
+            dp.block = dvr.manifest.probes;
+            root->dep_probes.push_back(std::move(dp));
         }
 
         stack.pop_back();
@@ -1790,18 +1849,52 @@ bool merge_path_deps(vcpm::manifest::model& root,
         }
     }
 
-    // Ambient injection: every app/test target in the merged graph rides the
-    // path-dep libs — the emitter's declared-deps resolution does the rest
-    // (public includes on every compiled edge; archives / -l + rpath on every
-    // link edge; the link-order law extends, unbroken: objects, internal
-    // deps, path-dep libs, then the outside world).
+    // Ambient injection — the TWO halves of the ambient law:
+    //   - app/test targets ride the path-dep LIBS (the emitter's
+    //     declared-deps resolution does the rest: public includes on every
+    //     compiled edge; archives / -l + rpath on every link edge; the
+    //     link-order law extends, unbroken: objects, internal deps,
+    //     path-dep libs, then the outside world).
+    //   - lib targets ride the path-dep libs' PUBLIC INCLUDE DIRS through
+    //     include_dirs — pure -I paths. A lib CANNOT take the deps injection:
+    //     a lib->lib ambient dep would cycle the lib graph (it must be a
+    //     DAG, the emitter's generation-time law), and the cross-target law
+    //     forbids the root's own libs from declaring the lowered targets. So
+    //     the includes half reaches them through include_dirs; the link half
+    //     stays with app/test. Without this, a root lib's edge saw NONE of
+    //     the dep's public headers and died on the first include (the
+    //     aseprite fixmath-lib / base/base.h shape).
     if (!merger.ambient_libs.empty()) {
+        // The ambient libs' public include dirs — root coordinates (already
+        // rewritten at lowering), deduped, in ambient (topological) order.
+        std::vector<std::string> ambient_includes;
+        for (const auto& lib : merger.ambient_libs) {
+            for (const auto& t : merger.root->targets) {
+                if (t.name != lib) continue;
+                for (const auto& inc : t.public_include_dirs)
+                    if (std::find(ambient_includes.begin(),
+                                  ambient_includes.end(),
+                                  inc) == ambient_includes.end())
+                        ambient_includes.push_back(inc);
+                break;
+            }
+        }
         for (auto& t : merger.root->targets) {
-            if (t.type != "app" && t.type != "test") continue;
-            for (const auto& lib : merger.ambient_libs)
-                if (std::find(t.deps.begin(), t.deps.end(), lib) ==
-                    t.deps.end())
-                    t.deps.push_back(lib);
+            if (t.type == "app" || t.type == "test") {
+                for (const auto& lib : merger.ambient_libs)
+                    if (std::find(t.deps.begin(), t.deps.end(), lib) ==
+                        t.deps.end())
+                        t.deps.push_back(lib);
+            } else if (t.type == "lib") {
+                // push_back: the ambient dirs ride AFTER the target's own
+                // include_dirs, so the target's own headers always win a
+                // name collision (the -I order is semantic).
+                for (const auto& inc : ambient_includes)
+                    if (std::find(t.include_dirs.begin(),
+                                  t.include_dirs.end(),
+                                  inc) == t.include_dirs.end())
+                        t.include_dirs.push_back(inc);
+            }
         }
     }
 

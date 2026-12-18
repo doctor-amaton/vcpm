@@ -83,6 +83,18 @@ struct probe_block {
     std::vector<probe_check> checks;
 };
 
+// A path dep's LOWERED probe — the dep's package name + its probe block. The
+// merger records the demand (resolution never writes — the generation law);
+// build.cpp measures it at generate time, writes <build>/generated/<pkg>/
+// <header>, and wires that dir into every built-in target (the root-probe
+// WIRE precedent, per package). A dep whose headers #include its generated
+// config (the laf base/config.h shape) rides this channel: without it every
+// lowered edge dies "No such file".
+struct dep_probe {
+    std::string pkg; // the dep package's name, sanitized to a safe dir name
+    probe_block block;
+};
+
 struct target {
     std::string name;
     std::string type;                        // app | lib | test | custom | <plugin name>
@@ -406,6 +418,11 @@ struct model {
     // gate. Absent means no probes; the block never appears uninvited.
     bool has_probes = false;
     probe_block probes;
+    // Probes lowered from path deps, in merge order (deterministic). The
+    // root's own probes block stays untouched; each dep's block rides here
+    // under its package name (the dep_probe channel — see resolution.cpp's
+    // merge_one record site and build.cpp's run_dep_probes).
+    std::vector<dep_probe> dep_probes;
     std::vector<target> targets; // sorted by name (nlohmann objects are ordered maps; the emitter depends on deterministic order)
     std::map<std::string, std::string> scripts; // sorted
     std::map<std::string, dep_spec> deps;   // sorted (external, vcpkg;
