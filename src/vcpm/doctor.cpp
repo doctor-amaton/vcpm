@@ -87,6 +87,24 @@ int cmd_doctor(int argc, char** argv) {
                          current_platform_identity(), nullptr))
         return 1;
 
+    // THE CHANNEL-INDEPENDENCE LAW, ON THE DOOR — the generated
+    // .dependencies/vcpkg.json must never carry a non-vcpkg-channel dep name
+    // as a port. install erases the prebuilt channel (resolve_prebuilt_deps)
+    // and the sdk deps before the wire; doctor authors the SAME wire, so it
+    // erases them here too. Doctor fetches NOTHING — a prebuilt dep needs no
+    // host compile and an sdk dep is the vendor's jurisdiction, so neither is
+    // part of the graph the dry-run oracle inspects. (path/git deps never
+    // reach this point: resolve_git_deps lowered them to path-kind and
+    // merge_path_deps consumed them above.)
+    for (auto it = merged.deps.begin(); it != merged.deps.end();) {
+        if (it->second.source_kind == "prebuilt" ||
+            it->second.source_kind == "sdk") {
+            it = merged.deps.erase(it);
+        } else {
+            ++it;
+        }
+    }
+
     fs::create_directories(deps_dir, ec);
     if (!write_generated_vcpkg_manifest(merged, deps_dir, lock_model.deps)) {
         std::fprintf(stderr, "vcpm: error: cannot write %s\n",

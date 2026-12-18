@@ -1048,6 +1048,61 @@ static void test_install_prebuilt_lock_contradiction() {
     rm_tree(root);
 }
 
+// 19. THE DOCTOR LEAK LAW — `vcpm doctor` authors the SAME generated
+// .dependencies/vcpkg.json install would ("one channel, no drift"). A
+// non-vcpkg-channel dep — a prebuilt archive, a vendor SDK — is NOT a vcpkg
+// port; its name must never ride the wire. Before the fix, doctor never ran
+// the prebuilt channel, so the dep's name leaked into vcpkg.json as a bare
+// port (the aseprite/skia case). Doctor fetches NOTHING: it simply keeps
+// non-vcpkg-channel deps OFF the wire, exactly as install's erasures do.
+static void test_doctor_does_not_leak_non_vcpkg_channel_deps() {
+    std::string root = make_tmpdir();
+    // One manifest, three channels: a prebuilt archive (skia), a vendor SDK
+    // (mysdk), and a plain vcpkg dep (zstd). Doctor must keep the vcpkg dep
+    // and erase both non-vcpkg channels from the wire.
+    write_file(root + "/vcpm.json",
+               std::string("{\n"
+                           "  \"name\": \"fixture\",\n"
+                           "  \"sdks\": {\n"
+                           "    \"mysdk\": {\"env\": [\"MYSDK_ROOT\"], "
+                           "\"includeSubpath\": \"include\", "
+                           "\"libSubpath\": \"lib\", "
+                           "\"libsPosix\": [\"mysdk\"]}\n"
+                           "  },\n"
+                           "  \"deps\": {\n"
+                           "    \"skia\": {\n"
+                           "      \"prebuilt\": "
+                           "\"file:///nonexistent-skia.zip\",\n"
+                           "      \"version\": \"m124\",\n"
+                           "      \"sha256\": \"") +
+               std::string(64, 'a') +
+               std::string("\",\n      \"libsPosix\": [\"skia\"]\n    },\n"
+                           "    \"mysdk\": \"sdk\",\n"
+                           "    \"zstd\": \"*\"\n  }\n}\n"));
+    // The doctor spy: the dry-run oracle exits 0 with an EMPTY plan (no ports
+    // -> no capabilities -> no missing prerequisites). Doctor's verdict is not
+    // the subject; the generated wire is.
+    write_file(root + "/bin/vcpkg",
+               "#!/bin/sh\n"
+               "echo 'The following packages will be built and installed:'\n"
+               "exit 0\n");
+    run("chmod +x '" + root + "/bin/vcpkg'");
+    unsetenv("VCPKG_ROOT"); // hermetic: no registry baseline, no version DB
+    const auto r =
+        run("cd " + root + " && PATH=" + root + "/bin:$PATH " + g_vcpm +
+            " doctor < /dev/null");
+    (void)r;
+    const std::string gen = read_bytes(root + "/.dependencies/vcpkg.json");
+    CHECK_MSG(!gen.empty(), "doctor wrote the generated vcpkg.json");
+    CHECK_MSG(gen.find("skia") == std::string::npos,
+              "doctor's vcpkg.json does not leak the prebuilt dep as a port");
+    CHECK_MSG(gen.find("mysdk") == std::string::npos,
+              "doctor's vcpkg.json does not leak the sdk dep as a port");
+    CHECK_MSG(gen.find("zstd") != std::string::npos,
+              "doctor's vcpkg.json still carries the vcpkg-channel dep");
+    rm_tree(root);
+}
+
 
 int main(int argc, char** argv) {
     if (argc > 1) {
@@ -1084,5 +1139,6 @@ int main(int argc, char** argv) {
     test_install_prebuilt_offline_missing();
     test_install_prebuilt_lock_recorded();
     test_install_prebuilt_lock_contradiction();
+    test_doctor_does_not_leak_non_vcpkg_channel_deps();
     return harness::summary("test_prebuilt");
 }
