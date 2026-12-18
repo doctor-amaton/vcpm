@@ -1,0 +1,17 @@
+{
+  "name": "probe-demo",
+  "std": "c++20",
+  "probes": {
+    "header": "vcpm_config.h",
+    "checks": [
+      { "define": "HAVE_SYS_EPOLL_H", "hasHeader": "sys/epoll.h" },
+      { "define": "HAVE_MEMFD_CREATE", "hasSymbol": "memfd_create",
+        "headers": ["sys/mman.h"] },
+      { "define": "HAVE_AVX2", "compiles": "#include <immintrin.h>\nstatic int f(){ return 0; }" }
+    ]
+  },
+  "targets": {
+    "app": { "type": "app", "src": ["src/*.cpp"] }
+  },
+  "scripts": { "start": ".build/bin/app" }
+}

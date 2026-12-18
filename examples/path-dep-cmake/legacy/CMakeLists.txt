@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.10)
+project(legacy C CXX)
+add_library(legacy STATIC src/legacy.cpp)
+target_include_directories(legacy PUBLIC include)
+install(TARGETS legacy ARCHIVE DESTINATION lib)
+install(DIRECTORY include/ DESTINATION include)

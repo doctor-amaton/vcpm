@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # examples/run.sh — every documented example, run for real.
 #
-# Each case builds a real project with the real vcpm binary and asserts
-# the observable result the docs promise: exit codes, file contents,
-# program output. A case passes only if the promise held on this machine.
-# Where the machine cannot prove a promise (a missing tool, no vcpkg
-# root, no package manager), the case reports an honest SKIP with the
-# reason. A skip is never a fake pass.
+# The examples/ tree holds real projects: one folder per documented
+# example, each a self-contained vcpm project (or sibling projects side
+# by side). Read any folder, or cd into it and build it yourself.
+#
+# This script is the proof: it copies each example to a temp dir, runs
+# the real vcpm binary against it, and asserts the observable result
+# the docs promise — exit codes, file contents, program output. A case
+# passes only if the promise held on this machine. Where the machine
+# cannot prove a promise (a missing tool, no vcpkg root, no package
+# manager), the case reports an honest SKIP with the reason. A skip is
+# never a fake pass.
 #
 # usage: examples/run.sh [vcpm-path] [glsl-plugin-path]
 #        defaults: <repo>/build/vcpm and <repo>/build/vcpm-plugin-glsl
@@ -204,6 +209,19 @@ run_case() {
     case_begin "$name"
 }
 
+# use_example <name> — stage the real project folder examples/<name>
+# into the case dir. The folder is the example; this only copies it.
+use_example() {
+    run_case "$1"
+    if [ ! -d "$ROOT/examples/$1" ]; then
+        CUR_FAILS=$((CUR_FAILS + 1))
+        CASES_FAILED=$((CASES_FAILED + 1))
+        printf 'FAIL %s (no example folder at examples/%s)\n' "$1" "$1"
+        return 1
+    fi
+    cp -R "$ROOT/examples/$1/." .
+}
+
 finish() {
     cd "$ROOT" || true
     if [ "${KEEP_ON_FAIL:-0}" -eq 1 ]; then
@@ -217,7 +235,9 @@ trap finish EXIT
 # --- the cases -------------------------------------------------------------
 #
 # Each case is one documented example (or family). The comment names the
-# guide it proves.
+# guide it proves. Folder-backed cases stage examples/<case-name>; the
+# handful of dynamic cases (vcpm init, --version) have no folder because
+# the command itself is the example.
 
 # docs/getting-started.md — "Your first project": init scaffolds a small,
 # buildable project; the loop (build, run, test) works on it.
@@ -267,17 +287,18 @@ ex_init_refuses_overwrite() {
 }
 
 # docs/getting-started.md — "An existing .gitignore keeps its contents —
-# vcpm just appends the two lines it needs."
+# vcpm just appends the two lines it needs." The folder holds the
+# pre-existing .gitignore; init appends to it.
 ex_init_gitignore_append() {
-    run_case "init-gitignore-append"
-    printf 'node_modules/\nmy-own-line\n' > .gitignore
+    use_example init-gitignore-append || return
     assert "init --app exits 0" "$VCPM" init --app
     assert_contains_file "pre-existing content kept: node_modules/" \
         .gitignore "node_modules/"
     assert_contains_file "pre-existing content kept: my-own-line" \
         .gitignore "my-own-line"
     assert_contains_file ".build/ appended" .gitignore ".build/"
-    assert_contains_file ".dependencies/ appended" .gitignore ".dependencies/"
+    assert_contains_file ".dependencies/ appended" .gitignore \
+        ".dependencies/"
     case_end
 }
 
@@ -285,28 +306,7 @@ ex_init_gitignore_append() {
 # vcpm test <file> runs a different manifest; vcpm run <name> runs any
 # declared script.
 ex_scripts_and_test_forms() {
-    run_case "scripts-and-test-forms"
-    assert "init exits 0" "$VCPM" init --app
-    cat > tests/test_math.cpp <<'EOF'
-#include <cstdio>
-int main() { std::printf("math ok\n"); return 0; }
-EOF
-    cat > vcpm.json <<'EOF'
-{
-  "name": "app",
-  "std": "c++20",
-  "warnings": true,
-  "targets": {
-    "app": { "type": "app", "src": ["src/*.cpp"] },
-    "tests": { "type": "test", "src": ["tests/*.cpp"] }
-  },
-  "scripts": {
-    "start": ".build/bin/app",
-    "test": ".build/bin/test_smoke",
-    "greet": "echo hello-from-greet"
-  }
-}
-EOF
+    use_example scripts-and-test-forms || return
     assert_out "run <name> runs a declared script" "hello-from-greet" \
         "$VCPM" run greet
     assert_out "test <pattern> runs only matching binaries" "math ok" \
@@ -325,58 +325,7 @@ EOF
 # the same project (deps line removed, since vcpkg builds are not gated
 # here) builds, runs, and tests.
 ex_manifest_complete_project() {
-    run_case "manifest-complete-project"
-    mkdir -p src/math include/mathlib tests shaders
-    cat > vcpm.json <<'EOF'
-{
-  "name": "hello",
-  "std": "c++20",
-  "warnings": true,
-  "targets": {
-    "hello": {
-      "type": "app",
-      "src": ["src/*.cpp"],
-      "deps": ["mathlib"]
-    },
-    "mathlib": {
-      "type": "lib",
-      "src": ["src/math/*.cpp"],
-      "publicIncludeDirs": ["include"]
-    },
-    "tests": {
-      "type": "test",
-      "src": ["tests/*.cpp"],
-      "deps": ["mathlib"]
-    }
-  },
-  "deps": { "fmt": "^10.0.0" },
-  "scripts": {
-    "start": ".build/bin/hello",
-    "test": ".build/bin/test_runner"
-  }
-}
-EOF
-    cat > include/mathlib/math.h <<'EOF'
-#pragma once
-int math_add(int a, int b);
-EOF
-    cat > src/math/math.cpp <<'EOF'
-#include "mathlib/math.h"
-int math_add(int a, int b) { return a + b; }
-EOF
-    cat > src/main.cpp <<'EOF'
-#include <cstdio>
-#include "mathlib/math.h"
-int main() { std::printf("1+2=%d\n", math_add(1, 2)); return 0; }
-EOF
-    cat > tests/test_runner.cpp <<'EOF'
-#include <cstdio>
-#include "mathlib/math.h"
-int main() {
-    std::printf("math ok\n");
-    return math_add(1, 2) == 3 ? 0 : 1;
-}
-EOF
+    use_example manifest-complete-project || return
     assert "the guide's manifest validates" "$VCPM" validate vcpm.json
     assert_err "build without install fails honestly" "run \`vcpm install\` first" \
         "$VCPM" build
@@ -393,34 +342,11 @@ EOF
 # with {{in}}, {{out}}, {{stem}}. Proven with glslangValidator; the
 # SPIR-V magic is checked, not just the file's existence.
 ex_custom_target_glsl() {
-    run_case "custom-target-glsl"
+    use_example custom-target-glsl || return
     if ! command -v glslangValidator >/dev/null 2>&1; then
         skip "custom-target-glsl" "glslangValidator not on PATH"
         return
     fi
-    cat > vcpm.json <<'EOF'
-{
-  "name": "shaders",
-  "targets": {
-    "shaders": {
-      "type": "custom",
-      "cmd": "glslangValidator -V {{in}} -o {{out}}",
-      "inputs": ["shaders/*.vert", "shaders/*.frag"],
-      "outputs": ["generated/{{stem}}.spv"]
-    }
-  }
-}
-EOF
-    mkdir -p shaders
-    cat > shaders/tri.vert <<'EOF'
-#version 450
-void main() { gl_Position = vec4(0.0); }
-EOF
-    cat > shaders/ui.frag <<'EOF'
-#version 450
-layout(location = 0) out vec4 color;
-void main() { color = vec4(1.0); }
-EOF
     assert "build exits 0" "$VCPM" build
     assert_file "tri.spv generated" generated/tri.spv
     assert_file "ui.spv generated" generated/ui.spv
@@ -437,7 +363,7 @@ EOF
 # type glsl, outputs in outDir. The bare name resolves to
 # vcpm-plugin-glsl on PATH (the build dir is prepended to PATH above).
 ex_plugin_glsl() {
-    run_case "plugin-glsl"
+    use_example plugin-glsl || return
     if ! command -v glslangValidator >/dev/null 2>&1; then
         skip "plugin-glsl" "glslangValidator not on PATH"
         return
@@ -446,29 +372,6 @@ ex_plugin_glsl() {
         skip "plugin-glsl" "vcpm-plugin-glsl not on PATH"
         return
     fi
-    mkdir -p shaders
-    cat > shaders/tri.vert <<'EOF'
-#version 450
-void main() { gl_Position = vec4(0.0); }
-EOF
-    cat > shaders/ui.frag <<'EOF'
-#version 450
-layout(location = 0) out vec4 color;
-void main() { color = vec4(1.0); }
-EOF
-    cat > vcpm.json <<'EOF'
-{
-  "name": "plugdemo",
-  "plugins": ["glsl"],
-  "targets": {
-    "shaders": {
-      "type": "glsl",
-      "src": ["shaders/tri.vert", "shaders/ui.frag"],
-      "outDir": ".build/shaders"
-    }
-  }
-}
-EOF
     assert "build exits 0" "$VCPM" build
     assert_file "tri.vert.spv in outDir" .build/shaders/tri.vert.spv
     assert_file "ui.frag.spv in outDir" .build/shaders/ui.frag.spv
@@ -480,12 +383,11 @@ EOF
 # oracle is vcpkg's own client, so this case needs VCPKG_ROOT; without
 # it the skip is honest, not a pass.
 ex_doctor() {
-    run_case "doctor"
+    use_example doctor || return
     if [ -z "${VCPKG_ROOT:-}" ]; then
         skip "doctor" "VCPKG_ROOT not set (the dry-run oracle needs it)"
         return
     fi
-    assert "init exits 0" "$VCPM" init --app
     assert_out "doctor reports the package manager" "package manager" \
         "$VCPM" doctor
     case_end
@@ -494,8 +396,7 @@ ex_doctor() {
 # docs/ides.md + docs/cli.md — "vcpm compdb writes
 # .build/compile_commands.json ... --link places a root-relative symlink."
 ex_compdb() {
-    run_case "compdb"
-    assert "init exits 0" "$VCPM" init --app
+    use_example compdb || return
     assert "build exits 0" "$VCPM" build
     assert_file "compile database in .build/" .build/compile_commands.json
     assert_contains_file "database names the sources" \
@@ -531,50 +432,7 @@ ex_version_help() {
 # verdicts. Every verdict the header records, the app must agree with —
 # the values are the platform's, the honesty is vcpm's.
 ex_probes() {
-    run_case "probes"
-    cat > vcpm.json <<'EOF'
-{
-  "name": "probe-demo",
-  "std": "c++20",
-  "probes": {
-    "header": "vcpm_config.h",
-    "checks": [
-      { "define": "HAVE_SYS_EPOLL_H", "hasHeader": "sys/epoll.h" },
-      { "define": "HAVE_MEMFD_CREATE", "hasSymbol": "memfd_create",
-        "headers": ["sys/mman.h"] },
-      { "define": "HAVE_AVX2", "compiles": "#include <immintrin.h>\nstatic int f(){ return 0; }" }
-    ]
-  },
-  "targets": {
-    "app": { "type": "app", "src": ["src/*.cpp"] }
-  },
-  "scripts": { "start": ".build/bin/app" }
-}
-EOF
-    mkdir -p src
-    cat > src/main.cpp <<'EOF'
-#include <cstdio>
-#include "vcpm_config.h"
-static const char* st(bool on) { return on ? "on" : "off"; }
-int main() {
-#ifdef HAVE_SYS_EPOLL_H
-    std::printf("HAVE_SYS_EPOLL_H:%s\n", st(true));
-#else
-    std::printf("HAVE_SYS_EPOLL_H:%s\n", st(false));
-#endif
-#ifdef HAVE_MEMFD_CREATE
-    std::printf("HAVE_MEMFD_CREATE:%s\n", st(true));
-#else
-    std::printf("HAVE_MEMFD_CREATE:%s\n", st(false));
-#endif
-#ifdef HAVE_AVX2
-    std::printf("HAVE_AVX2:%s\n", st(true));
-#else
-    std::printf("HAVE_AVX2:%s\n", st(false));
-#endif
-    return 0;
-}
-EOF
+    use_example probes || return
     assert "build exits 0" "$VCPM" build
     assert_file "the generated header exists" .build/generated/vcpm_config.h
     CHECKS=$((CHECKS + 1))
@@ -617,31 +475,11 @@ EOF
 # link obeys it: declared symbols ride the dynamic symbol table, the rest
 # are demoted to local visibility.
 ex_exports_shared() {
-    run_case "exports-shared"
+    use_example exports-shared || return
     if ! command -v nm >/dev/null 2>&1; then
         skip "exports-shared" "nm not on PATH"
         return
     fi
-    mkdir -p src
-    cat > vcpm.json <<'EOF'
-{
-  "name": "expdemo",
-  "std": "c++20",
-  "targets": {
-    "mylib": {
-      "type": "lib",
-      "linkage": "shared",
-      "src": ["src/api.cpp"],
-      "exports": ["api_init", "api_deinit"]
-    }
-  }
-}
-EOF
-    cat > src/api.cpp <<'EOF'
-extern "C" int api_helper(int x) { return x * 2; }
-extern "C" int api_init(void) { return api_helper(21); }
-extern "C" int api_deinit(void) { return 0; }
-EOF
     assert "build exits 0" "$VCPM" build
     assert_file "the shared lib exists" .build/bin/libmylib.so
     assert_file "the GNU version script exists" .build/exports/mylib.ver
@@ -663,27 +501,9 @@ EOF
 # docs/build-shapes.md — "Precompiled headers": the header is staged,
 # the .gch compiled beside it, and injected with -include — the source
 # uses what the pch provides without including it. Editing the header
-# rebuilds the target (freshness rides order-only).
+# rebuilds the target (freshness rides declared inputs).
 ex_pch() {
-    run_case "pch"
-    mkdir -p src
-    cat > vcpm.json <<'EOF'
-{
-  "name": "pchdemo",
-  "std": "c++20",
-  "targets": {
-    "app": { "type": "app", "src": ["src/*.cpp"], "pch": "std_pch.h" }
-  },
-  "scripts": { "start": ".build/bin/app" }
-}
-EOF
-    cat > std_pch.h <<'EOF'
-#pragma once
-#include <cstdio>
-EOF
-    cat > src/main.cpp <<'EOF'
-int main() { std::printf("pch ok\n"); return 0; }
-EOF
+    use_example pch || return
     assert "build exits 0" "$VCPM" build
     assert_file "the header is staged" .build/pch/app/std_pch.h
     assert_file "the .gch is compiled beside it" .build/pch/app/std_pch.h.gch
@@ -696,26 +516,7 @@ EOF
 # docs/build-shapes.md — "Unity builds": four sources with unity: 2
 # produce two objects instead of four, with the same semantics.
 ex_unity() {
-    run_case "unity"
-    mkdir -p src
-    cat > vcpm.json <<'EOF'
-{
-  "name": "unitydemo",
-  "std": "c++20",
-  "targets": {
-    "app": { "type": "app", "src": ["src/*.cpp"], "unity": 2 }
-  },
-  "scripts": { "start": ".build/bin/app" }
-}
-EOF
-    cat > src/main.cpp <<'EOF'
-#include <cstdio>
-int f1(); int f2(); int f3();
-int main() { std::printf("unity %d\n", f1() + f2() + f3()); return 0; }
-EOF
-    printf 'int f1() { return 1; }\n' > src/f1.cpp
-    printf 'int f2() { return 2; }\n' > src/f2.cpp
-    printf 'int f3() { return 3; }\n' > src/f3.cpp
+    use_example unity || return
     assert "build exits 0" "$VCPM" build
     CHECKS=$((CHECKS + 1))
     local objs
@@ -731,40 +532,11 @@ EOF
 # docs/build-shapes.md — "Assembly": .asm rides the NASM channel with
 # asmFlags and nasmFormat, and links into the app.
 ex_asm_nasm() {
-    run_case "asm-nasm"
+    use_example asm-nasm || return
     if ! command -v nasm >/dev/null 2>&1; then
         skip "asm-nasm" "nasm not on PATH"
         return
     fi
-    mkdir -p src
-    cat > vcpm.json <<'EOF'
-{
-  "name": "asmdemo",
-  "std": "c++20",
-  "targets": {
-    "app": {
-      "type": "app",
-      "src": ["src/*.cpp", "src/*.asm"],
-      "asmFlags": ["-Wa,--noexecstack"],
-      "nasmFormat": "elf64"
-    }
-  },
-  "scripts": { "start": ".build/bin/app" }
-}
-EOF
-    cat > src/add.asm <<'EOF'
-section .text
-global add_asm
-add_asm:
-    mov eax, edi
-    add eax, esi
-    ret
-EOF
-    cat > src/main.cpp <<'EOF'
-#include <cstdio>
-extern "C" int add_asm(int a, int b);
-int main() { std::printf("asm %d\n", add_asm(20, 22)); return 0; }
-EOF
     assert "build exits 0" "$VCPM" build
     assert_out "the NASM object links and runs" "asm 42" "$VCPM" run
     case_end
@@ -773,25 +545,7 @@ EOF
 # docs/build-shapes.md — "Target ordering": after names a declared
 # target; the build waits for it (order-only), and the codegen step runs.
 ex_target_ordering() {
-    run_case "target-ordering"
-    mkdir -p src
-    touch gen.in
-    cat > vcpm.json <<'EOF'
-{
-  "name": "orderdemo",
-  "std": "c++20",
-  "targets": {
-    "codegen": { "type": "custom", "cmd": "true", "inputs": ["gen.in"],
-                 "outputs": ["gen.out"] },
-    "app": { "type": "app", "src": ["src/*.cpp"], "after": ["codegen"] }
-  },
-  "scripts": { "start": ".build/bin/app" }
-}
-EOF
-    cat > src/main.cpp <<'EOF'
-#include <cstdio>
-int main() { std::printf("order ok\n"); return 0; }
-EOF
+    use_example target-ordering || return
     assert_out "the codegen step runs" "CUSTOM" "$VCPM" build
     assert_out "run works" "order ok" "$VCPM" run
     case_end
@@ -801,72 +555,229 @@ EOF
 # relocates the tree (.build/release/), translates to the toolchain's
 # flags, and profile + optimize together are rejected.
 ex_profiles() {
-    run_case "profiles"
-    mkdir -p src
-    cat > vcpm.json <<'EOF'
-{
-  "name": "profdemo",
-  "std": "c++20",
-  "profile": "release",
-  "targets": {
-    "app": { "type": "app", "src": ["src/*.cpp"] }
-  },
-  "scripts": { "start": ".build/release/bin/app" }
-}
-EOF
-    cat > src/main.cpp <<'EOF'
-#include <cstdio>
-int main() { std::printf("prof ok\n"); return 0; }
-EOF
+    use_example profiles || return
     assert "build exits 0" "$VCPM" build
     assert_file "the release tree holds the binary" .build/release/bin/app
     assert_contains_file "release rides -O3" .build/release/build.ninja "-O3"
     assert_contains_file "release rides -DNDEBUG" .build/release/build.ninja \
         "-DNDEBUG"
     assert_out "run works" "prof ok" "$VCPM" run
-    cat > both.json <<'EOF'
-{
-  "name": "both",
-  "std": "c++20",
-  "profile": "release",
-  "optimize": 2,
-  "targets": { "app": { "type": "app", "src": ["src/*.cpp"] } }
-}
-EOF
     assert_err "profile + optimize is rejected" "mutually exclusive" \
         "$VCPM" validate both.json
     case_end
 }
 
 # docs/build-shapes.md — "C++20 modules": interfaces compile, importers
-# ride order-only deps on them, and the app runs. The ladder's
+# ride declared deps on them, and the app runs. The ladder's
 # test_modern_cpp gates this channel per toolchain; this case proves the
 # guide's example end-to-end.
 ex_modules() {
-    run_case "modules"
-    mkdir -p src
-    cat > vcpm.json <<'EOF'
-{
-  "name": "moddemo",
-  "std": "c++20",
-  "targets": {
-    "app": { "type": "app", "src": ["src/main.cpp"],
-             "modules": ["src/foo.cppm"] }
-  },
-  "scripts": { "start": ".build/bin/app" }
-}
-EOF
-    cat > src/foo.cppm <<'EOF'
-export module foo;
-export int foo_answer() { return 42; }
-EOF
-    cat > src/main.cpp <<'EOF'
-#include <cstdio>
-import foo;
-int main() { std::printf("mod %d\n", foo_answer()); return 0; }
-EOF
+    use_example modules || return
     assert "build exits 0" "$VCPM" build
     assert_out "the module app runs" "mod 42" "$VCPM" run
+    case_end
+}
+
+# --- Phase 3: dependency channels (docs/dependencies.md) -------------------
+
+# docs/dependencies.md — "Path dependencies": a sibling project's lib
+# targets merge into the graph (ambient consumption); its apps and tests
+# are its own business and never land in the consumer's build.
+ex_path_dep() {
+    use_example path-dep || return
+    cd consumer
+    assert "build exits 0" "$VCPM" build
+    assert_file "the dep's lib merged into the build" .build/bin/libmymath.a
+    assert_nofile "the dep's app is its own business" .build/bin/mymath_tool
+    assert_out "the consumer runs against the merged lib" "path dep 42" \
+        "$VCPM" run
+    cd ..
+    case_end
+}
+
+# docs/dependencies.md — "Git dependencies": a repo URL pinned by tag
+# clones into .dependencies/vcpm/<name>/ and the lock records url + full
+# commit sha. A local path is a valid git URL — the channel proves
+# offline. The runner turns libproj/ into a tagged repo; the consumer's
+# manifest points at it relatively, no substitution needed.
+ex_git_dep() {
+    use_example git-dep || return
+    if ! command -v git >/dev/null 2>&1; then
+        skip "git-dep" "git not on PATH"
+        return
+    fi
+    (
+        cd libproj
+        git init -q .
+        git add -A
+        git -c user.name=vcpm-examples -c user.email=ex@example.com \
+            commit -qm v1
+        git tag v1
+    )
+    cd consumer
+    assert "install exits 0" "$VCPM" install
+    assert_file "the lock exists" vcpm.lock
+    assert_contains_file "the lock records the url" vcpm.lock "../libproj"
+    CHECKS=$((CHECKS + 1))
+    local rev
+    rev="$(grep -o '"rev": "[a-f0-9]*"' vcpm.lock | cut -d'"' -f4)"
+    if [ "${#rev}" -ne 40 ]; then
+        _fail "the lock records a full commit sha (got: $rev)" ""
+    fi
+    assert "build exits 0" "$VCPM" build
+    assert_out "the consumer runs against the cloned lib" "git 7" \
+        "$VCPM" run
+    cd ..
+    case_end
+}
+
+# docs/dependencies.md — "Prebuilt binaries": a tar.gz fetched over
+# file://, verified by SHA-256, consumed through include/lib subpaths.
+# A wrong digest fails naming both digests and deletes the tainted
+# archive. The fixture archive is compiled and packed at runtime (a
+# prebuilt .a is not byte-stable across toolchains), so the runner
+# substitutes the two tokens in the manifest: the absolute archive path
+# (file:// URLs must be absolute) and the archive's real digest.
+ex_prebuilt() {
+    use_example prebuilt || return
+    if ! command -v sha256sum >/dev/null 2>&1; then
+        skip "prebuilt" "sha256sum not on PATH"
+        return
+    fi
+    if ! command -v curl >/dev/null 2>&1; then
+        skip "prebuilt" "curl not on PATH"
+        return
+    fi
+    local fcxx=g++
+    command -v "$fcxx" >/dev/null 2>&1 || fcxx=clang++
+    if ! command -v "$fcxx" >/dev/null 2>&1 || ! command -v ar >/dev/null 2>&1; then
+        skip "prebuilt" "no C++ compiler or ar on PATH"
+        return
+    fi
+    "$fcxx" -c -o stage/lib/prebuilt.o stage/lib/src.c
+    ar rcs stage/lib/libprebuilt.a stage/lib/prebuilt.o
+    (cd stage && tar czf ../biglib-1.0.tar.gz include lib)
+    local digest
+    digest="$(sha256sum biglib-1.0.tar.gz | cut -d' ' -f1)"
+    sed -i "s|__PREBUILT_ARCHIVE__|$(pwd)/biglib-1.0.tar.gz|;
+            s|__PREBUILT_SHA256__|$digest|" consumer/vcpm.json
+    cd consumer
+    assert "install exits 0 (digest verified)" "$VCPM" install
+    assert_contains_file "the lock records the verified digest" vcpm.lock \
+        "$digest"
+    assert "build exits 0" "$VCPM" build
+    assert_out "the consumer runs against the prebuilt lib" "prebuilt 99" \
+        "$VCPM" run
+    # The mismatch lane: a wrong digest fails naming both, deletes the
+    # tainted archive, and changes nothing else.
+    cd ..
+    mkdir -p bad/src
+    sed "s|$digest|0000000000000000000000000000000000000000000000000000000000000000|" \
+        consumer/vcpm.json > bad/vcpm.json
+    cp consumer/src/main.cpp bad/src/main.cpp
+    cd bad
+    assert_err "a wrong digest fails honestly" "SHA-256 mismatch" \
+        "$VCPM" install
+    case_end
+}
+
+# docs/dependencies.md — "The lockfile": deterministic — the same
+# manifest produces a byte-identical lock across runs.
+ex_lockfile_deterministic() {
+    use_example lockfile-deterministic || return
+    if ! command -v git >/dev/null 2>&1; then
+        skip "lockfile-deterministic" "git not on PATH"
+        return
+    fi
+    (
+        cd libproj
+        git init -q .
+        git add -A
+        git -c user.name=vcpm-examples -c user.email=ex@example.com \
+            commit -qm v1
+    )
+    cd consumer
+    assert "first install exits 0" "$VCPM" install
+    cp vcpm.lock lock.first
+    rm vcpm.lock
+    assert "second install exits 0" "$VCPM" install
+    assert_same "the lock is byte-identical across runs" lock.first vcpm.lock
+    cd ..
+    case_end
+}
+
+# docs/dependencies.md — "Offline and vendored": --offline stops the git
+# lane; --vendor-dir consumes a pre-fetched copy in place; the two flags
+# are a pair (each alone fails and names the pairing).
+ex_offline_vendor() {
+    use_example offline-vendor || return
+    if ! command -v git >/dev/null 2>&1; then
+        skip "offline-vendor" "git not on PATH"
+        return
+    fi
+    (
+        cd libproj
+        git init -q .
+        git add -A
+        git -c user.name=vcpm-examples -c user.email=ex@example.com \
+            commit -qm v1
+    )
+    mkdir -p vendor
+    cp -r libproj vendor/vendlib
+    cd consumer
+    assert_err "offline without a vendor dir fails" "--offline forbids clones" \
+        "$VCPM" install --offline
+    assert_err "vendor dir without offline fails" "needs '--offline'" \
+        "$VCPM" install --vendor-dir ../vendor
+    assert "offline + vendor dir: build consumes in place" \
+        "$VCPM" build --offline --vendor-dir ../vendor
+    assert_out "the vendored lib links" "vendored 3" \
+        "$VCPM" run --offline --vendor-dir ../vendor
+    assert_nofile "no clone was made" .dependencies/vcpm
+    cd ..
+    case_end
+}
+
+# docs/dependencies.md — "Registry dependencies": a vcpm-git registry
+# composes url + package and rides the git channel unchanged. The runner
+# turns repos/libproj into a tagged repo; the registry url is relative.
+ex_registry_git() {
+    use_example registry-git || return
+    if ! command -v git >/dev/null 2>&1; then
+        skip "registry-git" "git not on PATH"
+        return
+    fi
+    (
+        cd repos/libproj
+        git init -q .
+        git add -A
+        git -c user.name=vcpm-examples -c user.email=ex@example.com \
+            commit -qm v1
+        git tag v1
+    )
+    cd consumer
+    assert "install exits 0" "$VCPM" install
+    assert "build exits 0" "$VCPM" build
+    assert_out "the consumer runs against the registry dep" "registry 11" \
+        "$VCPM" run
+    cd ..
+    case_end
+}
+
+# docs/dependencies.md — the CMake bridge: a directory with a
+# CMakeLists.txt but no vcpm.json is configured and built out-of-tree,
+# then consumed through its static archive.
+ex_path_dep_cmake() {
+    use_example path-dep-cmake || return
+    if ! command -v cmake >/dev/null 2>&1; then
+        skip "path-dep-cmake" "cmake not on PATH"
+        return
+    fi
+    cd consumer
+    assert "build exits 0 (the bridge builds out-of-tree)" "$VCPM" build
+    assert_out "the consumer runs against the CMake-built lib" "cmake 5" \
+        "$VCPM" run
+    cd ..
     case_end
 }
 
@@ -891,6 +802,13 @@ ex_asm_nasm
 ex_target_ordering
 ex_profiles
 ex_modules
+ex_path_dep
+ex_git_dep
+ex_prebuilt
+ex_lockfile_deterministic
+ex_offline_vendor
+ex_registry_git
+ex_path_dep_cmake
 
 printf '\n%d case(s) passed, %d failed, %d skipped (%d checks, %d failures)\n' \
     "$CASES_PASSED" "$CASES_FAILED" "$CASES_SKIPPED" "$CHECKS" "$FAILURES"

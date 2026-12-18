@@ -1,0 +1,27 @@
+{
+  "name": "hello",
+  "std": "c++20",
+  "warnings": true,
+  "targets": {
+    "hello": {
+      "type": "app",
+      "src": ["src/*.cpp"],
+      "deps": ["mathlib"]
+    },
+    "mathlib": {
+      "type": "lib",
+      "src": ["src/math/*.cpp"],
+      "publicIncludeDirs": ["include"]
+    },
+    "tests": {
+      "type": "test",
+      "src": ["tests/*.cpp"],
+      "deps": ["mathlib"]
+    }
+  },
+  "deps": { "fmt": "^10.0.0" },
+  "scripts": {
+    "start": ".build/bin/hello",
+    "test": ".build/bin/test_runner"
+  }
+}

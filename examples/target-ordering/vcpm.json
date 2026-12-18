@@ -1,0 +1,10 @@
+{
+  "name": "orderdemo",
+  "std": "c++20",
+  "targets": {
+    "codegen": { "type": "custom", "cmd": "true", "inputs": ["gen.in"],
+                 "outputs": ["gen.out"] },
+    "app": { "type": "app", "src": ["src/*.cpp"], "after": ["codegen"] }
+  },
+  "scripts": { "start": ".build/bin/app" }
+}

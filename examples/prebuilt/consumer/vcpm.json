@@ -1,0 +1,16 @@
+{
+  "name": "prebuiltconsumer",
+  "std": "c++20",
+  "deps": {
+    "biglib": {
+      "prebuilt": "file://__PREBUILT_ARCHIVE__",
+      "version": "1.0",
+      "sha256": "__PREBUILT_SHA256__",
+      "includeSubpath": "include",
+      "libSubpath": "lib",
+      "libsPosix": ["prebuilt"]
+    }
+  },
+  "targets": { "app": { "type": "app", "src": ["src/main.cpp"] } },
+  "scripts": { "start": ".build/bin/app" }
+}

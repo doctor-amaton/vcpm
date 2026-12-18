@@ -1,0 +1,7 @@
+{
+  "name": "both",
+  "std": "c++20",
+  "profile": "release",
+  "optimize": 2,
+  "targets": { "app": { "type": "app", "src": ["src/*.cpp"] } }
+}

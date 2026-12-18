@@ -1,0 +1,12 @@
+{
+  "name": "regconsumer",
+  "std": "c++20",
+  "registries": {
+    "corp-git": { "kind": "vcpm-git", "url": "../repos" }
+  },
+  "deps": {
+    "reglib": { "registry": "corp-git", "package": "libproj", "tag": "v1" }
+  },
+  "targets": { "app": { "type": "app", "src": ["src/main.cpp"] } },
+  "scripts": { "start": ".build/bin/app" }
+}

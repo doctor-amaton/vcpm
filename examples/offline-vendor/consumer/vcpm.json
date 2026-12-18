@@ -1,0 +1,7 @@
+{
+  "name": "vendconsumer",
+  "std": "c++20",
+  "deps": { "vendlib": { "git": "../libproj" } },
+  "targets": { "app": { "type": "app", "src": ["src/main.cpp"] } },
+  "scripts": { "start": ".build/bin/app" }
+}

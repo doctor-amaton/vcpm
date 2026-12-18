@@ -1,0 +1,7 @@
+{
+  "name": "locklib",
+  "std": "c++20",
+  "targets": {
+    "locklib": { "type": "lib", "src": ["src/lib.cpp"] }
+  }
+}

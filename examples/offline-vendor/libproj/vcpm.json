@@ -1,0 +1,7 @@
+{
+  "name": "vendlib",
+  "std": "c++20",
+  "targets": {
+    "vendlib": { "type": "lib", "src": ["src/lib.cpp"] }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "reglib",
+  "std": "c++20",
+  "targets": {
+    "reglib": {
+      "type": "lib",
+      "src": ["src/lib.cpp"],
+      "publicIncludeDirs": ["include"]
+    }
+  }
+}

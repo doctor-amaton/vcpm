@@ -1,0 +1,12 @@
+{
+  "name": "mymath",
+  "std": "c++20",
+  "targets": {
+    "mymath": {
+      "type": "lib",
+      "src": ["src/math.cpp"],
+      "publicIncludeDirs": ["include"]
+    },
+    "mymath_tool": { "type": "app", "src": ["src/tool.cpp"] }
+  }
+}

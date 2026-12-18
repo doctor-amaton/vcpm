@@ -1,0 +1,11 @@
+{
+  "name": "shaders",
+  "targets": {
+    "shaders": {
+      "type": "custom",
+      "cmd": "glslangValidator -V {{in}} -o {{out}}",
+      "inputs": ["shaders/*.vert", "shaders/*.frag"],
+      "outputs": ["generated/{{stem}}.spv"]
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "gitconsumer",
+  "std": "c++20",
+  "deps": { "gitlib": { "git": "../libproj", "tag": "v1" } },
+  "targets": { "app": { "type": "app", "src": ["src/main.cpp"] } },
+  "scripts": { "start": ".build/bin/app" }
+}

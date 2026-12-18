@@ -1,0 +1,12 @@
+{
+  "name": "expdemo",
+  "std": "c++20",
+  "targets": {
+    "mylib": {
+      "type": "lib",
+      "linkage": "shared",
+      "src": ["src/api.cpp"],
+      "exports": ["api_init", "api_deinit"]
+    }
+  }
+}

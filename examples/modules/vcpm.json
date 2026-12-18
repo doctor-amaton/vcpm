@@ -1,0 +1,9 @@
+{
+  "name": "moddemo",
+  "std": "c++20",
+  "targets": {
+    "app": { "type": "app", "src": ["src/main.cpp"],
+             "modules": ["src/foo.cppm"] }
+  },
+  "scripts": { "start": ".build/bin/app" }
+}

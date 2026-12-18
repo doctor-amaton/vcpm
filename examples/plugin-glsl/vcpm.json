@@ -1,0 +1,11 @@
+{
+  "name": "plugdemo",
+  "plugins": ["glsl"],
+  "targets": {
+    "shaders": {
+      "type": "glsl",
+      "src": ["shaders/tri.vert", "shaders/ui.frag"],
+      "outDir": ".build/shaders"
+    }
+  }
+}

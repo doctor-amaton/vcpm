@@ -1,0 +1,14 @@
+{
+  "name": "app",
+  "std": "c++20",
+  "warnings": true,
+  "targets": {
+    "app": { "type": "app", "src": ["src/*.cpp"] },
+    "tests": { "type": "test", "src": ["tests/*.cpp"] }
+  },
+  "scripts": {
+    "start": ".build/bin/app",
+    "test": ".build/bin/test_smoke",
+    "greet": "echo hello-from-greet"
+  }
+}

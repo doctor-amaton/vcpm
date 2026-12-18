@@ -1,0 +1,11 @@
+{
+  "name": "gitlib",
+  "std": "c++20",
+  "targets": {
+    "gitlib": {
+      "type": "lib",
+      "src": ["src/lib.cpp"],
+      "publicIncludeDirs": ["include"]
+    }
+  }
+}

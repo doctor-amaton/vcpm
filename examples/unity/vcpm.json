@@ -1,0 +1,8 @@
+{
+  "name": "unitydemo",
+  "std": "c++20",
+  "targets": {
+    "app": { "type": "app", "src": ["src/*.cpp"], "unity": 2 }
+  },
+  "scripts": { "start": ".build/bin/app" }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "profdemo",
+  "std": "c++20",
+  "profile": "release",
+  "targets": {
+    "app": { "type": "app", "src": ["src/*.cpp"] }
+  },
+  "scripts": { "start": ".build/release/bin/app" }
+}
