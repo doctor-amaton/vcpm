@@ -667,7 +667,7 @@ static void test_install_prebuilt_extract_tar_zst() {
 }
 
 // ---------------------------------------------------------------------------
-// THE GRAPH WIRING — the extraction root feeds the V15 SDK flag lane.
+// THE GRAPH WIRING — the extraction root feeds the SDK flag lane.
 //
 //  10. END-TO-END — install (fetch+verify+extract) -> build -> the app RUNS:
 //      -I/-L/-l ride the edges, the archive's answer (42) reaches the
@@ -719,7 +719,7 @@ static const char* k_app_src =
     "#include <cstdio>\n"
     "int main() { std::printf(\"%d\\n\", skia_answer()); }\n";
 
-// The V15-R4 block oracle, verbatim idiom: a block = a "build ..." line
+// The block oracle, verbatim idiom: a block = a "build ..." line
 // plus its indented variable lines.
 static std::vector<std::string> ninja_blocks(const std::string& path) {
     std::ifstream in(path);

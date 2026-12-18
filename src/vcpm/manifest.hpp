@@ -149,7 +149,7 @@ struct target {
     // structurally inert unless linkage is shared (no solink edge exists).
     // app/test/custom die at parse: no dynamic symbol table to steer.
     std::vector<std::string> exports;
-    // V4 custom channels (custom-only; enforced at parse time):
+    // Custom channels (custom-only; enforced at parse time):
     std::string cmd;                           // command template: {{in}}/{{out}}/{{stem}}
     std::vector<std::string> inputs;             // globs or literal paths, project-root relative
     std::vector<std::string> outputs;            // concrete paths or {{stem}} templates
@@ -231,7 +231,7 @@ struct dep_spec {
     // {{version}}; sha256 is a single digest (string) or a per-platform map
     // (object) — MANDATORY unless insecureAllowUnverified opts out. The
     // layout fields (includeSubpath/libSubpath/libsPosix/libsWindows/
-    // stripComponents) feed the V15 SDK flag lane; envOverride lets a local
+    // stripComponents) feed the SDK flag lane; envOverride lets a local
     // build bypass the download entirely.
     std::string prebuilt_url;
     std::string prebuilt_version;
@@ -279,7 +279,7 @@ struct registry_decl {
 // (the Commander's ruling, 2026-12-15: Option 1 AS DRAWN). A dep value
 // "sdk" is a REFERENCE: the dep name IS the sdks key. The independent
 // block exists so when-instances can selectively bind a given SDK — the
-// V14-R6 when-block deps fold makes that composition free. Members are
+// When-block deps fold makes that composition free. Members are
 // all optional; each earns its wire name from a failing test as it lands
 // (the sprawl law): this rung pins env/includeSubpath/libSubpath/libsPosix.
 // CAMELCASE LAW governs the wire (include_subpath et al. die as unknown
@@ -380,7 +380,7 @@ struct model {
     // (the semver convention for "no version yet").
     std::string version;
     // The project's OWN SPDX license expression, optional. Emitted
-    // into the V15 .pc file and the SBOM root component metadata. Empty =
+    // into the .pc file and the SBOM root component metadata. Empty =
     // undeclared. (The full SPDX grammar is the evidence-extractor's concern;
     // at this rung the wire shape is just a string.)
     std::string license;
@@ -449,7 +449,7 @@ struct model {
     // The optional install block — the shipping manifest within the
     // manifest. Closed shape {targets, assets}; ABSENT means nothing declared,
     // and a bare `vcpm install` keeps its deps-only contract (the V3/V5/V6/
-    // V10 suites prove it — staging fires only on explicit intent). Every
+    // Suites prove it — staging fires only on explicit intent). Every
     // listed target name is checked at parse time to be a declared app|lib
     // target: tests don't ship, ghosts don't exist.
     bool has_install = false;
@@ -1153,7 +1153,7 @@ inline validation_result validate(std::string_view text, std::string_view origin
 
     // deps: optional object of dep values (external, vcpkg — V3/V5).
     // A dep value is EITHER a string (version spec; the pkg-config channel,
-    // V3 law) OR an object { "libs": [name, ...] } — the no-pkg-config
+    // Law) OR an object { "libs": [name, ...] } — the no-pkg-config
     // channel for deps that ship no .pc anywhere (yoga is the evidence).
     // Raw flags never leak: libs entries are bare names; the resolver owns
     // the -l prefix.
@@ -1188,7 +1188,7 @@ inline validation_result validate(std::string_view text, std::string_view origin
                     // The prebuilt-only fields live in the PREBUILT
                     // DIALECT — recognized ONLY when this dep object carries
                     // "prebuilt". Elsewhere they die as unknown fields: the
-                    // closed-schema law doing the work, and the V1 YAGNI pin
+                    // closed-schema law doing the work, and the YAGNI pin
                     // intact ({"libs":[...],"version":...} stays unknown-field
                     // — a field nothing demands in THIS dialect does not
                     // exist in it).
@@ -1612,7 +1612,7 @@ inline validation_result validate(std::string_view text, std::string_view origin
 
     // A dep naming a registry must find it DECLARED. This check runs
     // after both walks, so declaration order in the document is irrelevant.
-    // V13-R3 extends the same post-walk sweep with the two forwarding laws:
+    // Extends the same post-walk sweep with the two forwarding laws:
     // a registry dep MUST name a package (an address with no destination is
     // dead), and tag/rev is GIT's domain — on a vcpkg-kind registry dep it
     // dies HERE (the vcpkg channel pins VERSIONS, not commits; a silent
@@ -1652,7 +1652,7 @@ inline validation_result validate(std::string_view text, std::string_view origin
         }
     }
 
-    // V13-R3 RENAME LAW: a vcpkg-kind registry dep's KEY becomes the
+    // RENAME LAW: a vcpkg-kind registry dep's KEY becomes the
     // package name — the wire carries the package, never the manifest's
     // local alias ("mydep" dies; "fakelib" rides). Renaming at parse time
     // keeps the model, the lock and the wire in ONE truth. Two keys
@@ -2079,7 +2079,7 @@ inline validation_result validate(std::string_view text, std::string_view origin
                     }
                 }
 
-                // V4 custom channels: cmd (string), inputs/outputs (string
+                // Custom channels: cmd (string), inputs/outputs (string
                 // arrays). Shapes are checked here; type-appropriateness and the
                 // custom law are enforced just below. Built-in types only — a
                 // plugin target's cmd/inputs/outputs are config passthrough.
@@ -2218,7 +2218,7 @@ inline validation_result validate(std::string_view text, std::string_view origin
                     }
                 }
 
-                // V4 type-appropriateness: cmd/inputs/outputs are custom channels;
+                // Type-appropriateness: cmd/inputs/outputs are custom channels;
                 // the compile channels mean nothing on a custom target. Both
                 // directions die at parse time — schema-driven, not a ninja
                 // mystery. Built-in types only: a plugin target's fields are the
@@ -2304,7 +2304,7 @@ inline validation_result validate(std::string_view text, std::string_view origin
                 }
             }
 
-            // V4 cross-target law: every `after` entry must name a declared
+            // Cross-target law: every `after` entry must name a declared
             // target. Ghost names die like ghost deps — recover, report all.
             for (auto& tgt : vr.manifest.targets) {
                 for (const auto& a : tgt.after) {

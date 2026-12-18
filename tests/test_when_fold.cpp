@@ -7,7 +7,7 @@
 // at the right time or in the right coordinates: the generate-time fold
 // ran after the merge, so the folded src patterns rode in DEP coordinates
 // (the root's glob could never find them — the RED's own death named it).
-// V21-R2 folds the dep's blocks AT MERGE TIME, under the root's platform
+// Folds the dep's blocks AT MERGE TIME, under the root's platform
 // identity, through ONE law (merge_when_blocks) — the folded src then
 // rides law 1's coordinate rewrite like any other, and the block is
 // CONSUMED (the generate-time root fold must not fold it twice).

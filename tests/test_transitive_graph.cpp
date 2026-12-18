@@ -1,7 +1,7 @@
 // tests/test_transitive_graph.cpp — the transitive graph.
 //
 // THE LAW THIS SUITE PINS (the Commander's drawn spec, scope block 1+2):
-// V13 scoped git/registry resolution to ROOT-LEVEL deps only — nested
+// Scoped git/registry resolution to ROOT-LEVEL deps only — nested
 // git/registry deps inside external vcpm.json files died "not yet
 // resolvable". V21 walks the graph at ARBITRARY DEPTH:
 //
@@ -28,7 +28,7 @@
 //      comes FIRST: a cycle is a cycle wherever it is born.)
 //
 // The fixtures are LOCAL git repos (file:// transport — no network, the
-// V13 idiom). Magic numbers are evidence: every literal is a claim.
+// Idiom). Magic numbers are evidence: every literal is a claim.
 
 #include "harness.hpp"
 

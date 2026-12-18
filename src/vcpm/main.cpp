@@ -495,7 +495,7 @@ std::string resolve_spec_against_db(const std::string& spec,
 // install channel and rides the pkg-config channel only; features ride vcpkg's
 // own object form; libs-form deps enter as bare names.
 //
-// V13-R3 WIRE LAW — every string dep rides BARE. The `name@spec` form is
+// WIRE LAW — every string dep rides BARE. The `name@spec` form is
 // dead (probed 2026-12-14: vcpkg 2026-11-30 rejects it outright as "not a
 // valid package name"). An EXPLICIT spec resolves against the registry's
 // version DB and pins via `overrides` + `builtin-baseline` — the only wire
@@ -573,7 +573,7 @@ bool write_generated_vcpkg_manifest(
                 }
             }
         }
-        dep_arr.push_back(kv.first); // V13-R3 wire law: BARE, always
+        dep_arr.push_back(kv.first); // Wire law: BARE, always
     }
     gen["dependencies"] = dep_arr;
     if (!overrides.empty()) {

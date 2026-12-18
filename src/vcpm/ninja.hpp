@@ -335,7 +335,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
     // name → concrete output paths. The order-only source of truth for `after`
     // and the membership source for `build all`.
     std::map<std::string, std::vector<std::string>> target_outputs;
-    // V7 collision law: output path → claimant target names. Per-file test
+    // Collision law: output path → claimant target names. Per-file test
     // expansion can put two claims on one binary (two sources sharing a stem,
     // or an expanded stem colliding with a target-named binary). Two claims is
     // a generation-time error, not a ninja mystery.
@@ -450,7 +450,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         }
         if (tgt.src.empty())
             errs.push_back("target \"" + tgt.name + "\" declares no sources");
-        // V2 law: only app/test targets consume libs. A lib listing deps is an
+        // Law: only app/test targets consume libs. A lib listing deps is an
         // honest error, not a silent no-op.
         if (tgt.type == "lib" && !tgt.deps.empty())
             errs.push_back("target \"" + tgt.name +
@@ -505,7 +505,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         std::sort(p.modules.begin(), p.modules.end());
         p.modules.erase(std::unique(p.modules.begin(), p.modules.end()),
                         p.modules.end());
-        // V7 law: test-suite glob discovery. A "test" target whose src carries
+        // Law: test-suite glob discovery. A "test" target whose src carries
         // glob magic in ANY entry expands PER FILE: every matched source becomes
         // its own standalone binary named after the file stem, inheriting the
         // target's deps/includeDirs/std/warnings/optimize/after. Adding a test
@@ -545,7 +545,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         if (tgt.type == "test") r.test_outputs.push_back(p.output);
         plans.push_back(std::move(p));
     }
-    // V7 collision law: two sources claiming one output binary die here, with
+    // Collision law: two sources claiming one output binary die here, with
     // the output path named — not as a ninja "multiple output" mystery.
     for (const auto& kv : output_claimants) {
         if (kv.second.size() < 2) continue;
@@ -560,7 +560,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         errs.push_back("output \"" + kv.first +
                        "\" is claimed more than once (targets " + quoted + ")");
     }
-    // V8 law 4: the rule namespace is SHARED. Cross-plan dedup/conflict dies
+    // Law 4: the rule namespace is SHARED. Cross-plan dedup/conflict dies
     // here, at generation time — a conflicting duplicate is a diagnostic, not
     // a ninja mystery.
     std::vector<plugins::plugin_rule> merged_rules;
@@ -830,7 +830,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
     }
 
     // --- per-target edges ----------------------------------------------------
-    // V12-R2 RPATH translation (semantics in, flags out): when the install
+    // RPATH translation (semantics in, flags out): when the install
     // block declares a shared lib target, staged apps live in bin/ beside
     // lib/ — so every app that links a shared dep earns a second rpath,
     // $ORIGIN/../lib, ON TOP of the build-tree's $ORIGIN. No install block
@@ -1217,11 +1217,11 @@ inline result emit(const manifest::model& m, const toolchain& tc,
             //
             // THE EXPORT MAP — a shared lib's declared allowlist
             // rides the solink edge as BOTH a link flag and an order-only
-            // dep (the V17-R2 .gch law: ordering without $in pollution —
+            // dep (the .gch law: ordering without $in pollution —
             // ninja treats every $in token as a file the command receives;
             // the map is a flag's argument, not an input). The map FILE
             // itself is written at generation time (main.cpp's content-diff
-            // writer — unchanged bytes never touch mtime, the V15-R1 0ms
+            // writer — unchanged bytes never touch mtime, the 0ms
             // law); the edge wires the path. A static lib never reaches
             // this branch (the ar edge above has no solink — structural
             // exclusion, not policed).

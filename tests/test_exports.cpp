@@ -23,9 +23,9 @@
 //   3. THE GRAPH + CONTENT-DIFF ORACLE — a shared lib with exports emits
 //      <build_dir>/exports/<target>.ver (sorted global: entries +
 //      local: *;), wires -Wl,--version-script,... onto the solink ldflags
-//      AND an order-only dep on the solink edge (the V17-R2 .gch law:
+//      AND an order-only dep on the solink edge (the .gch law:
 //      ordering without $in pollution), and preserves the .ver mtime
-//      across a no-op rebuild (the V15-R1 0ms law: unchanged bytes never
+//      across a no-op rebuild (the 0ms law: unchanged bytes never
 //      touch mtime).
 //   4. THE DYNAMIC SYMBOL ORACLE — the .so's nm -D --defined-only lists
 //      the declared symbol and NEITHER an undeclared global helper NOR a
@@ -233,7 +233,7 @@ static void test_shared_graph_and_content_diff() {
     CHECK_MSG(contains(ninja_text, "-Wl,--version-script,.build/exports/shlib.ver"),
               "the solink edge must carry -Wl,--version-script,<path>, got:\n" + ninja_text);
     // order-only: the .ver rides "||" on the solink build line, NOT $in
-    // (the V17-R2 .gch law: ordering without input pollution)
+    // (the .gch law: ordering without input pollution)
     CHECK_MSG(contains(ninja_text, "|| .build/exports/shlib.ver"),
               "the solink edge must order-only depend on the .ver");
 

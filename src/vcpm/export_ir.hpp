@@ -1,7 +1,7 @@
 // src/vcpm/export_ir.hpp — THE CANONICAL EXPORT IR.
 //
 // `vcpm export <ide> --out <dir>` lowers the RESOLVED graph (V13 merges,
-// V14 when-fold, the platform identity — the same pipeline `build` rides,
+// When-fold, the platform identity — the same pipeline `build` rides,
 // via main.cpp's generate_project) into a deterministic JSON document at
 // <dir>/export-ir.json. The IR is the contract: the template engine
 // (a later rung) renders native IDE bundles from it with ZERO recursion —

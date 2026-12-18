@@ -109,7 +109,7 @@ static vcpm::ninja::toolchain gcc_toolchain() {
 // fixtures
 // ---------------------------------------------------------------------------
 
-// The V7 fixture manifest: a static lib, a GLOB test target (the star of the
+// The fixture manifest: a static lib, a GLOB test target (the star of the
 // show), a LITERAL test target (the asymmetry pin), and an app. Layout:
 //   src/mathlib/{add.hpp,add.cpp}   publicIncludeDirs: src/mathlib
 //   tests/test_alpha.cpp            includes add.hpp -> proves -I propagation

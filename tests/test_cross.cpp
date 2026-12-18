@@ -600,7 +600,7 @@ int main() {
         CHECK_EQ(r.code, 0);
         CHECK_MSG(!contains(r.out, "windows.h"),
                   "the other-triple bomb never reached the compiler");
-        // V14-R3 law: with the axis live the WHOLE tree lives under
+        // Law: with the axis live the WHOLE tree lives under
         // .build/<triple>/ — the native path is never born.
         const auto b = run("cd '" + root +
                            "' && .build/fake-console-triple/bin/app");
@@ -1179,7 +1179,7 @@ exec "$@"
 //     target platform identity. FIRST-WINS (merge_path_deps's law), vcpkg-
 //     channel form. Install must SEE the merged dep (the generated wire names
 //     it); a non-matching block's deps never enter; the build resolves the
-//     merged dep through real pkg-config. The V3 fabrication is the oracle.
+//     merged dep through real pkg-config. The fabrication is the oracle.
 // ---------------------------------------------------------------------------
 
 static void test_when_dep_merge() {
@@ -1325,7 +1325,7 @@ exit 0
     std::filesystem::remove_all(shim_dir);
 }
 
-// V14-R7 section 12: the systemLibs merge channel.
+// Section 12: the systemLibs merge channel.
 static void test_when_syslibs_merge() {
     const std::string root = "/tmp/vcpm-v14-r7";
     const std::string fakelib_dir = root + "/fake-lib";

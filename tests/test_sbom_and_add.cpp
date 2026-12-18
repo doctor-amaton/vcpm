@@ -213,7 +213,7 @@ static void test_license_policy_schema() {
               "number \"licensePolicy\" must die naming the field");
 
     // THE CLOSED MEMBER SET: an unknown member dies naming the offender (the
-    // V22-R6 exports precedent — the schema refuses to launder the unknown).
+    // Exports precedent — the schema refuses to launder the unknown).
     CHECK_MSG(dies_naming_field(
                   R"JSON({"name":"f","licensePolicy":{"copyleft":true},"targets":{"t":{"type":"app","src":["x.cpp"]}}})JSON",
                   "copyleft"),

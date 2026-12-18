@@ -489,7 +489,7 @@ static void test_git_only_install_never_touches_vcpkg() {
 }
 
 static void test_registry_kind_resolves_via_composed_url() {
-    // V13-R3 rewrote the old refusal law: a vcpm-git-kind registry dep is
+    // Rewrote the old refusal law: a vcpm-git-kind registry dep is
     // forwarded, NOT refused. The wire url composes base + "/" + package
     // name (trailing slashes stripped); the dep is rewritten IN PLACE to git
     // kind, so laws 1–5 apply unchanged. The lock's evidence key is the

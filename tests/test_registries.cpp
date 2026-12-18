@@ -572,7 +572,7 @@ static void test_two_registry_deps_same_package_dies() {
 }
 
 static void test_nested_registry_refusal_stays() {
-    // V21 supersedes V13's scope law: a registry-kind dep nested in a path
+    // Supersedes V13's scope law: a registry-kind dep nested in a path
     // dep's own manifest now RESOLVES through the ROOT's registry table
     // (pinned in test_transitive_graph). What STAYS: registries are a
     // ROOT-LEVEL jurisdiction — this fixture's dep declares its own

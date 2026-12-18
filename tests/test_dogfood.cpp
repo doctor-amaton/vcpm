@@ -654,7 +654,7 @@ static void test_e2e_libs_form_only_poison_proof() {
 }
 
 static void test_e2e_libs_form_respects_guards() {
-    // The V3 guards apply to the new form: pre-install is an honest pointer,
+    // The guards apply to the new form: pre-install is an honest pointer,
     // multiple triplets is an honest error, never a guess.
     const std::string shim = g_tmp + "/shim-guards";
     make_shim(shim);

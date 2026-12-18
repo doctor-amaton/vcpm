@@ -105,7 +105,7 @@ static int count_occurrences(const std::string& hay, const std::string& needle) 
 // fixtures
 // ---------------------------------------------------------------------------
 
-// The V2 fixture manifest: a static lib consumed by an app and a test.
+// The fixture manifest: a static lib consumed by an app and a test.
 // Layout (exact, load-bearing):
 //   src/mathlib/{add.hpp,add.cpp,mul.hpp,mul.cpp}
 //   app/main.cpp            includes "add.hpp" (proves publicIncludeDirs)
@@ -544,7 +544,7 @@ static void test_emit_zero_match_glob_is_an_error() {
 }
 
 static void test_emit_lib_with_deps_is_rejected() {
-    // V2 semantics: only app/test targets consume libs. A lib listing deps is
+    // Semantics: only app/test targets consume libs. A lib listing deps is
     // an honest error, not a silent no-op.
     std::string root = g_tmp + "/libdeps";
     make_fixture(root, k_manifest_static);

@@ -609,7 +609,7 @@ static void test_explicit_specs_resolve_against_version_db() {
 }
 
 static void test_explicit_specs_degrade_without_registry() {
-    // The V10 law, extended to explicit specs: no probeable registry ->
+    // The law, extended to explicit specs: no probeable registry ->
     // nothing to resolve against -> honest degradation to bare names, exit
     // 0, a note. Pinning is a payoff, not a footgun.
     std::string root = g_tmp + "/explicit-degrade";

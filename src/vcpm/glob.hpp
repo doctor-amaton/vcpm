@@ -64,7 +64,7 @@ inline std::vector<std::string> glob_expand(const fs::path& root,
                 }
             }
         } else if (segments[si] == "**") {
-            // V12 globstar (the law): a segment that is EXACTLY `**` spans
+            // Globstar (the law): a segment that is EXACTLY `**` spans
             // zero or more directory levels — the bash-globstar / git / npm
             // convention. A lone `*` still eats exactly one level
             // (FNM_PATHNAME); `**` exists precisely to eat the slashes.
