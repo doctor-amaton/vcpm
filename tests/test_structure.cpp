@@ -1,12 +1,10 @@
 // tests/test_structure.cpp — the structural gate.
 //
-// main.cpp is the CLI's monolith, and the goal is to shrink it as code moves
-// out into modules. This suite pins the ratchet: main.cpp must stay at or
-// under the line budget, and the budget only ever moves DOWN — when the
-// monolith shrinks, the budget is re-pinned to the new actual count,
-// tightening the ratchet. Any change that grows the monolith past the budget
-// fails here. The 1500-line mark — the fully-modularized-CLI target — is
-// behind us; the ratchet keeps tightening.
+// main.cpp is the CLI's dispatch shell — every command organ lives in its
+// own translation unit. This suite pins the ratchet: main.cpp must stay
+// at or under the line budget, and the budget only ever moves DOWN —
+// when the shell shrinks, the budget is re-pinned to the new actual
+// count. Any change that grows the shell past the budget fails here.
 //
 // The second check is manifest hygiene: every literal src entry in
 // vcpm.json must exist on disk. A renamed or deleted source that the

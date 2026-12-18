@@ -21,11 +21,11 @@ PREFIX ?= /usr/local
 
 all: $(BUILD)/vcpm $(BUILD)/vcpm-plugin-glsl $(BUILD)/test_manifest $(BUILD)/test_ninja $(BUILD)/test_install $(BUILD)/test_custom $(BUILD)/test_dogfood $(BUILD)/test_sysdeps $(BUILD)/test_globs $(BUILD)/test_plugins $(BUILD)/test_glsl_plugin $(BUILD)/test_plugin_sysdeps $(BUILD)/test_selfhost $(BUILD)/test_dist $(BUILD)/test_lockfile $(BUILD)/test_compdb $(BUILD)/test_prefix_install $(BUILD)/test_uninstall $(BUILD)/test_registries $(BUILD)/test_path_deps $(BUILD)/test_git_deps $(BUILD)/test_cross $(BUILD)/test_library_interop $(BUILD)/test_distro_packaging $(BUILD)/test_modern_cpp $(BUILD)/test_adoption $(BUILD)/test_assembly $(BUILD)/test_export $(BUILD)/test_transitive_graph $(BUILD)/test_when_fold $(BUILD)/test_topological $(BUILD)/test_lockfile_v2 $(BUILD)/test_env $(BUILD)/test_cchannel $(BUILD)/test_optchannel $(BUILD)/test_exports $(BUILD)/test_sbom_and_add $(BUILD)/test_evidence $(BUILD)/test_sbom $(BUILD)/test_config $(BUILD)/test_cli $(BUILD)/test_prebuilt $(BUILD)/test_favorite_color $(BUILD)/test_structure
 
-# The CLI is several translation units: main.cpp (dispatch + the organs not
-# yet extracted) links with the extracted organs (cli_util, resolution,
-# install, build, export, package, init, run, test, doctor, usage,
-# config_cli, compdb_cli, validate, license_gate, sbom_cli, mutators).
-# Each .cpp compiles to an object; the link is one command.
+# The CLI is several translation units: main.cpp (the dispatch shell)
+# links with the organs (cli_util, resolution, install, build, export,
+# package, init, run, test, doctor, usage, config_cli, compdb_cli,
+# validate, license_gate, sbom_cli, mutators). Each .cpp compiles to an
+# object; the link is one command.
 # HEADERS is the coarse dependency — a header change rebuilds every object
 # (the bootstrap build stays dependency-free by design).
 CLI_OBJS := $(BUILD)/main.o $(BUILD)/cli_util.o $(BUILD)/resolution.o \
