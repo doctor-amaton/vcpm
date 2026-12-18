@@ -133,6 +133,7 @@ static void test_configure_probes() {
       { "define": "HAVE_SYS_EPOLL_H", "hasHeader": "sys/epoll.h" },
       { "define": "HAVE_NO_SUCH_HEADER_V15", "hasHeader": "no/such/header_v15.h" },
       { "define": "HAVE_MEMFD_CREATE", "hasSymbol": "memfd_create", "headers": ["sys/mman.h"] },
+      { "define": "HAVE_GETPID_V15", "hasSymbol": "getpid", "headers": ["unistd.h"] },
       { "define": "HAVE_AVX2", "compiles": "#include <immintrin.h>\nstatic int probe_v15_avx2(){ return 0; }" }
     ]
   },
@@ -160,6 +161,11 @@ int main() {
 #else
     std::printf("memfd:%s\n", st(false));
 #endif
+#ifdef HAVE_GETPID_V15
+    std::printf("getpid:%s\n", st(true));
+#else
+    std::printf("getpid:%s\n", st(false));
+#endif
 #ifdef HAVE_AVX2
     std::printf("avx2:%s\n", st(true));
 #else
@@ -175,16 +181,27 @@ int main() {
     const auto b1 = run("cd '" + root + "' && '" + g_vcpm + "' build");
     CHECK_MSG(b1.code == 0, "the probe build succeeds — got: " + trim(b1.out));
     const auto r1 = run("'" + root + "/.build/bin/app'");
+    const std::string hdr = read_file(root + "/.build/generated/vcpm_config.h");
     CHECK_MSG(r1.code == 0 && contains(r1.out, "epoll:on"),
               "the measured macro rides the app — got: " + trim(r1.out));
     CHECK_MSG(contains(r1.out, "missing:off"),
               "the nonexistent header measures off — got: " + trim(r1.out));
+    // getpid: declared by unistd.h on every POSIX system and linked by
+    // every libc — the verdict is deterministic, so pin it directly. A
+    // hasSymbol probe whose preincluded header ALREADY declares the symbol
+    // must not die on the declaration collision: the symbol links, so the
+    // measurement is on. (The collision class: glibc's sys/mman.h declares
+    // memfd_create; a self-declared extern "C" twin conflicts with it.)
+    CHECK_MSG(contains(r1.out, "getpid:on"),
+              "a symbol declared by its preincluded header measures on — got: " +
+                  trim(r1.out));
+    CHECK_MSG(contains(hdr, "#define HAVE_GETPID_V15 1"),
+              "the header records the getpid verdict — got: " + trim(hdr));
 
     // 2. THE HEADER: deterministic #define/#undef lines at the generated
     //    path (native: .build/generated/, the build_dir law), and the
     //    compile-DB law extends: the generated dir rides the compile DB's
     //    include path.
-    const std::string hdr = read_file(root + "/.build/generated/vcpm_config.h");
     CHECK_MSG(!hdr.empty(), "the generated header exists");
     CHECK_MSG(contains(hdr, "#define HAVE_SYS_EPOLL_H 1") &&
                   contains(hdr, "/* #undef HAVE_NO_SUCH_HEADER_V15 */"),

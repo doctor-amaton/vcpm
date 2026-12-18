@@ -151,6 +151,19 @@ bool birth_compile_db(const std::string& root_s, size_t& entries) {
 // cannot be elided, and the linker resolves by NAME, so the verdict is honest
 // for function and data symbols alike.
 //
+// Two routes, because a preincluded header may ALREADY declare the symbol
+// (glibc's sys/mman.h declares memfd_create; the self-declared extern "C"
+// twin then conflicts with it, and the compile dies on the COLLISION, not
+// on the symbol's absence — a false "no" for a symbol that links):
+//   - the declaration route: the probe's own extern "C" declaration + call
+//     (sound when nothing else declares the symbol);
+//   - the header route: the header's own declaration + the address stored
+//     to a VOLATILE pointer. The store is a side effect the optimizer
+//     cannot elide, so the relocation survives every -O level and the
+//     linker resolves by name — the same honesty as the call, measured
+//     through the declaration the project actually sees.
+// Either route passing means the symbol links.
+//
 // The verdicts land in <build_dir>/generated/<header> as deterministic
 // "#define <NAME> 1" / "/* #undef <NAME> */" lines, written ONLY when the
 // bytes differ: an unchanged tree never touches the mtime, so ninja rebuilds
@@ -163,17 +176,25 @@ bool birth_compile_db(const std::string& root_s, size_t& entries) {
 // measurement is a VERDICT, never a build death.
 static bool run_probe_check(const std::string& cxx_cmd,
                             const vcpm::manifest::probe_check& pc,
-                            const fs::path& tu_path) {
+                            const fs::path& tu_path, bool via_header) {
     std::string tu;
     for (const auto& h : pc.headers) tu += "#include <" + h + ">\n";
     if (!pc.has_header.empty()) {
         tu += "#include <" + pc.has_header + ">\n";
     } else if (!pc.has_symbol.empty()) {
-        // hasSymbol: declared extern "C" (the probe's documented semantics —
-        // the wire names a symbol, the measurement reaches it as a C symbol)
-        // and CALLED: the call survives every optimization level.
-        tu += "extern \"C\" int " + pc.has_symbol + "(...);\n";
-        tu += "int main() { return " + pc.has_symbol + "(); }\n";
+        if (via_header) {
+            // The header route: the preincluded declaration stands; the
+            // volatile store keeps the address measurement alive at -O3.
+            tu += "int main() { volatile auto p = &" + pc.has_symbol +
+                  "; (void)p; return 0; }\n";
+        } else {
+            // The declaration route: declared extern "C" (the probe's
+            // documented semantics — the wire names a symbol, the
+            // measurement reaches it as a C symbol) and CALLED: the call
+            // survives every optimization level.
+            tu += "extern \"C\" int " + pc.has_symbol + "(...);\n";
+            tu += "int main() { return " + pc.has_symbol + "(); }\n";
+        }
     } else {
         tu += pc.compiles + "\n";
     }
@@ -218,7 +239,13 @@ static bool run_configure_probes(vcpm::manifest::model& m,
         const fs::path tu =
             tmp_base / ("vcpm-probe-" + std::to_string(::getpid()) + "-" +
                         std::to_string(i) + ".cpp");
-        const bool passed = run_probe_check(cxx_cmd, pc, tu);
+        bool passed = run_probe_check(cxx_cmd, pc, tu, false);
+        if (!passed && !pc.has_symbol.empty() && !pc.headers.empty()) {
+            // The declaration route died — possibly on a collision with a
+            // header that already declares the symbol. Measure through the
+            // header's own declaration before recording a "no".
+            passed = run_probe_check(cxx_cmd, pc, tu, true);
+        }
         if (passed)
             verdicts.push_back("#define " + pc.define + " 1");
         else
