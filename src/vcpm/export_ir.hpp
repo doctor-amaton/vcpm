@@ -1,10 +1,10 @@
 // src/vcpm/export_ir.hpp — THE CANONICAL EXPORT IR.
 //
-// `vcpm export <ide> --out <dir>` lowers the RESOLVED graph (V13 merges,
-// When-fold, the platform identity — the same pipeline `build` rides,
+// `vcpm export <ide> --out <dir>` lowers the RESOLVED graph (merges,
+// when-fold, the platform identity — the same pipeline `build` rides,
 // via main.cpp's generate_project) into a deterministic JSON document at
 // <dir>/export-ir.json. The IR is the contract: the template engine
-// (a later rung) renders native IDE bundles from it with ZERO recursion —
+// renders native IDE bundles from it with ZERO recursion —
 // the folder tree arrives PRE-COMPUTED (childFolderIds / childFileIds), so
 // a template walks a flat list instead of nesting.
 //
@@ -14,11 +14,11 @@
 // SHA-256 over the scoped path. Two runs are BYTE-IDENTICAL — pinned in
 // tests/test_export.cpp.
 //
-// SCOPE OF R1: the built-in compile channels (app/lib/test). Custom
+// SCOPE: the built-in compile channels (app/lib/test). Custom
 // targets (customCommands), plugin targets, and the ext-dep flag lowering
 // (libDirs/libs — pkg-config's flags are a STRING channel; parsing them
 // would be filename archaeology, the law's forbidden class) are
-// ledgered-not-built.
+// out of scope.
 #pragma once
 
 #include "glob.hpp"
@@ -87,7 +87,7 @@ inline std::string xcode_id(const std::string& scoped) {
 // THE SOURCE GROUPING — the extension picks the group (the emitter's
 // channel law, one octave over): cxx (.cpp/.cxx/.cc/.c++), cc (.c), asm
 // (.s/.S/.asm — the channels), headers (.h/.hpp/.hh/.hxx). An unknown
-// extension lands in NO group — the honest gap (R1), never a fabricated
+// extension lands in NO group — the honest gap, never a fabricated
 // one. Empty return = ungrouped.
 inline std::string source_group(const std::string& path) {
     const size_t dot = path.rfind('.');
@@ -184,8 +184,8 @@ inline nlohmann::json lower(const manifest::model& m, const fs::path& root,
     std::map<std::string, folder_node> folders;
     nlohmann::json targets = nlohmann::json::array();
     for (const auto& t : m.targets) {
-        // R1 scope: the built-in compile channels only (app/lib/test).
-        // Custom (customCommands) and plugin targets are ledgered-not-built.
+        // Scope: the built-in compile channels only (app/lib/test).
+        // Custom (customCommands) and plugin targets are out of scope.
         if (t.type != "app" && t.type != "lib" && t.type != "test") continue;
 
         nlohmann::json tj;

@@ -11,14 +11,14 @@
 // "undefined reference to core_add", the classic static-link order trap.
 // The merger's ambient order becomes TOPOLOGICAL — every package's
 // archives come BEFORE the archives they reference (dependents first),
-// deterministic (merge-order tiebreak — V15's order law untouched where
+// deterministic (merge-order tiebreak — the order law untouched where
 // no cross-edges exist).
 //
 // THE FIXTURE (the recon, verbatim): core (lib "core", public include),
 // lib-a (a_lib_val = 42 — NO core reference, the one-sided trap; PRIVATE
 // includeDirs ["secret"] — the encapsulation probe), lib-b (b_lib_val =
 // core_add(30,40) = 70 — the cross-reference), root main calls both: the
-// sum 112 is the evidence. All path-kind — no git in this rung's story.
+// sum 112 is the evidence. All path-kind — no git involved.
 
 #include "harness.hpp"
 
@@ -211,7 +211,7 @@ static void test_link_line_is_topological() {
 
 // ---------------------------------------------------------------------------
 // 3. THE DIAMOND DEDUPS — lib-core lowers EXACTLY ONCE (one compile edge,
-//    one archive — the two transitive demands converge, V21-R1's law
+//    one archive — the two transitive demands converge, the diamond law
 //    visible at the emitter).
 // ---------------------------------------------------------------------------
 

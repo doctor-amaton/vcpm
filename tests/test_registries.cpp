@@ -24,17 +24,18 @@
 //      address with no destination is dead). tag/rev is GIT's domain: on a
 //      vcpkg-kind registry dep it dies at parse time (the vcpkg channel pins
 //      VERSIONS, not commits — a silent drop would be the silent-failure
-//      class); on a vcpm-git registry dep it is the R2 pin hierarchy.
-//   6. FORWARDED, NOT VANISHED (V13-R3, end-to-end below) —
+//      class); on a vcpm-git registry dep it is the git channel's pin hierarchy.
+//   6. FORWARDED, NOT VANISHED (end-to-end below) —
 //      a. vcpm-git registries COMPOSE: base url (trailing slashes stripped)
 //         + "/" + package name; the dep is rewritten IN PLACE to git kind, so
-//         R2's clone/pin-hierarchy/lock-evidence/lowering applies unchanged.
+//         the git channel's clone/pin-hierarchy/lock-evidence/lowering
+//         applies unchanged.
 //         The lock's evidence url is the composed url; the lock key is the
 //         manifest key.
 //      b. vcpkg-kind registries forward the package name as a BARE dep into
 //         the vcpkg channel, RENAMING the manifest key to the package name.
 //         Two deps forwarding to the same package die honestly.
-//      c. ROOT-LEVEL ONLY — supersedes V13's scope law: transitive
+//      c. ROOT-LEVEL ONLY — transitive
 //         registry deps now RESOLVE through the ROOT's registry table
 //         (pinned in test_transitive_graph). What STAYS: registries are
 //         a root-level jurisdiction — a dependency manifest declaring its
@@ -274,7 +275,7 @@ static void test_unknown_top_level_lists_registries() {
 //
 // The laws above are schema claims; these are resolution claims: what
 // `vcpm install` actually does with a declared registry. Local git fixtures
-// via file:// need no network — git is the transport (the R2 idiom).
+// via file:// need no network — git is the transport (the established idiom).
 
 static std::string g_vcpm = "build/vcpm"; // path to the CLI under test (argv[1])
 
@@ -351,7 +352,7 @@ static std::string make_tmpdir() {
 
 // Total lock accessors (the git-deps suite idiom): the lock's git-channel
 // evidence, or {"", ""} when absent/unparseable; the vcpkg-channel version,
-// or "" when absent. A test must never throw — the RED state is exactly
+// or "" when absent. A test must never throw — the failing state is exactly
 // where these are empty.
 static std::pair<std::string, std::string> lock_git_entry(const std::string& root,
                                                           const std::string& name) {
@@ -494,8 +495,8 @@ static void test_vcpm_git_registry_forwarding() {
     CHECK_EQ(e2.first, "file://" + base + "/mathlib");
     CHECK_EQ(e2.second, sha);
 
-    // Case 3: no pin — HEAD tracking. First resolution locks it (the R2
-    // law, inherited by the in-place rewrite).
+    // Case 3: no pin — HEAD tracking. First resolution locks it (the
+    // established law, inherited by the in-place rewrite).
     const std::string root3 = make_root("root-nopin", "file://" + base, "");
     auto i3 = run("cd " + root3 + " && VCPKG_ROOT= " + g_vcpm + " install");
     CHECK_MSG(i3.code == 0, "unpinned registry dep install exits 0: " + i3.out);
@@ -572,7 +573,7 @@ static void test_two_registry_deps_same_package_dies() {
 }
 
 static void test_nested_registry_refusal_stays() {
-    // Supersedes V13's scope law: a registry-kind dep nested in a path
+    // A registry-kind dep nested in a path
     // dep's own manifest now RESOLVES through the ROOT's registry table
     // (pinned in test_transitive_graph). What STAYS: registries are a
     // ROOT-LEVEL jurisdiction — this fixture's dep declares its own

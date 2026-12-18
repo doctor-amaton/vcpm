@@ -1,8 +1,8 @@
 // src/plugins/glsl_main.cpp — vcpm-plugin-glsl: the bundled GLSL→SPIR-V build
-// plugin. First-party C++, vendored nlohmann, V8 wire protocol (api_version 1).
+// plugin. First-party C++, vendored nlohmann, the plugin wire protocol (api_version 1).
 //
 // Product knowledge about GLSL lives HERE and nowhere else — the vcpm schema
-// stays product-free (the Commander's law). The contract is pinned by
+// stays product-free. The contract is pinned by
 // tests/test_glsl_plugin.cpp.
 //
 // CONFIG (open per the law; the plugin enforces its own shape):
@@ -163,7 +163,7 @@ int main() {
     // a law). A magic pattern matching NOTHING dies naming the pattern — a
     // silently empty target is the stale-binary bug class (the law,
     // extended to plugin src). Adding an asset therefore regenerates on the
-    // next build with zero manifest edits (the MILESTONES scope line).
+    // next build with zero manifest edits.
     std::string project_root;
     if (payload.contains("project_root") && payload["project_root"].is_string())
         project_root = payload["project_root"].get<std::string>();

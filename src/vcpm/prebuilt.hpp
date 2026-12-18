@@ -17,8 +17,8 @@
 //     in ONE pass (a value containing a token never re-substitutes);
 //     unknown tokens ride LITERAL — dying on them is product knowledge.
 //
-// The powershell downloader (the drawn spec's Windows channel) awaits a
-// Windows box — the msvc precedent: plumbing, ledgered, never guessed.
+// The powershell downloader (the Windows channel) awaits a
+// Windows box — the msvc precedent: plumbing, never guessed.
 
 #pragma once
 
@@ -209,7 +209,7 @@ struct verify_result {
 
 // THE TAMPER LAW's judge: the file's SHA-256 against the pin —
 // case-insensitive hex (a digest is a digest, however capitalized). The
-// error carries expected AND actual (the drawn spec's own words); the lane
+// error carries expected AND actual; the lane
 // owns the deletion.
 inline verify_result verify_file(const std::string& path,
                                  const std::string& expected) {

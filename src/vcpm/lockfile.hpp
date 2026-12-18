@@ -15,7 +15,7 @@
 //     Transitive history is vcpkg's domain (its baselines); schema sprawl is
 //     the product killer.
 //   - Versions come VERBATIM from vcpkg's own status file (dpkg-control
-//     stanzas — probed 2026-12-11 on diesel). Evidence, not folklore.
+//     stanzas). Evidence, not folklore.
 //   - Determinism: sorted keys, stable indent, no paths, no timestamps. The
 //     same resolution produces byte-identical lockfiles, everywhere, forever.
 //   - Totality: the parse never throws; every input yields a consistent
@@ -131,7 +131,7 @@ inline parse_result parse(std::string_view text) {
         lock_version = vit->get<long long>();
 
     // Closed top-level schema: lockfileVersion + dependencies (both
-    // required) + prebuilt (V25-R5: optional — born only when a verified
+    // required) + prebuilt (optional — born only when a verified
     // prebuilt resolution exists).
     bool have_version = false;
     bool have_deps = false;
@@ -361,7 +361,7 @@ inline parse_result parse(std::string_view text) {
 // file (dpkg-control format: stanzas of "Field: value" lines, separated by
 // blank lines). The status file splits Version from Port-Version; the
 // resolved version renders as `version#port-version` when the port-version is
-// nonzero (`vcpkg help versioning`, probed 2026-12-14: an exact pin must
+// nonzero (`vcpkg help versioning`: an exact pin must
 // carry the rendered form or die in the registry's history fetch). TOTAL:
 // malformed input yields whatever evidence it honestly holds — the file is
 // vcpkg's, not ours, and a lockfile must never be born from a crash. Lines
@@ -441,7 +441,7 @@ inline std::map<std::string, std::string> extract_from_status(
 inline bool write(const std::filesystem::path& path, const model& m) {
     nlohmann::json gen;
     // THE CONDITIONAL LAW — version 2 IFF any git pin carries
-    // transitive edges; no edges, byte-identical v1 (V10's pins live).
+    // transitive edges; no edges, byte-identical v1 (the pins live).
     bool has_edges = false;
     for (const auto& kv : m.git)
         if (!kv.second.deps.empty()) has_edges = true;

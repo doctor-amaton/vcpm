@@ -1,7 +1,6 @@
-// tests/test_favorite_color.cpp — the favoriteColor easter egg (Commander's
-// ruling, 2026-12-17: "add favoriteColor to the schema just for fun, it'll be
-// our cute little easter egg"). The ONE manifest member whose product value is
-// whimsy — sprawl-law exempt BY RULING, not by drift.
+// tests/test_favorite_color.cpp — the favoriteColor easter egg: the ONE
+// manifest member whose product value is whimsy, added just for fun —
+// sprawl-law exempt BY NAME, not by drift.
 //
 // The laws pinned here:
 //
@@ -12,14 +11,14 @@
 //   2. THE VICTORY LAP: `vcpm test <pattern>` grows a success line —
 //      "vcpm: N test binaries passed" — that wears the favorite color on a
 //      real TTY. THE TTY GATE LAW: piped output NEVER carries escape bytes
-//      (the 3300+ check ladder rides pipes; byte-identity is sacred).
+//      (the 3300+ checks ride pipes; byte-identity is sacred).
 //   3. `vcpm colors`: the hidden verb — the known palette printed in ANSI,
 //      the project's favorite spotlighted. Total: no manifest, no favorite,
 //      or an unknown color never kills the rainbow (honest notes instead).
 //   4. THE LOOKUP IS CASE-INSENSITIVE: "RED", "red" and "ReD" are one color.
 //
 // The documentation keeps its question marks ON PURPOSE ("used in ? and also
-// ?" — the Commander's order: let people wonder).
+// ?" — let people wonder).
 
 #include "vcpm/manifest.hpp"
 #include "harness.hpp"
@@ -198,7 +197,7 @@ static void test_victory_lap_exists_and_is_tty_gated() {
     CHECK_MSG(r.out.find("passed") != std::string::npos,
               "the victory lap must announce the passing binaries: " + r.out);
     // THE TTY GATE LAW: this is a PIPE. No escape bytes may ride it — the
-    // ladder's byte-identity is sacred, and tint is for real terminals only.
+    // byte-identity is sacred, and tint is for real terminals only.
     CHECK_MSG(r.out.find("\x1b[") == std::string::npos,
               "piped output must carry ZERO escape bytes: " + r.out);
 }

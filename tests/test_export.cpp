@@ -1,7 +1,7 @@
 // tests/test_export.cpp — the IDE export (first cut: the IR).
 //
 // THE CANONICAL JSON IR : `vcpm export <ide> --out <dir>` lowers
-// the RESOLVED graph (V13 merges, V14 when-fold, the platform identity)
+// the RESOLVED graph (merges, when-fold, the platform identity)
 // into a deterministic JSON IR at <dir>/export-ir.json: project (name,
 // version, triple, os, arch, guid), targets (sorted app/lib/test entries
 // with guids + 24-char hex xcodeIds, grouped sources cxx/cc/asm/headers,
@@ -13,8 +13,8 @@
 // derived from (project_name + target_name + ...) via SHA-1, every xcodeId
 // is the first 24 hex chars of SHA-256 over (project + target + path) —
 // so two runs are BYTE-IDENTICAL (pinned: the hashes of both exports
-// match). The IDE bundle rendering (vs2022/xcode templates) lands at
-// later rungs; R1 pins the IR the templates will consume.
+// match). The IDE bundle rendering (vs2022/xcode templates) consumes this
+// IR — pinned end to end below.
 //
 // THE SHA-1 LAW: UUIDv5 needs SHA-1 (RFC 4122) — the classic NIST vectors
 // are pinned ("" and "abc"): the implementation is evidence, not faith.
@@ -23,7 +23,7 @@
 // multi-file IDE bundle from the IR — {{interp}}, {{#each}}, {{#if}},
 // filters (|xml |plist |winpath |posixpath); a bundle is a directory with
 // a closed-shape bundle.json; per-target files ("each") render once per
-// item. THE COMMANDER'S LAW: no template lives in this repo — the test IS
+// item. THE NO-TEMPLATE LAW: no template lives in this repo — the test IS
 // a bundle; absent bundles die honestly naming the search path.
 
 #include "harness.hpp"
@@ -134,11 +134,11 @@ static void test_export_ir() {
     write_file(root + "/include/ideexport/mylib.hpp", "#pragma once\n");
     write_file(root + "/tests/smoke.cpp", "int main() { return 0; }\n");
 
-    // The minimal bundle — R2's LAW: export renders a bundle, so the IR
-    // fixture carries one (the repo ships NO templates: the Commander's
-    // ruling — templates live outside, separate maintainers; the test IS
-    // a bundle). The IR bytes are the pinned product here; the bundle's
-    // own rendering is pinned by test_template_engine.
+    // The minimal bundle — the established law: export renders a bundle, so
+    // the IR fixture carries one (the repo ships NO templates: templates live
+    // outside, separate maintainers; the test IS a bundle). The IR bytes
+    // are the pinned product here; the bundle's own rendering is pinned by
+    // test_template_engine.
     write_file(root + "/bundle/bundle.json", R"JSON({
   "files": [{"out": "{{project.name}}.ide", "template": "stub.tmpl"}]
 })JSON");
@@ -288,10 +288,10 @@ static void test_export_honest_deaths() {
 }
 
 // ---------------------------------------------------------------------------
-// 3. THE TEMPLATE ENGINE + BUNDLE RENDERING (R2)
+// 3. THE TEMPLATE ENGINE + BUNDLE RENDERING
 // ---------------------------------------------------------------------------
 //
-// THE COMMANDER'S LAW: NO TEMPLATE lives in this repo — templates ride a
+// THE NO-TEMPLATE LAW: NO TEMPLATE lives in this repo — templates ride a
 // separate repo with separate maintainers (~/.local/share/vcpm/templates
 // on an average install; $VCPM_TEMPLATE_PATH for foreign locations). The
 // TEST is a bundle: fixture-written templates pin the engine end to end.

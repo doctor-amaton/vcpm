@@ -1,7 +1,7 @@
-// tests/test_selfhost.cpp — the contract: scripts polish (R1), then
-// self-hosting (R2).
+// tests/test_selfhost.cpp — the contract: scripts polish, then
+// self-hosting.
 //
-// The laws pinned here (MILESTONES.md V9, AGENTS.md invariants):
+// The laws pinned here:
 //
 //   1. CUSTOM SCRIPT VERB — `vcpm run <name>` runs ANY script declared in the
 //      manifest's "scripts" object (npm's `npm run <script>` lineage), and it
@@ -220,7 +220,7 @@ static void test_custom_script_verbs() {
 // ---------------------------------------------------------------------------
 
 // A fabricated vcpkg-channel install: two deps whose .pc files live under
-// .dependencies/installed/<triplet>/lib/pkgconfig — the layout, the V3
+// .dependencies/installed/<triplet>/lib/pkgconfig — the layout, the
 // resolution path. The dep names are deliberately NOT in alphabetical order
 // (zeta/alpha): the substitution order must be NAME-sorted (the manifest
 // model is a std::map), never insertion order.
@@ -460,7 +460,7 @@ static void test_defines_reach_compile_edges() {
 
 // ---------------------------------------------------------------------------
 // 4. self-hosting : the repo-root vcpm.json builds vcpm with vcpm.
-//    The proof ladder: the manifest validates -> `vcpm build` lands
+//    The proof sequence: the manifest validates -> `vcpm build` lands
 //    .build/bin/vcpm + .build/bin/vcpm-plugin-glsl -> the self-built CLI
 //    works (--help, validate) -> a rebuild is a clean no-op -> the self-built
 //    CLI passes the contract suite (the deepest automatic proof).

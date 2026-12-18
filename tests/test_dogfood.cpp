@@ -1,10 +1,9 @@
 // tests/test_dogfood.cpp — the contract: diesel dogfood reveals it.
 //
-// V5's first failing test demanded a schema shape the V0–V4 schema never had:
-// diesel needs yoga, and yoga — system, vcpkg port, upstream CMake — ships NO
-// pkg-config file anywhere in the chain. V3's law says link flags come from
-// pkg-config; this suite pins the honest exception, declared in the manifest,
-// never guessed by the resolver:
+// Diesel needs yoga, and yoga — system, vcpkg port, upstream CMake — ships
+// NO pkg-config file anywhere in the chain. The law says link flags come
+// from pkg-config; this suite pins the honest exception, declared in the
+// manifest, never guessed by the resolver:
 //
 //   1. DEP FORMS — a top-level dep value is EITHER a string (version spec;
 //      resolved through pkg-config, the law stands) OR an object
@@ -118,7 +117,7 @@ static bool message_contains(const std::vector<vcpm::json::error>& errs,
 //     libs-form dep). This is the shape of the real facebook/yoga port:
 //     vcpkg_cmake_install, CMake config only, no pkgconfig.
 // SHIM_TRIPLETS (default "x64-linux") controls the triplet dirs; the same env
-// knob as V3 keeps the suites interchangeable.
+// knob keeps the suites interchangeable.
 
 static const char* k_shim_script = R"SHIM(#!/bin/bash
 rec="${SHIM_RECORD:?SHIM_RECORD must be set by the caller}"
@@ -133,7 +132,7 @@ for t in $triplets; do
   mkdir -p "$root/include" "$root/lib/pkgconfig"
   # --- the string-form channel: real .pc, real header, real archive ---
   printf '#pragma once\nint fakelib_double(int);\n' > "$root/include/fakelib.h"
-  printf 'prefix=%s\nName: fakelib\nDescription: fake dependency for vcpm V5 tests\nVersion: 1.0.0\nCflags: -I${prefix}/include\nLibs: -L${prefix}/lib -lfakelib\n' "$root" > "$root/lib/pkgconfig/fakelib.pc"
+  printf 'prefix=%s\nName: fakelib\nDescription: fake dependency for vcpm tests\nVersion: 1.0.0\nCflags: -I${prefix}/include\nLibs: -L${prefix}/lib -lfakelib\n' "$root" > "$root/lib/pkgconfig/fakelib.pc"
   src="$(mktemp)"
   printf '#include "fakelib.h"\nint fakelib_double(int x) { return x * 2; }\n' > "$src"
   obj="$(mktemp)"
@@ -150,7 +149,7 @@ for t in $triplets; do
   ar rcs "$root/lib/libyogacore.a" "$obj"
   rm -f "$src" "$obj"
   # --- the underscore-name channel: vcpkg's manual-link shape (probed on
-  # the real gtest port 2026-12-11: lib/manual-link/libgtest_main.a +
+  # the real gtest port: lib/manual-link/libgtest_main.a +
   # gtest_main.pc whose libdir points there). An underscore name can never
   # be a vcpkg package, so it rides the pkg-config channel ONLY.
   mkdir -p "$root/lib/manual-link"
@@ -213,7 +212,7 @@ static std::string make_poison(const std::string& dir) {
 // fixtures
 // ---------------------------------------------------------------------------
 
-// The baseline V5 manifest: one string-form dep, one libs-form dep. Every
+// The baseline manifest: one string-form dep, one libs-form dep. Every
 // schema test below mutates exactly one claim of this baseline.
 static std::string deps_manifest(const std::string& deps_json) {
     return "{\"name\":\"v5-fixture\",\"deps\":" + deps_json +
@@ -295,7 +294,7 @@ static void test_schema_dep_object_form() {
         CHECK_EQ(vr.manifest.deps.at("z").libs,
                  (std::vector<std::string>{"zed", "abe", "mid"}));
     }
-    // The string form is untouched by the new shape (V3 law stands).
+    // The string form is untouched by the new shape.
     {
         auto vr = vcpm::manifest::validate(
             deps_manifest("{\"sdl3\":\"*\"}"), "vcpm.json");
@@ -391,7 +390,7 @@ static void test_install_generated_manifest() {
 }
 
 static void test_install_filters_non_package_names() {
-    // vcpkg's package-name law (empirical 2026-12-11: vcpkg rejects
+    // vcpkg's package-name law (empirical: vcpkg rejects
     // "gtest_main" with "must be lowercase alphanumeric+hyphens") means an
     // underscore name can NEVER be a vcpkg package. Such a dep is
     // pkg-config-channel only: filtered from the generated vcpkg.json with
@@ -443,7 +442,7 @@ static void test_install_filters_non_package_names() {
 // 2b. features — vcpkg's OWN object form, mirrored not invented
 // ---------------------------------------------------------------------------
 //
-// Probed 2026-12-13 (vcpkg 2026-11-30): the libavif port gates aom/dav1d/svt
+// Probed (vcpkg 2026-11-30): the libavif port gates aom/dav1d/svt
 // behind OPTIONAL features with NO default-features. A bare "libavif": "*"
 // installs ZERO AV1 decoders — diesel's AvifLoaderTest died with result 15
 // (AVIF_RESULT_NO_CODEC_AVAILABLE) while the system libavif, which links all
@@ -697,7 +696,7 @@ int main(int argc, char** argv) {
     }
     g_tmp = make_tmpdir();
     if (g_tmp.empty()) return harness::summary("test_dogfood");
-    // R5 containment: hermetic probe-cache home (never the real ~/.vcpm).
+    // Containment: hermetic probe-cache home (never the real ~/.vcpm).
     setenv("VCPM_CACHE_HOME", (g_tmp + "/cache").c_str(), 1);
 
     test_schema_dep_object_form();

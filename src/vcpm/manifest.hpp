@@ -198,7 +198,7 @@ struct dep_spec {
     // Vcpkg FEATURES, mirrored from vcpkg's own manifest object form
     // ({"name": ..., "features": [...]}). Evidence: libavif gates aom/dav1d/svt
     // behind optional features with NO default-features — a bare "*" installs
-    // zero AV1 decoders (probed 2026-12-13). Empty = absent: a legal no-op,
+    // zero AV1 decoders. Empty = absent: a legal no-op,
     // unlike an empty libs claim, which is a contradiction.
     std::vector<std::string> features;
     // The polymorphic source. kind "" = the vcpkg channel (spec/libs/
@@ -217,8 +217,7 @@ struct dep_spec {
     bool source_pin_is_tag = false;
     std::string source_registry;// kind "registry": the declared registry name
     std::string source_package; // kind "registry": the package name in it
-    // THE SCOPE MEMBER — the Commander's ruling (stone tablet,
-    // 2026-12-16): a dep carries an open-vocabulary scope (dev/ci/qa/
+    // THE SCOPE MEMBER — a dep carries an open-vocabulary scope (dev/ci/qa/
     // staging/whatever — ANY non-empty string). Empty = unscoped =
     // production = GATED (the safe default). The licensePolicy exempts WHICH
     // scopes it likes (ignoreDevDeps / ignoreScopes); an unscoped dep is
@@ -253,7 +252,7 @@ struct dep_spec {
 // own posture). Every string dep value position (top-level deps, target
 // deps object, when-block deps fold) routes through this ONE birth point —
 // the law cannot drift between positions. Other strings are the vcpkg
-// channel, unchanged (V3/V5 law). Default-constructed: no aggregate-init
+// channel, unchanged. Default-constructed: no aggregate-init
 // warnings, no missing-field-initializer noise in the census.
 inline dep_spec dep_spec_from_wire_string(const std::string& value) {
     dep_spec d;
@@ -275,15 +274,13 @@ struct registry_decl {
     std::vector<std::string> packages;           // vcpkg: package globs (opt)
 };
 
-// A vendor SDK locator — one entry of the top-level "sdks" block
-// (the Commander's ruling, 2026-12-15: Option 1 AS DRAWN). A dep value
-// "sdk" is a REFERENCE: the dep name IS the sdks key. The independent
-// block exists so when-instances can selectively bind a given SDK — the
-// When-block deps fold makes that composition free. Members are
-// all optional; each earns its wire name from a failing test as it lands
-// (the sprawl law): this rung pins env/includeSubpath/libSubpath/libsPosix.
-// CAMELCASE LAW governs the wire (include_subpath et al. die as unknown
-// members — the spec example's snake_case spellings are repaired there).
+// A vendor SDK locator — one entry of the top-level "sdks" block. A dep
+// value "sdk" is a REFERENCE: the dep name IS the sdks key. The
+// independent block exists so when-instances can selectively bind a given
+// SDK — the When-block deps fold makes that composition free. Members are
+// all optional. CAMELCASE LAW governs the wire (include_subpath et al. die
+// as unknown members — the spec example's snake_case spellings are repaired
+// there).
 struct sdk_spec {
     // Ordered env-var names: the FIRST one set (non-empty value) defines
     // the SDK root. Empty = absent (a locator may declare env later, as
@@ -295,26 +292,21 @@ struct sdk_spec {
     std::string include_subpath;
     std::string lib_subpath;
     // Bare lib names (the resolver owns the -l prefix — the dep libs law).
-    // libs_posix is the HOST-OS selection today. A windows pair and a
-    // pkg-config-fallback channel earn their members (and their wire names)
-    // with their own failing tests — the target-axis selection law arrives
-    // with them, not before (the sprawl law: no member without its test).
+    // libs_posix is the HOST-OS selection today.
     std::vector<std::string> libs_posix;
-    // The WINDOWS lib pair (the drawn member earns its name with
-    // its failing test): the platform's OWN words select the pair — a
+    // The WINDOWS lib pair: the platform's OWN words select the pair — a
     // windows identity (uname lowered, or the axis profile when the axis is
     // live) takes libs_windows; every other identity takes libs_posix.
     // Absent pair = no flags (honest, the empty-member law).
     std::vector<std::string> libs_windows;
-    // The pkg-config FALLBACK name (the Commander's ruling: a
-    // STRING — the pkg-config package name; explicit provenance, the
-    // vendor's .pc name may differ from our locator key). Used ONLY when
-    // the env list finds no root: `pkg-config --cflags/--libs <name>`
-    // supplies the flags (the channel law: flags from pkg-config, never
-    // filename archaeology). Empty = absent. Unprobeable (pkg-config absent)
-    // or unsatisfiable (query fails) → honest DEATH naming the package — a
-    // silent no-flag degrade is a ninja mystery, and mysteries die at build
-    // time, not parse time.
+    // The pkg-config FALLBACK name — a STRING: the pkg-config package name;
+    // explicit provenance, the vendor's .pc name may differ from our locator
+    // key. Used ONLY when the env list finds no root:
+    // `pkg-config --cflags/--libs <name>` supplies the flags (the channel
+    // law: flags from pkg-config, never filename archaeology). Empty =
+    // absent. Unprobeable (pkg-config absent) or unsatisfiable (query fails)
+    // → honest DEATH naming the package — a silent no-flag degrade is a
+    // ninja mystery, and mysteries die at build time, not parse time.
     std::string pkg_config_fallback;
     // The SDK's declared LICENSE — an optional SPDX string the
     // locator MAY carry. The evidence extractor's SDK channel reads THIS
@@ -331,8 +323,8 @@ struct sdk_spec {
 // (required); required, default (optional). The type is a CLOSED enum:
 // path | string | bool. CAMELCASE LAW governs the wire; the C++ members are
 // snake_case, and "default" is a C++ keyword so the member is default_value.
-// The resolution loader (env > .vcpmrc > default > prompt/fail) is a later
-// rung — this rung pins the schema.
+// The resolution loader (env > .vcpmrc > default > prompt/fail)
+// lives in config.hpp.
 struct config_entry {
     std::string env;            // the env var name (required, non-empty)
     std::string prompt;         // the interactive prompt text (required)
@@ -343,7 +335,7 @@ struct config_entry {
 };
 
 // THE LICENSE POLICY block — the closed rule set the compliance gate
-// (and the `vcpm add` pre-check) evaluates across the full V21 transitive
+// (and the `vcpm add` pre-check) evaluates across the full transitive
 // closure. Closed member set: allow (glob array), deny (glob array),
 // allowUnknown (bool), ignoreDevDeps (bool). An unknown member dies at parse
 // naming the offender (the exports precedent — the schema refuses to
@@ -357,18 +349,17 @@ struct license_policy_block {
     // Absent = true: a policy that says NOTHING about unknown licenses does not
     // forbid them — the gate fails only on an explicit deny match, or on an
     // unknown license when allowUnknown is explicitly false (the spec's example
-    // opts into that strictness). Pinned by the gate rung's failing test.
+    // opts into that strictness).
     bool allowUnknown = true;
     // Absent = false: dev/test-scoped deps are gated by default; this flag is
     // the explicit opt-out. (Scope tagging keeps dev deps honest in the SBOM;
     // the policy still sees them unless told to ignore them.)
     bool ignoreDevDeps = false;
-    // THE FLEXIBLE EXEMPTION LIST — the Commander's ruling (stone
-    // tablet, 2026-12-16): scope is an open vocabulary (dev/ci/qa/staging/
-    // whatever), and the policy exempts WHICH scopes it likes. Each entry is
-    // a scope name; a dep carrying that scope is skipped by the gate.
-    // ignoreDevDeps stays the "dev" shorthand (exempting scope "dev"); an
-    // UNscoped dep is NEVER exempt (production is always gated).
+    // THE FLEXIBLE EXEMPTION LIST — scope is an open vocabulary (dev/ci/qa/
+    // staging/whatever), and the policy exempts WHICH scopes it likes. Each
+    // entry is a scope name; a dep carrying that scope is skipped by the
+    // gate. ignoreDevDeps stays the "dev" shorthand (exempting scope "dev");
+    // an UNscoped dep is NEVER exempt (production is always gated).
     std::vector<std::string> ignoreScopes;
 };
 
@@ -382,30 +373,26 @@ struct model {
     // The project's OWN SPDX license expression, optional. Emitted
     // into the .pc file and the SBOM root component metadata. Empty =
     // undeclared. (The full SPDX grammar is the evidence-extractor's concern;
-    // at this rung the wire shape is just a string.)
+    // the wire shape is just a string.)
     std::string license;
     // The closed license policy block (optional). has_policy marks
     // field presence; the empty object is a legal, meaningful policy.
     license_policy_block license_policy;
-    // The favoriteColor easter egg — the Commander's ruling (2026-12-17:
-    // "add favoriteColor to the schema just for fun, it'll be our cute
-    // little easter egg"). Documentation: "this allows you to select your
-    // project's favorite color, used in ? and also ?" — the question marks
-    // are ON PURPOSE (the Commander's order: keep them, "just to make
-    // people wonder WTF is going on"). THE ONLY manifest member whose
-    // product value is whimsy: the build NEVER reads it; `vcpm test`'s
-    // victory lap wears it on a TTY, and `vcpm colors` spotlights it.
-    // Sprawl-law exempt BY RULING, not by drift. Empty = undeclared.
+    // The favoriteColor easter egg. Documentation: "this allows you to
+    // select your project's favorite color, used in ? and also ?" — the
+    // question marks are ON PURPOSE. THE ONLY manifest member whose product
+    // value is whimsy: the build NEVER reads it; `vcpm test`'s victory lap
+    // wears it on a TTY, and `vcpm colors` spotlights it. Empty = undeclared.
     std::string favorite_color;
     std::string std_value;  // empty = absent; domain: c++17|c++20|c++23
     bool warnings = false;  // absent/false = no warning flags imposed
     int optimize = -1;      // -1 = absent (toolchain default); domain: 0..3
-    // The BUILD PROFILE — the Commander's ruling: debug, release,
-    // relwithdebinfo, size. Semantics in, flags out: the emitter translates
-    // (debug→-O0 -g, release→-O3 -DNDEBUG, relwithdebinfo→-O2 -g, size→-Os)
-    // and the tree RELOCATES (.build/<profile> native, .build/<triple>/
-    // <profile> under the axis). Mutually exclusive with "optimize" at parse
-    // (one meaning, one source). Empty = absent (today's .build unchanged).
+    // The BUILD PROFILE: debug, release, relwithdebinfo, size. Semantics in,
+    // flags out: the emitter translates (debug→-O0 -g, release→-O3 -DNDEBUG,
+    // relwithdebinfo→-O2 -g, size→-Os) and the tree RELOCATES (.build/<profile>
+    // native, .build/<triple>/<profile> under the axis). Mutually exclusive
+    // with "optimize" at parse (one meaning, one source). Empty = absent
+    // (today's .build unchanged).
     std::string profile;
     // Top-level preprocessor defines, in declaration order. Every entry
     // rides EVERY app/lib/test compile edge as -D<entry> (the emitter
@@ -420,8 +407,8 @@ struct model {
     probe_block probes;
     std::vector<target> targets; // sorted by name (nlohmann objects are ordered maps; the emitter depends on deterministic order)
     std::map<std::string, std::string> scripts; // sorted
-    std::map<std::string, dep_spec> deps;   // sorted (external, vcpkg — V3/V5;
-                                             // polymorphic sources — V13)
+    std::map<std::string, dep_spec> deps;   // sorted (external, vcpkg;
+                                             // polymorphic sources)
     // Declared registries (name → entry). Sorted by name; empty =
     // none declared. A dep naming an undeclared registry dies at parse time.
     std::map<std::string, registry_decl> registries;
@@ -434,10 +421,10 @@ struct model {
     // Sorted by name; empty = none declared. Machine-local settings (SDK
     // paths, env vars) that cannot be committed to vcpm.json; the closed
     // schema is validated HERE, the resolution loader (env > .vcpmrc >
-    // default > prompt/fail) is a later rung.
+    // default > prompt/fail) lives in config.hpp.
     std::map<std::string, config_entry> config;
 
-    // V6/R4: the project's declared host requirements (systemDependencies),
+    // The project's declared host requirements (systemDependencies),
     // in declaration order. Capability form = empty packages; object form =
     // pm-key -> package-name map. Closed: unknown capability names and unknown
     // PM keys die at parse time, like every other field.
@@ -448,10 +435,9 @@ struct model {
     std::vector<plugin_decl> plugins;
     // The optional install block — the shipping manifest within the
     // manifest. Closed shape {targets, assets}; ABSENT means nothing declared,
-    // and a bare `vcpm install` keeps its deps-only contract (the V3/V5/V6/
-    // Suites prove it — staging fires only on explicit intent). Every
-    // listed target name is checked at parse time to be a declared app|lib
-    // target: tests don't ship, ghosts don't exist.
+    // and a bare `vcpm install` keeps its deps-only contract (staging fires
+    // only on explicit intent). Every listed target name is checked at parse
+    // time to be a declared app|lib target: tests don't ship, ghosts don't exist.
     bool has_install = false;
     std::vector<std::string> install_targets;   // names of app|lib targets
     std::vector<install_asset> install_assets;  // {from glob, to dir}
@@ -491,8 +477,8 @@ inline bool is_known_top_level(std::string_view key) {
            key == "plugins" ||
            key == "install" || key == "registries" || key == "probes" ||
            key == "config" ||
-           // The easter egg — the Commander's ruling exempts it from the
-           // sprawl law BY NAME; see the model's favorite_color comment.
+           // The easter egg — exempt from the sprawl law BY NAME; see the
+           // model's favorite_color comment.
            key == "favoriteColor";
 }
 
@@ -628,8 +614,8 @@ inline validation_result validate(std::string_view text, std::string_view origin
         }
     }
 
-    // Semantic compiler options: V2 pins their value domains — meaning in,
-    // flags out; the emitter translates, the manifest never sees raw flags.
+    // Semantic compiler options: their value domains are pinned — meaning
+    // in, flags out; the emitter translates, the manifest never sees raw flags.
     if (v.contains("std")) {
         if (!v["std"].is_string()) {
             diagnose(v["std"], "field \"std\" must be a string");
@@ -658,7 +644,7 @@ inline validation_result validate(std::string_view text, std::string_view origin
             }
         }
     }
-    // Profile — the build profile (the Commander's ruling). The
+    // Profile — the build profile. The
     // exclusivity check rides FIRST: profile and optimize declare the SAME
     // meaning (the optimization/debugging posture) through two different
     // shapes, and one meaning gets one source. The domain dies echoing the
@@ -844,7 +830,7 @@ inline validation_result validate(std::string_view text, std::string_view origin
     // License — an optional top-level SPDX expression string. Absent =
     // undeclared (legal). Present-but-not-a-string dies naming the field (the
     // closed-schema law). The full SPDX grammar is the evidence-extractor's
-    // concern (a later rung); at this rung the schema shape is a string.
+    // concern; the schema shape is a string.
     if (v.contains("license")) {
         if (!v["license"].is_string()) {
             diagnose(v["license"], "field \"license\" must be a string");
@@ -853,11 +839,10 @@ inline validation_result validate(std::string_view text, std::string_view origin
         }
     }
 
-    // favoriteColor — the easter egg (the Commander's ruling exempts
-    // it from the sprawl law; the documentation keeps its question marks ON
-    // PURPOSE). Optional; present-but-not-a-string and present-but-empty
-    // die HERE with the closed-schema law's vocabulary (whimsy is still
-    // typed). The build never reads it — the display lanes do.
+    // favoriteColor — the easter egg (the documentation keeps its question
+    // marks ON PURPOSE). Optional; present-but-not-a-string and present-but-
+    // empty die HERE with the closed-schema law's vocabulary (whimsy is
+    // still typed). The build never reads it — the display lanes do.
     if (v.contains("favoriteColor")) {
         if (!v["favoriteColor"].is_string() ||
             v["favoriteColor"].get<std::string>().empty()) {
@@ -960,14 +945,13 @@ inline validation_result validate(std::string_view text, std::string_view origin
         }
     }
 
-    // Sdks — the vendor SDK locator registry (the Commander's
-    // ruling, Option 1 AS DRAWN). Closed shape per locator: env (array of
-    // non-empty strings), includeSubpath/libSubpath (non-empty strings),
-    // libsPosix (array of non-empty strings). Unknown locator members die
-    // HERE naming the field (the closed-schema law, probes-block precedent).
-    // The dep value "sdk" is the reference keyword — dep_spec_from_wire_string
-    // is its ONE birth point; the post-walk sweep binds references to
-    // declarations (a dangling reference dies at parse time).
+    // Sdks — the vendor SDK locator registry. Closed shape per locator: env
+    // (array of non-empty strings), includeSubpath/libSubpath (non-empty
+    // strings), libsPosix (array of non-empty strings). Unknown locator
+    // members die HERE naming the field (the closed-schema law, probes-block
+    // precedent). The dep value "sdk" is the reference keyword —
+    // dep_spec_from_wire_string is its ONE birth point; the post-walk sweep
+    // binds references to declarations (a dangling reference dies at parse time).
     if (v.contains("sdks")) {
         const auto& sv = v["sdks"];
         if (!sv.is_object()) {
@@ -1071,8 +1055,8 @@ inline validation_result validate(std::string_view text, std::string_view origin
     // (optional). The type is a CLOSED enum: path | string | bool. Unknown
     // members, invalid types, and missing required members die HERE naming the
     // offender (the closed-schema law, the sdks-locator precedent). The
-    // resolution loader (env > .vcpmrc > default > prompt/fail) is a later
-    // rung — this rung pins the schema.
+    // resolution loader (env > .vcpmrc > default > prompt/fail) lives in
+    // config.hpp.
     if (v.contains("config")) {
         const auto& cv = v["config"];
         if (!cv.is_object()) {
@@ -1151,7 +1135,7 @@ inline validation_result validate(std::string_view text, std::string_view origin
         }
     }
 
-    // deps: optional object of dep values (external, vcpkg — V3/V5).
+    // deps: optional object of dep values (external, vcpkg).
     // A dep value is EITHER a string (version spec; the pkg-config channel,
     // Law) OR an object { "libs": [name, ...] } — the no-pkg-config
     // channel for deps that ship no .pc anywhere (yoga is the evidence).
@@ -1172,7 +1156,7 @@ inline validation_result validate(std::string_view text, std::string_view origin
                         dep_spec_from_wire_string(dv.get<std::string>());
                 } else if (dv.is_object()) {
                     // Polymorphic dep value — a STRING is the vcpkg
-                    // version spec (V3 law, unchanged); an OBJECT names a
+                    // version spec; an OBJECT names a
                     // SOURCE: {"path": ...}, {"git": ..., "tag"|"rev": ...},
                     // or {"registry": ..., "package": ...}. Kinds are
                     // mutually exclusive; libs/features belong to the vcpkg
@@ -1184,14 +1168,13 @@ inline validation_result validate(std::string_view text, std::string_view origin
                     bool has_prebuilt = false; // The prebuilt source kind
                     bool has_tag = false, has_rev = false, has_package = false;
                     bool libs_present = false, features_present = false;
-                    bool has_spec = false; // V23-R11 (scope needs no adjudication)
+                    bool has_spec = false; // scope needs no adjudication
                     // The prebuilt-only fields live in the PREBUILT
                     // DIALECT — recognized ONLY when this dep object carries
                     // "prebuilt". Elsewhere they die as unknown fields: the
-                    // closed-schema law doing the work, and the YAGNI pin
-                    // intact ({"libs":[...],"version":...} stays unknown-field
-                    // — a field nothing demands in THIS dialect does not
-                    // exist in it).
+                    // closed-schema law doing the work ({"libs":[...],
+                    // "version":...} stays unknown-field — a field nothing
+                    // demands in THIS dialect does not exist in it).
                     const bool prebuilt_ctx = dv.contains("prebuilt");
                     for (auto fit = dv.begin(); fit != dv.end(); ++fit) {
                         const std::string field = fit.key();
@@ -1686,9 +1669,9 @@ inline validation_result validate(std::string_view text, std::string_view origin
         }
     }
 
-    // systemDependencies (V6/R4): the project's declared host requirements,
+    // systemDependencies: the project's declared host requirements,
     // BEYOND the resolved graph. Closed schema, total: every violation is
-    // reported. Two entry shapes, both ruled by the Commander (2026-12-13):
+    // reported. Two entry shapes:
     //   - string: a knowledge-table capability name; an unknown name dies here.
     //   - object: { "name": label, "<pm>": package, ... } — the name must be
     //     present and non-empty; every other key must be a known package
@@ -1822,8 +1805,8 @@ inline validation_result validate(std::string_view text, std::string_view origin
                 tgt.name = tname;
 
                 // type: required. Built-ins are enum-checked; ANY other type is
-                // a plugin type and MUST name a declared plugin (V8 law: the
-                // binding is schema-driven, at parse time). Plugin targets get
+                // a plugin type and MUST name a declared plugin (the binding
+                // is schema-driven, at parse time). Plugin targets get
                 // the open-config treatment below: vcpm forwards the RAW target
                 // object as "config" and imposes nothing.
                 if (!tv.contains("type")) {
@@ -1868,7 +1851,7 @@ inline validation_result validate(std::string_view text, std::string_view origin
                 }
 
                 // src / deps / include_dirs / public_include_dirs: arrays of
-                // strings. V2 pins the shapes; the emitter interprets them.
+                // strings. The emitter interprets them.
                 auto check_string_array = [&](const char* field,
                                               std::vector<std::string>& into) {
                     if (!tv.contains(field)) return;
@@ -1905,7 +1888,7 @@ inline validation_result validate(std::string_view text, std::string_view origin
                     // Target-level "deps" — an array of strings (the
                     // in-project lib channel, the existing law) OR an object
                     // (name -> dep value; the "sdk" keyword is the vendor SDK
-                    // channel, the Commander's drawn shape). Object entries
+                    // channel). Object entries
                     // fold into the project-GLOBAL dep map: external deps are
                     // global in this machine (the ext flags bake once into the
                     // global cxx rule), and FIRST-WINS — the top-level
@@ -1932,8 +1915,8 @@ inline validation_result validate(std::string_view text, std::string_view origin
                             // survive the global m.deps fold, or selectivity
                             // dies here and the global bake comes back.
                             // The prebuilt kind rides the SAME lane
-                            // (the drawn spec: "reuse V15's exact SDK flag
-                            // injection lane") — the association extends.
+                            // (the SDK flag injection lane) — the
+                            // association extends.
                             if ((vr.manifest.deps[dit.key()].source_kind ==
                                      "sdk" ||
                                  vr.manifest.deps[dit.key()].source_kind ==

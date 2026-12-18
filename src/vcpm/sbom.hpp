@@ -1,6 +1,6 @@
 // src/vcpm/sbom.hpp — DETERMINISTIC SBOM EMITTERS.
 //
-// The drawn spec's SBOM scope: given the resolved project's components (the
+// The SBOM scope: given the resolved project's components (the
 // root + every transitive dependency, each carrying its license evidence from
 // licenses.hpp), emit spec-compliant CycloneDX 1.6 and SPDX 2.3 JSON documents.
 //

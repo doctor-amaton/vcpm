@@ -1,7 +1,7 @@
 // tests/test_when_fold.cpp — the when-block fold on DEP
 // manifests.
 //
-// THE LAW THIS SUITE PINS: V14 built the when-block fold for the ROOT's own
+// THE LAW THIS SUITE PINS: the when-block fold was built for the ROOT's own
 // targets (merge_when_blocks — src/defines/systemLibs/asm_flags/deps
 // channels). A DEP manifest's when-blocks were validated but NEVER folded
 // at the right time or in the right coordinates: the generate-time fold
@@ -18,8 +18,8 @@
 // glob, not the block). The magic number 101 is evidence: 1 (dep_math) +
 // 100 (linux_extra — the folded src, this box's own "linux" word).
 //
-// LEDGERED (awaits a shim fixture, not this suite): the deps channel of a
-// folded block — V14's law: when-block deps are VCPKG-CHANNEL string specs
+// DEFERRED (awaits a shim fixture, not this suite): the deps channel of a
+// folded block — when-block deps are VCPKG-CHANNEL string specs
 // only ("source-form deps inside when blocks are a future law — a future
 // failing test demands them"); a path-dep fold is unrepresentable, and a
 // vcpkg-channel fold needs the recording fake-vcpkg shim to prove the

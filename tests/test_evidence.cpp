@@ -1,10 +1,10 @@
 // tests/test_evidence.cpp — THE LICENSE EVIDENCE EXTRACTOR
 // (the vcpkg-port channel).
 //
-// WHY THIS RUNG EXISTS: the SBOM emitters and the copyleft gate both consume
-// per-package license evidence. The drawn spec assumed that evidence came from
+// WHY THIS SUITE EXISTS: the SBOM emitters and the copyleft gate both consume
+// per-package license evidence. The spec assumed that evidence came from
 // share/<port>/vcpkg.json or a CONTROL stanza — PROBED FALSE on the real
-// installed layout (diesel's .dependencies, 2026-12): share/<port>/ carries
+// installed layout (diesel's .dependencies): share/<port>/ carries
 // NEITHER. What it DOES carry is vcpkg's OWN per-port SPDX document
 // (vcpkg.spdx.json — its port package carries licenseConcluded: real SPDX
 // identifiers, compound expressions included) beside the raw `copyright`
@@ -186,7 +186,7 @@ static void test_malformed_spdx() {
 }
 
 // ---------------------------------------------------------------------------
-// 8-13. THE NATIVE (path/git) CHANNEL — the drawn spec's next extractor
+// 8-13. THE NATIVE (path/git) CHANNEL — the spec's next extractor
 //       source: a native vcpm package's OWN vcpm.json "license", falling back
 //       to deterministic SPDX header detection on LICENSE / COPYING, or
 //       "NOASSERTION" when nothing states a license.
@@ -266,7 +266,7 @@ static void test_native_manifest_bad_license_falls_through() {
 }
 
 // ---------------------------------------------------------------------------
-// 14-17. THE SDK CHANNEL — the drawn spec's LAST extractor source: a vendor
+// 14-17. THE SDK CHANNEL — the spec's LAST extractor source: a vendor
 //       SDK locator MAY declare an optional "license". The closed schema grows
 //       that one known member (the exports precedent — the schema
 //       refuses to launder the unknown, and now it accepts this one). The

@@ -3,7 +3,7 @@
 //
 // The IR (export_ir.hpp) is the contract; the templates are the voice. A
 // bundle is a DIRECTORY: bundle.json (the closed-shape file map) + the
-// template files. THE COMMANDER'S LAW: no template lives in this repo —
+// template files. THE NO-TEMPLATE LAW: no template lives in this repo —
 // templates ride a separate repo with separate maintainers
 // (~/.local/share/vcpm/templates on an average install;
 // $VCPM_TEMPLATE_PATH for foreign locations). The engine resolves at
@@ -59,7 +59,7 @@ inline std::string trim(const std::string& s) {
 // "." resolves to the context ITSELF (the #each item). A missing segment
 // (or an empty one, or a walk into a non-object) yields nullptr — the
 // caller decides the honesty (empty interpolation vs zero iterations vs
-// error). Array INDEX syntax is not a citizen (R2): arrays ride #each.
+// error). Array INDEX syntax is not a citizen: arrays ride #each.
 inline const nlohmann::json* resolve(const nlohmann::json& ctx,
                                      const std::string& path) {
     if (path.empty()) return nullptr;

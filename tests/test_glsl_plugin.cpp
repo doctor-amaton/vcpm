@@ -1,7 +1,7 @@
 // tests/test_glsl_plugin.cpp — the contract: bundled
 // vcpm-plugin-glsl, the first-party GLSL→SPIR-V build plugin.
 //
-// The laws pinned here (MILESTONES.md V8-R2):
+// The laws pinned here:
 //
 //   1. STAGE INFERENCE — the plugin turns filenames into `-S` stages:
 //      .vert/.frag/.comp extensions, glslang's compound .stage.glsl form,
@@ -984,7 +984,7 @@ static void test_glob_zero_match_dies_naming_the_pattern() {
 }
 
 // ---------------------------------------------------------------------------
-// 14c. the MILESTONES scope line, pinned: adding an asset regenerates
+// 14c. the regeneration guarantee, pinned: adding an asset regenerates
 //      build.ninja with ZERO manifest edits — the plugin re-invokes per build,
 //      the glob re-expands, ninja compiles exactly the new edge, and deleting
 //      the asset restores the previous generation byte-for-byte.
@@ -1107,7 +1107,7 @@ int main(int argc, char** argv) {
     fs::create_directories(g_stub_bin);
     const char* p = getenv("PATH");
     g_orig_path = p ? p : "";
-    // R5 containment: hermetic probe-cache home (never the real ~/.vcpm).
+    // Cache containment: hermetic probe-cache home (never the real ~/.vcpm).
     setenv("VCPM_CACHE_HOME", (g_tmp + "/cache").c_str(), 1);
 
     test_plugin_binary_ships();

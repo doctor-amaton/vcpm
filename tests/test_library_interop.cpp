@@ -24,7 +24,7 @@
 //      <pfx>/lib/pkgconfig/<name>.pc for EVERY installed lib target:
 //      `prefix=<abs>`, `Version: <manifest version>`,
 //      `Cflags: -I${prefix}/include/<name>` (the lib's public-header
-//      namespace, staged by V12 as <pfx>/include/<name>/),
+//      namespace, staged as <pfx>/include/<name>/),
 //      `Libs: -L${prefix}/lib -l<name>`. No fabricated Requires: for a
 //      dep-free lib (the mapping channel demands a resolvable external dep
 //      first — a future failing test's job). Apps get no .pc: pkg-config is
@@ -34,8 +34,8 @@
 //      via `pkg-config --cflags --libs` + raw g++ and RUNS. Dry-run
 //      announces the .pc and writes NOTHING (the zero-side-effect law).
 //      THE VERSION LAW: pkgconf 3.x SKIPS a .pc that declares no `Version:`
-//      field (probed on this box: /usr/bin/pkg-config is pkgconf 3.0.11,
-//      2026-12-14 — "file does not declare a `Version' field / skipping
+//      field (probed on this box: /usr/bin/pkg-config is pkgconf 3.0.11 —
+//      "file does not declare a `Version' field / skipping
 //      invalid file"). The export therefore always stamps one, from the
 //      top-level "version" field (the spec's own manifest example
 //      declares it); an undeclared version stamps 0.0.0 (the semver
@@ -181,8 +181,9 @@ int main() {
               "the nonexistent header measures off — got: " + trim(r1.out));
 
     // 2. THE HEADER: deterministic #define/#undef lines at the generated
-    //    path (native: .build/generated/, the build_dir law), and the V11
-    //    law extends: the generated dir rides the compile DB's include path.
+    //    path (native: .build/generated/, the build_dir law), and the
+    //    compile-DB law extends: the generated dir rides the compile DB's
+    //    include path.
     const std::string hdr = read_file(root + "/.build/generated/vcpm_config.h");
     CHECK_MSG(!hdr.empty(), "the generated header exists");
     CHECK_MSG(contains(hdr, "#define HAVE_SYS_EPOLL_H 1") &&
@@ -332,7 +333,7 @@ static void test_pkgconfig_export() {
 
     // 2. THE RECEIPT LAW EXTENDS: every staged file is receipted, the .pc
     //    included (which is also why uninstall removal is free: the receipt
-    //    drives it — V12-R2's suite proves the channel).
+    //    drives it).
     const std::string receipt =
         read_file(pfx + "/share/widgetry/.vcpm-receipt.json");
     CHECK_MSG(contains(receipt, "lib/pkgconfig/widget.pc"),
@@ -433,15 +434,14 @@ static void test_pkgconfig_export() {
 }
 
 // ---------------------------------------------------------------------------
-// 4. THE VENDOR SDK LOCATOR CHANNEL ("sdks") — V15-R3
+// 4. THE VENDOR SDK LOCATOR CHANNEL ("sdks")
 // ---------------------------------------------------------------------------
 //
-// The Commander's ruling (2026-12-15, Option 1 AS DRAWN): a top-level
-// "sdks" block is a REGISTRY of vendor SDK locators; a target's
+// A top-level "sdks" block is a REGISTRY of vendor SDK locators; a target's
 // "deps": { "<name>": "sdk" } is a REFERENCE — the dep name IS the sdks
 // key, and the value "sdk" is the keyword selecting the channel. The
 // independent block exists so when-instances can selectively bind a given
-// SDK: V14-R6's when-block deps fold makes that composition free (no new
+// SDK: the when-block deps fold makes that composition free (no new
 // mechanism). CAMELCASE LAW repairs the spec example's snake_case locator
 // keys at the wire: includeSubpath/libSubpath/libsPosix/libsWindows/
 // pkgConfigFallback.
@@ -675,8 +675,8 @@ int main() {
     fs::remove_all(root);
 }
 
-// 5. PER-TARGET SDK SELECTIVITY — (the Commander's ruling, 2026-12-15:
-// SDK selectivity wants PER-TARGET resolution, NOT the global ext_deps bake).
+// 5. PER-TARGET SDK SELECTIVITY — SDK selectivity wants PER-TARGET
+// resolution, NOT the global ext_deps bake.
 // A target declaring "deps": {"<name>": "sdk"} gets -I/-L/-l on ITS OWN edges;
 // a target declaring no SDK deps rides none. The oracle is the generated
 // build.ninja itself: the binding target's compile edge carries the SDK
@@ -690,9 +690,9 @@ static void test_sdks_per_target_selectivity() {
     fs::remove_all(root);
     unsetenv("FAKESDK_ROOT"); // hermetic: the shell's env never leaks in
 
-    // The fake vendor SDK: the same fabricated oracle as the R3 channel — a
-    // C-ABI header + static archive, BUILT by the fixture (a locator channel
-    // that cannot link a real .a proves nothing).
+    // The fake vendor SDK: the same fabricated oracle as the locator
+    // channel — a C-ABI header + static archive, BUILT by the fixture (a
+    // locator channel that cannot link a real .a proves nothing).
     write_file(sdkroot + "/include/fakesdk.h", R"H(
 #ifndef FAKESDK_H
 #define FAKESDK_H
@@ -813,14 +813,14 @@ int main() {
     fs::remove_all(root);
 }
 
-// 6. WHEN-BLOCK SDK BINDING PROOF + THE INSTALL CONSUMPTION LAW — V15-R5.
-// The Commander's stated purpose for the independent "sdks" block: when-
+// 6. WHEN-BLOCK SDK BINDING PROOF + THE INSTALL CONSUMPTION LAW.
+// The stated purpose for the independent "sdks" block: when-
 // instances selectively bind a given SDK. The association channel exists
 // (merge_when_blocks records sdk-kind deps onto the OWNING target); this
 // test PROVES it end to end: a matching block (os:["linux"] on this host)
 // binds the SDK on its target's edges; a non-matching block (os:["windows"])
-// binds NOTHING. Same build.ninja block oracle as R4.
-// SECOND CLAIM — THE INSTALL CONSUMPTION LAW (the R3 channel-independence
+// binds NOTHING. Same build.ninja block oracle as the selectivity suite.
+// SECOND CLAIM — THE INSTALL CONSUMPTION LAW (the channel-independence
 // law, on every entry point): `vcpm install` on an SDK project must NEVER
 // touch vcpkg — the vendor channel is not vcpkg's jurisdiction. Oracle: a
 // fake vcpkg shim on PATH that RECORDS its invocation and exits 1 (a shim
@@ -837,7 +837,7 @@ static void test_sdks_when_block_binding() {
     fs::remove(record);
     unsetenv("FAKESDK_ROOT"); // hermetic: the shell's env never leaks in
 
-    // The fake vendor SDK: the same fabricated oracle as R3/R4.
+    // The fake vendor SDK: the same fabricated oracle as the earlier suites.
     write_file(sdkroot + "/include/fakesdk.h", R"H(
 #ifndef FAKESDK_H
 #define FAKESDK_H
@@ -961,7 +961,7 @@ int main() {
 
     // THE INSTALL CONSUMPTION LAW: the recording fake vcpkg must NEVER be
     // invoked — the SDK channel is not vcpkg's jurisdiction, on every entry
-    // point (the R3 channel-independence law, extended to install).
+    // point (the channel-independence law, extended to install).
     write_file(bindir + "/vcpkg",
                "#!/bin/sh\necho \"$@\" >> '" + record + "'\nexit 1\n");
     const auto chmod = run("chmod +x '" + bindir + "/vcpkg'");
@@ -984,12 +984,12 @@ int main() {
     fs::remove(record);
 }
 
-// 7. THE TYPE-LAW PINS — V15-R6. The sdk-locator type deaths, pinned by
+// 7. THE TYPE-LAW PINS. The sdk-locator type deaths, pinned by
 // test: env/libsPosix must be arrays of NON-EMPTY strings;
 // includeSubpath/libSubpath must be NON-EMPTY strings. A pinning test is
 // still a test: it demands the death NAMING the field. The positive control
 // proves the deaths are SPECIFIC, not a blanket rejection (an oracle that
-// passes for the wrong reason is a lying oracle — the R1 law).
+// passes for the wrong reason is a lying oracle).
 static void test_sdks_type_laws() {
     const std::string root = "/tmp/vcpm-v15-r6-types";
     fs::remove_all(root);
@@ -1051,15 +1051,15 @@ static void test_sdks_type_laws() {
     fs::remove_all(root);
 }
 
-// 8. THE PKG-CONFIG FALLBACK — (the Commander's ruling: the wire is
-// a STRING — the pkg-config package name; explicit provenance, the vendor's
-// .pc name may differ from our locator key). THE FALLBACK LAW: the env list
+// 8. THE PKG-CONFIG FALLBACK — the wire is a STRING — the pkg-config package
+// name; explicit provenance: the vendor's .pc name may differ from our
+// locator key. THE FALLBACK LAW: the env list
 // finds no root → `pkg-config --cflags/--libs <name>` supplies the flags
 // instead (the law's own channel: flags from pkg-config, never filename
 // archaeology). Unprobeable (pkg-config absent) or unsatisfiable (query
 // fails) → honest DEATH naming the package — a silent no-flag degrade is a
 // ninja mystery, and mysteries die at build time, not parse time. The .pc
-// is fabricated RELOCATABLE (${prefix} unexpanded — the R2 law): pkg-config
+// is fabricated RELOCATABLE (${prefix} unexpanded): pkg-config
 // expands at query time.
 static void test_sdks_pkg_config_fallback() {
     const std::string sdkroot = "/tmp/vcpm-v15-r7-fakesdk";
@@ -1071,7 +1071,7 @@ static void test_sdks_pkg_config_fallback() {
     unsetenv("FAKESDK_ROOT");   // hermetic: the shell's env never leaks in
     unsetenv("PKG_CONFIG_PATH"); // ditto: the fallback must EARN its path
 
-    // The fake vendor SDK: header + archive (the R3/R4/R5 oracle).
+    // The fake vendor SDK: header + archive (the earlier suites' oracle).
     write_file(sdkroot + "/include/fakesdk.h", R"H(
 #ifndef FAKESDK_H
 #define FAKESDK_H
@@ -1093,7 +1093,7 @@ int fakesdk_answer(void);
     CHECK_MSG(ar.code == 0,
                "the fixture's fake SDK archive builds — got: " + trim(ar.out));
     // The fabricated .pc: relocatable (${prefix} unexpanded), Version:-stamped
-    // (pkgconf 3.x SKIPS a Version-less .pc — the R2 law).
+    // (pkgconf 3.x SKIPS a Version-less .pc).
     write_file(pcdir + "/fakesdk.pc",
                "prefix=" + sdkroot + "\n"
                "Name: fakesdk\n"

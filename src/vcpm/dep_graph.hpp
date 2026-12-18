@@ -10,8 +10,8 @@
 //              unpinned edge deferring to the ledger): the graph dedups,
 //              the target lowers ONCE.
 //   OVERRIDE — the entry came from the ROOT: the root's declaration is the
-//              explicit override for the entire graph (the Commander's
-//              ruling — Cargo/npm law); a transitive pin conflict yields.
+//              explicit override for the entire graph (the
+//              Cargo/npm law); a transitive pin conflict yields.
 //   CONFLICT — different commits or different urls with no root authority:
 //              fail fast, naming BOTH provenance chains. Identity (url) is
 //              never negotiable; a root override settles PINS, never urls.
@@ -96,7 +96,7 @@ public:
         const resolution& e = it->second;
 
         // IDENTITY IS NOT VERSION: different urls for one name die — even
-        // against root authority (the Commander's ruling's own parenthetical).
+        // against root authority.
         if (d.url != e.url) {
             conflict_msg =
                 "\"" + name + "\": diamond conflict — " + chain_str(e.chain) +

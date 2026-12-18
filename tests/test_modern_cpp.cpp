@@ -1,6 +1,6 @@
 // tests/test_modern_cpp.cpp — modern C++ velocity.
 //
-// THE SANITIZER LAW (V17-R1, --sanitize=asan,ubsan): the flag rides compile
+// THE SANITIZER LAW (--sanitize=asan,ubsan): the flag rides compile
 // AND link edges (the runtime ships with the link); clean tests stay clean
 // (no false positives — pinned); an intentional heap-overflow test DIES
 // under the sanitizer (ASan's report reaches the log, the nonzero exit
@@ -8,19 +8,19 @@
 // ways — the law, one octave up). The closed set is the spec's own
 // words: asan|ubsan|tsan; an unknown member dies naming it.
 //
-// THE PROFILE LAW (V17-R4, top-level "profile"): debug|release|
+// THE PROFILE LAW (top-level "profile"): debug|release|
 // relwithdebinfo|size — semantics in, flags out (the emitter translates),
 // mutually exclusive with "optimize" at parse (one meaning, one source).
 // The tree RELOCATES per profile (.build/<profile> native, .build/<triple>/
 // <profile> under the axis); ABSENT profile leaves today's .build untouched.
 //
-// THE MODULES CHANNEL (V17-R5, "modules" target member): the target's module
+// THE MODULES CHANNEL ("modules" target member): the target's module
 // interfaces compile to objects + BMI side effects; the importer edges ride
 // an order-only dep on the interface object (ordering AND freshness, no $in
 // pollution). The emitter TRANSLATES per the probed family: GCC's gcm.cache
 // is implicit; clang needs an explicit -fmodule-file=<mod>=<path>.
 //
-// LTO/COVERAGE/LINT (V17-R6, per-invocation flags): --lto and --coverage
+// LTO/COVERAGE/LINT (per-invocation flags): --lto and --coverage
 // ride the compile AND link edges like --sanitize (-flto / --coverage);
 // --lint runs clang-tidy (probe-gated) with a bug-catching default check
 // set — warnings reported, not fatal.
@@ -180,7 +180,7 @@ int main() {
 }
 
 // ---------------------------------------------------------------------------
-// 2. THE PCH CHANNEL (V17-R2, "pch" target member)
+// 2. THE PCH CHANNEL ("pch" target member)
 // ---------------------------------------------------------------------------
 //
 // THE MECHANISM, probed to the bone: GCC's -include resolves the header
@@ -285,7 +285,7 @@ static void test_pch() {
 }
 
 // ---------------------------------------------------------------------------
-// 3. UNITY BATCHING (V17-R3, "unity" target member)
+// 3. UNITY BATCHING ("unity" target member)
 // ---------------------------------------------------------------------------
 //
 // "unity": <batch_size> groups the target's sources into batches; each
@@ -389,10 +389,10 @@ int main() {
 }
 
 // ---------------------------------------------------------------------------
-// 4. PROFILE CACHES (V17-R4, top-level "profile" member)
+// 4. PROFILE CACHES (top-level "profile" member)
 // ---------------------------------------------------------------------------
 //
-// "profile": debug|release|relwithdebinfo|size — the Commander's ruling:
+// "profile": debug|release|relwithdebinfo|size — the law:
 // semantics in, flags out (debug→-O0 -g, release→-O3 -DNDEBUG,
 // relwithdebinfo→-O2 -g, size→-Os), mutually exclusive with "optimize" at
 // parse (one meaning, one source). The tree RELOCATES: .build/<profile>
@@ -540,7 +540,7 @@ int main() { std::printf("profile says hi\n"); return 0; }
 }
 
 // ---------------------------------------------------------------------------
-// 5. THE MODULES CHANNEL (V17-R5, "modules" target member)
+// 5. THE MODULES CHANNEL ("modules" target member)
 // ---------------------------------------------------------------------------
 //
 // "modules": ["src/foo.cppm"] — the target's module INTERFACES. Five probes
@@ -553,7 +553,7 @@ int main() { std::printf("profile says hi\n"); return 0; }
 // edges ride an ORDER-ONLY dep on the interface object (the BMI rides as a
 // side effect — ordering AND freshness in one dep, no $in pollution: the
 // pch lesson). Single-level first cut: an interface importing another
-// interface is a later rung's failing test.
+// interface is not yet supported.
 
 static void test_modules() {
     const std::string root = "/tmp/vcpm-v17-r5-proj";
@@ -664,10 +664,10 @@ export int bar() { return 43; }
 }
 
 // ---------------------------------------------------------------------------
-// 6. LTO / COVERAGE / LINT (V17-R6, per-invocation flags)
+// 6. LTO / COVERAGE / LINT (per-invocation flags)
 // ---------------------------------------------------------------------------
 //
-// The Commander's ruling: per-invocation flags (--lto, --coverage, --lint)
+// The law: per-invocation flags (--lto, --coverage, --lint)
 // ride like --sanitize (the precedent) — zero manifest footprint,
 // per-run semantics. --lto and --coverage ride the compile AND link edges
 // (the -flto / --coverage PAIR: the IR compiles in, the link resolves it /

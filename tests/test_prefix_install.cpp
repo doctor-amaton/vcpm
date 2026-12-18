@@ -18,8 +18,8 @@
 //      implementation is evidence, not faith). Byte-stable: staging twice
 //      produces byte-identical receipts.
 //   4. TRIGGERS — staging fires ONLY on explicit intent: --prefix flag
-//      (or, per the ledgered ruling, VCPM_PREFIX env — pinned in R2 with
-//      uninstall/RPATH). A manifest WITHOUT an install block asked to
+//      (or the VCPM_PREFIX env — pinned with uninstall/RPATH). A manifest
+//      WITHOUT an install block asked to
 //      stage is an honest error, never a silent no-op. Bare `vcpm install`
 //      keeps its deps-only contract (the suites prove it).
 //   5. DRY RUN — `--dry-run` announces, writes NOTHING: no files, no
@@ -93,7 +93,7 @@ static std::string make_tmpdir() {
     return d ? std::string(d) : std::string();
 }
 
-// The standard V12 fixture: one app, one static lib (with publicIncludeDirs),
+// The standard fixture: one app, one static lib (with publicIncludeDirs),
 // one shared lib, assets to stage, and the install block declaring it all.
 static std::string k_install_manifest = R"MANIFEST({
   "name": "v12proj",

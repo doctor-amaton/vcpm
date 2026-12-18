@@ -1,7 +1,7 @@
 // tests/test_distro_packaging.cpp — source-distro & sandboxed
 // packaging. The laws pinned here, each a claim the implementation must
 // honor:
-//   1. THE SYSTEM-DEPS LANE (V16-R1, --system-deps): the distro's own
+//   1. THE SYSTEM-DEPS LANE (--system-deps): the distro's own
 //      channel — bypass vcpkg's world COMPLETELY: no triplet scan, no
 //      .dependencies/ demand, no PKG_CONFIG_PATH override. Every string-spec
 //      dep resolves against the HOST's pkg-config (the PKG_CONFIG env var
@@ -43,8 +43,8 @@ static proc_result run(const std::string& cmdline) {
     size_t n;
     while ((n = fread(buf, 1, sizeof(buf), p)) > 0) out.append(buf, n);
     // pclose RETURNS the wait status — passing it to waitpid as a pid is
-    // the ECHILD trap that reads every SUCCESS as code -1 (earned this
-    // rung, baby: the fixture's own oracle was lying).
+    // the ECHILD trap that reads every SUCCESS as code -1 (learned the hard
+    // way: the fixture's own oracle was lying).
     int st = pclose(p);
     int code = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
     return {code, out};
@@ -85,7 +85,8 @@ static void test_system_deps() {
 
     // The fabricated HOST lib: C-ABI header + static archive (the family
     // oracle — a channel that cannot link a real .a proves nothing), plus a
-    // system-style .pc (relocatable ${prefix}, Version:-stamped: the R2 law).
+    // system-style .pc (relocatable ${prefix}, Version:-stamped: the
+    // established law).
     write_file(root + "/host/include/fakelib.h", R"H(
 #ifndef FAKELIB_H
 #define FAKELIB_H
@@ -135,8 +136,8 @@ int main() {
     // THE ORACLE'S SANITY: a RECORDING vcpkg shim shadows the real one at
     // the head of PATH — any invocation writes the record and dies. This
     // box PROBED: /usr/bin/vcpkg EXISTS, so a "stripped PATH" is folklore;
-    // the recording shim is the honest oracle (the law, re-earned:
-    // a fabricating shim is a lie, a recording shim is the truth).
+    // the recording shim is the honest oracle (the law: a fabricating shim
+    // is a lie, a recording shim is the truth).
     write_file(bindir + "/vcpkg",
                "#!/bin/sh\necho \"$@\" >> '" + record + "'\nexit 1\n");
     const auto chmodv = run("chmod +x '" + bindir + "/vcpkg'");
@@ -227,7 +228,7 @@ int main() {
 }
 
 // ---------------------------------------------------------------------------
-// 2. THE RESPECT-ENV LAW (V16-R2, --respect-env / VCPM_DISTRO_MODE=1)
+// 2. THE RESPECT-ENV LAW (--respect-env / VCPM_DISTRO_MODE=1)
 // ---------------------------------------------------------------------------
 
 static void test_respect_env() {
@@ -344,7 +345,7 @@ int main() {
 }
 
 // ---------------------------------------------------------------------------
-// 3. THE DESTDIR LAW (V16-R3, --destdir)
+// 3. THE DESTDIR LAW (--destdir)
 // ---------------------------------------------------------------------------
 
 static void test_destdir() {
@@ -394,7 +395,7 @@ int main() { std::printf("r3 says %d\n", r3_answer()); return 0; }
               "the staged app runs from its image home — got: " + trim(r.out));
 
     // t2 THE FAMILY: archive, public header, and .pc all land under the
-    // image — the full V12 staging shape, relocated.
+    // image — the full staging shape, relocated.
     CHECK_MSG(fs::exists(img + "/usr/lib/libr3lib.a"),
               "the lib archive stages under the image — got: " + trim(b.out));
     CHECK_MSG(fs::exists(img + "/usr/include/r3lib/r3lib.hpp"),
@@ -441,7 +442,7 @@ int main() { std::printf("r3 says %d\n", r3_answer()); return 0; }
     CHECK_MSG(contains(pc2, "prefix=" + root + "/usr2"),
               "the flag-less .pc records its own prefix — got: " + pc2);
 
-    // t6 THE AMBIENT TWIN (drawn spec): $DESTDIR defaults --destdir — the
+    // t6 THE AMBIENT TWIN (the spec): $DESTDIR defaults --destdir — the
     // packager's env owns the staging root without the flag (the universal
     // automake/debhelper convention; the spec's own words).
     const auto b3 = run("cd '" + root + "' && DESTDIR='" + img +
@@ -457,7 +458,7 @@ int main() { std::printf("r3 says %d\n", r3_answer()); return 0; }
 }
 
 // ---------------------------------------------------------------------------
-// 4. THE OFFLINE VENDORED LANE (V16-R4, --offline --vendor-dir)
+// 4. THE OFFLINE VENDORED LANE (--offline --vendor-dir)
 // ---------------------------------------------------------------------------
 
 static void test_offline_vendor() {
@@ -472,7 +473,7 @@ static void test_offline_vendor() {
 
     // THE ORACLE'S SANITY: a RECORDING git shim shadows the real one at the
     // head of PATH (records + exit 1) — any git invocation is caught
-    // red-handed. R1's law, re-earned: recording shims are the truth.
+    // red-handed. The established law: recording shims are the truth.
     write_file(bindir + "/git",
                "#!/bin/sh\necho \"$@\" >> '" + gitrec + "'\nexit 1\n");
     const auto chmodg = run("chmod +x '" + bindir + "/git'");

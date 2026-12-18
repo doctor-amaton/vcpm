@@ -1,6 +1,6 @@
 // tests/test_install.cpp — the contract: `vcpm install`, the vcpkg channel.
 //
-// The laws pinned here (MILESTONES.md V3, AGENTS.md invariants):
+// The laws pinned here:
 //
 //   1. INSTALL IS THE CHANNEL — a manifest declaring top-level deps must not
 //      build until `vcpm install` has landed them (the guard stays green
@@ -118,7 +118,7 @@ static std::string trim(const std::string& s) {
 // SHIM_EXIT (default 0) controls the exit code.
 
 static const char* k_shim_script = R"SHIM(#!/bin/bash
-# V23-R14: the depend-info voice — handled SEPARATELY from install: NO
+# the depend-info voice — handled SEPARATELY from install: NO
 # recording (the install's argv/cwd/env record stays intact), NO tree
 # fabrication. SHIM_DEPEND_INFO (when set) is emitted verbatim as the
 # depend-info JSON closure; unset emits NOTHING, so the writer degrades
@@ -145,7 +145,7 @@ for t in $triplets; do
   root="$PWD/vcpkg_installed/$t"
   mkdir -p "$root/include" "$root/lib/pkgconfig"
   printf '#pragma once\nint fakelib_double(int);\n' > "$root/include/fakelib.h"
-  printf 'prefix=%s\nName: fakelib\nDescription: fake dependency for vcpm V3 tests\nVersion: 1.0.0\nCflags: -I${prefix}/include\nLibs: -L${prefix}/lib -lfakelib\n' "$root" > "$root/lib/pkgconfig/fakelib.pc"
+  printf 'prefix=%s\nName: fakelib\nDescription: fake dependency for vcpm tests\nVersion: 1.0.0\nCflags: -I${prefix}/include\nLibs: -L${prefix}/lib -lfakelib\n' "$root" > "$root/lib/pkgconfig/fakelib.pc"
   src="$(mktemp)"
   printf '#include "fakelib.h"\nint fakelib_double(int x) { return x * 2; }\n' > "$src"
   obj="$(mktemp)"
@@ -153,7 +153,7 @@ for t in $triplets; do
   ar rcs "$root/lib/libfakelib.a" "$obj"
   rm -f "$src" "$obj"
 done
-# Real vcpkg (2026-11-30, probed 2026-12-11 on diesel) drops a METADATA dir
+# Real vcpkg (2026-11-30) drops a METADATA dir
 # beside the triplet dirs: vcpkg_installed/vcpkg/{status,manifest-info.json,...}.
 # It is NOT a triplet: vcpm's scan must count prefixes (include/ or lib/),
 # not directory entries. The shim lies the same lie reality tells.
@@ -202,7 +202,7 @@ static const char* k_manifest_norm_specs = R"JSON({
   }
 })JSON";
 
-// The full V2 fixture (static lib + app + test) plus a top-level vcpkg dep.
+// The full fixture (static lib + app + test) plus a top-level vcpkg dep.
 static const char* k_manifest_extdep = R"JSON({
   "name": "fixture",
   "std": "c++20",
@@ -369,7 +369,7 @@ static void test_install_normalizes_version_specs() {
     std::string shim = make_shim(g_tmp + "/shim-norm");
     std::string rec = g_tmp + "/rec-norm";
     // The `name@spec` string wire form is DEAD — vcpkg rejects it
-    // outright (probed 2026-12-14). Explicit specs resolve against the
+    // outright. Explicit specs resolve against the
     // version DB; with no probeable registry (this run is hermetic:
     // VCPKG_ROOT= empty) they degrade to bare names + an honest note.
     auto r = run("cd " + root + " && VCPKG_ROOT= " + shim_env(shim, rec) +
@@ -514,8 +514,8 @@ static void test_e2e_archive_replacement_relinks() {
     // the first build. The second build must relink the demo against it.
     // Ninja cannot see -lfakelib as an input unless the link edge records
     // what the linker actually opened — otherwise "no work to do" is a lie
-    // and the stale binary ships. This is the diesel incident (2026-12-13),
-    // inverted: there the archive changed under a blind ninja; here the test
+    // and the stale binary ships. This is the diesel incident, inverted:
+    // there the archive changed under a blind ninja; here the test
     // IS the archive replacement, and the binary must follow.
     std::string root = g_tmp + "/e2e-stale";
     make_extdep_fixture(root);
@@ -568,11 +568,11 @@ static void test_e2e_archive_replacement_relinks() {
 // ---------------------------------------------------------------------------
 //
 // After a SUCCESSFUL install, vcpm runs `vcpkg depend-info --format=json`
-// (manifest mode: cwd .dependencies/, NO port args — probed 2026-12-17:
-// per-port args die in manifest mode, the bare form resolves the generated
-// manifest's OWN full transitive closure) and normalizes it into
-// .dependencies/vcpm-graph.json — the artifact the R12 gate + R13 full-closure
-// SBOM read: {"graphVersion":1,"packages":{name:{version,license,deps}}}.
+// (manifest mode: cwd .dependencies/, NO port args — per-port args die in
+// manifest mode, the bare form resolves the generated manifest's OWN full
+// transitive closure) and normalizes it into
+// .dependencies/vcpm-graph.json — the artifact the license gate +
+// full-closure SBOM read: {"graphVersion":1,"packages":{name:{version,license,deps}}}.
 // THE HONOR LAW: depend-info needs a probeable registry (VCPKG_ROOT); when it
 // is absent the call fails and the writer degrades honestly — NO cache, NO
 // fabricated edges, the install STILL succeeds.
@@ -671,7 +671,7 @@ int main(int argc, char** argv) {
     }
     g_tmp = make_tmpdir();
     if (g_tmp.empty()) return harness::summary("test_install");
-    // R5 containment: hermetic probe-cache home (never the real ~/.vcpm).
+    // Containment: hermetic probe-cache home (never the real ~/.vcpm).
     setenv("VCPM_CACHE_HOME", (g_tmp + "/cache").c_str(), 1);
 
     // 1. CLI surface
@@ -697,7 +697,7 @@ int main(int argc, char** argv) {
     test_e2e_install_build_run();
     test_e2e_archive_replacement_relinks();
 
-    // 7. V23-R14: the install-time graph cache
+    // 7. the install-time graph cache
     test_install_writes_graph_cache();
     test_install_graph_cache_degrades_honestly();
 

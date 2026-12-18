@@ -7,7 +7,7 @@
 // with hand-injected version scripts; forcing vcpm authors to inject
 // raw -Wl,--version-script / /DEF: flags through ldflags would violate
 // semantics-in-flags-out AND duplicate symbol lists across platforms.
-// This rung gives the target its OWN "exports" allowlist.
+// This suite gives the target its OWN "exports" allowlist.
 //
 // The laws pinned here, each a claim the implementation must honor:
 //   1. THE CLOSED SCHEMA — "exports" is an array of non-empty linker
@@ -19,7 +19,7 @@
 //      naming the target and the member (the src/asmFlags/optimize
 //      precedent: exclusion is structural, not policed). On a STATIC
 //      lib it is accepted and structurally inert (no solink edge exists
-//      — the systemLibs precedent, V14-R7).
+//      — the systemLibs precedent).
 //   3. THE GRAPH + CONTENT-DIFF ORACLE — a shared lib with exports emits
 //      <build_dir>/exports/<target>.ver (sorted global: entries +
 //      local: *;), wires -Wl,--version-script,... onto the solink ldflags
@@ -35,7 +35,7 @@
 //      the target's allowlist (the defines/systemLibs/asmFlags merge
 //      precedent); a non-matching block's do not.
 //   6. THE BOOTSTRAP SYNC GATE — this suite rides `make check` (the
-//      V16-R5 law: registered in the root Makefile's all + check).
+//      bootstrap law: registered in the root Makefile's all + check).
 //
 // Magic numbers are evidence: every literal below is a claim.
 

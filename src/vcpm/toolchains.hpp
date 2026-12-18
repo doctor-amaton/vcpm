@@ -16,8 +16,8 @@
 //     listing the known ones: the closed-schema law extends to the
 //     toolchain axis.
 //
-// Builtin triples: the four names vcpm ships resolutions for (MILESTONES
-// V14). Their compiler fields are SYNTHESIZED command names — a name is a
+// Builtin triples: the four names vcpm ships resolutions for.
+// Their compiler fields are SYNTHESIZED command names — a name is a
 // promise, PATH is the judge: main.cpp probes every declared compiler and
 // dies naming the missing one. The table carries names and platform words
 // only; no flags, no paths, no product knowledge.
@@ -38,7 +38,7 @@ struct profile {
     std::string triple;         // required — names the build layout
     std::string os;             // "" = not declared (the probe fills it)
     std::string arch;           // "" = not declared (the probe fills it)
-    std::string vcpkg_triplet;  // "" = not declared (V14-R4 consumes)
+    std::string vcpkg_triplet;  // "" = not declared (the target axis consumes)
     std::string cc;             // C compiler command
     std::string cxx;            // C++ compiler command
     std::string ar;             // archiver command
@@ -58,7 +58,7 @@ struct parse_result {
 // The builtin table: name -> the profile the platform's own naming implies.
 // These are NAMES, not knowledge: every field here is a command name or a
 // platform word the tool itself would report. apple-darwin's clang needs
-// its -target flag synthesis to ride with the platform-support rung — the
+// its -target flag synthesis to ride with future platform support — the
 // table ships the honest command names today.
 inline bool lookup_builtin(std::string_view name, profile& out) {
     out = profile{};
@@ -110,7 +110,7 @@ inline bool lookup_builtin(std::string_view name, profile& out) {
 // ordering (probe_toolchain: gcc first, then clang): "clang" anywhere in a
 // declared compiler name -> clang; the exact MSVC driver names -> msvc;
 // everything else -> gcc. The msvc branch is plumbing for a future msvc-
-// cross rung (its own failing test will demand it); today no builtin triple
+// cross target; today no builtin triple
 // is msvc, so family only ever matters for flag spelling.
 inline std::string infer_family(std::string_view cc, std::string_view cxx) {
     for (const std::string_view name : {cc, cxx})
@@ -131,7 +131,7 @@ inline const std::vector<std::string>& builtin_triple_names() {
     return names;
 }
 
-// THE ENV-EXPANSION LAW — the Commander's ruling (2026-12-15): the
+// THE ENV-EXPANSION LAW: the
 // USER installs the SDK; the maintainer READS the environment variable and
 // passes it along to whoever needs it, without polluting the PATH. A
 // toolchain profile's string fields carry "$VAR" / "${VAR}" references
@@ -140,7 +140,7 @@ inline const std::vector<std::string>& builtin_triple_names() {
 //   - an UNSET variable is an honest death naming it (the caller's callback);
 //   - a "$" with no name behind it is a LITERAL (never a death);
 //   - single pass: no recursive expansion (a reference's value is verbatim).
-// The sdks locator keeps its OWN law (V15-R3: ordered `env` names — the
+// The sdks locator keeps its OWN law (ordered `env` names — the
 // FIRST set defines the SDK root); this expansion is the profile's channel.
 inline bool expand_env(std::string_view in, std::string& out,
                        const std::function<void(const std::string&)>& unset) {

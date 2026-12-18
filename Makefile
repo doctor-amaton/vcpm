@@ -1,4 +1,4 @@
-# vcpm bootstrap build — hand-written, dependency-free by design (V1).
+# vcpm bootstrap build — hand-written, dependency-free by design.
 #
 # Out-of-source: every artifact lands in build/ (gitignored). Sacred law:
 # `clean` touches ONLY build/. Never the source tree, never .git.
@@ -36,7 +36,7 @@ $(BUILD)/vcpm: $(CLI_OBJS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ $(CLI_OBJS)
 
 # The bundled GLSL plugin: first-party C++, same flags, vendored nlohmann.
-# It is a normal program speaking the V8 wire protocol — product knowledge
+# It is a normal program speaking the plugin wire protocol — product knowledge
 # about GLSL lives HERE, never in the schema.
 $(BUILD)/vcpm-plugin-glsl: src/plugins/glsl_main.cpp third_party/nlohmann/json.hpp $(HEADERS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ src/plugins/glsl_main.cpp
@@ -214,7 +214,7 @@ check: $(BUILD)/test_manifest $(BUILD)/test_ninja $(BUILD)/test_install $(BUILD)
 	./$(BUILD)/test_favorite_color ./$(BUILD)/vcpm
 	./$(BUILD)/test_structure ./$(BUILD)/vcpm
 
-# V10-R1: single-binary install — the npm `install -g` moment. The product
+# Single-binary install — the npm `install -g` moment. The product
 # pair (vcpm + vcpm-plugin-glsl) lands in $(PREFIX)/bin; nothing else, ever.
 # The sacred law extends here: install/uninstall touch ONLY $(PREFIX)/bin —
 # never the source tree, never .git.

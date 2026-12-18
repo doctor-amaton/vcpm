@@ -14,7 +14,7 @@
 //   2. VCPM_PREFIX — the env var is staging intent: bare `vcpm install`
 //      with VCPM_PREFIX set and an install block declared stages to the
 //      env dir; the --prefix FLAG beats the env; an EMPTY env is unset.
-//      Ledgered asymmetry: an env var can NEVER turn a successful bare
+//      The asymmetry: an env var can NEVER turn a successful bare
 //      install (deps-only contract) into an error — a manifest without an
 //      install block + VCPM_PREFIX set keeps its deps-only contract,
 //      while --prefix on such a manifest remains an honest error.
@@ -94,7 +94,7 @@ static std::string make_tmpdir() {
     return d ? std::string(d) : std::string();
 }
 
-// The standard V12-R2 fixture: a shared lib (the RPATH star), a static lib
+// The standard fixture: a shared lib (the RPATH star), a static lib
 // with public headers, an app linking the shared lib, one asset, and the
 // install block declaring it all.
 static const char* k_r2_manifest = R"MANIFEST({
@@ -311,7 +311,7 @@ static void test_vcpm_prefix_env_stages() {
 }
 
 static void test_vcpm_prefix_cannot_break_deps_only_contract() {
-    // The ledgered asymmetry: a manifest WITHOUT an install block +
+    // The asymmetry: a manifest WITHOUT an install block +
     // VCPM_PREFIX set keeps its deps-only contract — an env var can never
     // turn a successful bare install into an error. (--prefix on such a
     // manifest remains an honest error: that one IS explicit intent.)

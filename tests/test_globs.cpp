@@ -1,11 +1,11 @@
 // tests/test_globs.cpp — the contract: test-suite glob discovery.
 //
-// The laws pinned here (MILESTONES.md V7):
+// The laws pinned here:
 //
 //   1. PER-FILE TEST EXPANSION — a "type": "test" target whose src contains a
 //      glob expands each matched file into its OWN standalone test executable
 //      (named after the file stem), inheriting deps/includeDirs/std/warnings/
-//      optimize/after. Adding tests/test_m19_new_feature.cpp requires ZERO
+//      optimize/after. Adding tests/test_new_feature.cpp requires ZERO
 //      edits to vcpm.json.
 //   2. THE ASYMMETRY IS THE SEMANTICS — explicit (magic-free) src stays a
 //      single binary named after the target (multi-file suites still supported);
@@ -181,7 +181,7 @@ static const char* k_app_main =
     "int main() { extra(); std::printf(\"appdemo ok\\n\"); return 0; }\n";
 static const char* k_app_extra = "int extra() { return 7; }\n";
 
-// Writes the full V7 fixture project (manifest + alpha/beta/gamma + solo +
+// Writes the full fixture project (manifest + alpha/beta/gamma + solo +
 // app + mathlib) under a fresh subdir of g_tmp. Returns the project root.
 static std::string make_v7_fixture(const std::string& name) {
     const std::string root = g_tmp + "/" + name;
@@ -228,13 +228,13 @@ static int count_link_edges_with_lib(const std::string& text) {
 }
 
 // ---------------------------------------------------------------------------
-// 1. Per-file expansion: the core V7 law
+// 1. Per-file expansion: the core law
 // ---------------------------------------------------------------------------
 
 static void test_glob_test_target_expands_per_file() {
     const std::string root = make_v7_fixture("expand");
     const auto r = emit_fixture(k_manifest_v7, root);
-    CHECK_MSG(r.ok, "V7 fixture must emit, got: " +
+    CHECK_MSG(r.ok, "the fixture must emit, got: " +
                [r] {
                    std::string s;
                    for (auto& e : r.errors) s += e + "; ";
@@ -250,7 +250,7 @@ static void test_glob_test_target_expands_per_file() {
     // The TARGET NAME is no longer a binary: glob test targets expand per file.
     CHECK_MSG(r.text.find(".build/bin/suites") == std::string::npos,
               "the target name must not name a binary once its src globs");
-    // Object edges ride the target-name obj dir (V2 layout, unchanged).
+    // Object edges ride the target-name obj dir (the layout, unchanged).
     CHECK_MSG(r.text.find(".build/obj/suites/tests/test_alpha.o") !=
                   std::string::npos,
               "object path keeps the target-name obj dir");
@@ -297,7 +297,7 @@ static void test_expansion_inherits_target_semantics() {
     CHECK_MSG(r.text.find("-Iinc") != std::string::npos,
               "the target's includeDirs must reach the expanded compiles");
     CHECK_MSG(count_occurrences(r.text, "-Isrc/mathlib") >= 3,
-              "publicIncludeDirs must reach lib + consumers (V2 law holds)");
+              "publicIncludeDirs must reach lib + consumers");
     // `after` order-only edges: every expanded object edge waits for mathlib.
     CHECK_MSG(count_occurrences(r.text, "|| .build/bin/libmathlib.a") >= 3,
               "after must order every expanded binary behind mathlib");
@@ -329,7 +329,7 @@ static void test_app_glob_stays_single_binary() {
     // App targets keep the merged behavior even with a glob src: two
     // sources (main.cpp + extra.cpp) -> ONE binary named after the target.
     CHECK_MSG(r.text.find(".build/bin/appdemo: link") != std::string::npos,
-              "app glob merges into one binary (V2 behavior unchanged)");
+              "app glob merges into one binary");
     CHECK_MSG(r.text.find(".build/bin/extra") == std::string::npos,
               "app sources must not expand per file");
     CHECK_MSG(r.text.find(".build/obj/appdemo/app/main.o") != std::string::npos &&
@@ -513,8 +513,8 @@ static void test_cli_pattern_works_without_test_targets() {
 
 static void test_cli_test_manifest_path_argument_still_works() {
     const std::string root = make_v7_fixture("manifest-arg");
-    // The V2-era contract: `vcpm test <path>` treats an EXISTING FILE argument
-    // as the manifest path. Pattern filtering must not break it.
+    // The established contract: `vcpm test <path>` treats an EXISTING FILE
+    // argument as the manifest path. Pattern filtering must not break it.
     const auto r = run("cd " + g_tmp + " && " + g_vcpm + " test " +
                        root + "/vcpm.json");
     CHECK_MSG(r.code == 0, "a file argument is still a manifest path: " + r.out);
@@ -530,7 +530,7 @@ int main(int argc, char** argv) {
     }
     g_tmp = make_tmpdir();
     if (g_tmp.empty()) return harness::summary("test_globs");
-    // R5 containment: hermetic probe-cache home (never the real ~/.vcpm).
+    // Containment: hermetic probe-cache home (never the real ~/.vcpm).
     setenv("VCPM_CACHE_HOME", (g_tmp + "/cache").c_str(), 1);
 
     test_glob_test_target_expands_per_file();

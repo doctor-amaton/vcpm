@@ -1,13 +1,13 @@
 // tests/test_manifest.cpp — the contract: TOTAL JSON frontend + schema.
 //
-// The laws pinned here (AGENTS.md "Inherited invariants", MILESTONES.md V1):
+// The laws pinned here:
 //
 //   1. TOTALITY — parsing never throws. Every input yields a consistent
 //      result: ok <=> no errors. Diagnostics carry file:line:col.
 //   2. SCHEMA — vcpm.json is a CLOSED schema: unknown fields die at parse
 //      time with precise diagnostics, not at build time with a ninja mystery.
-//      Target types are exactly app|test|custom (Commander's ruling:
-//      "leave it generic" — zero special cases, zero product knowledge).
+//      Target types are exactly app|test|custom ("leave it generic":
+//      zero special cases, zero product knowledge).
 //      Validation RECOVERS: independent violations all get reported.
 //   3. CLI — `vcpm validate` exits nonzero on a bad manifest, zero on a good
 //      one; `--help` exits zero; the diagnostic format is file:line:col: error:.
@@ -110,9 +110,9 @@ static const char* k_valid = R"JSON({
   "scripts": { "start": "./build/demo" }
 })JSON";
 
-// The closed-schema law, pinned with a field unknown at every rung of the
-// ladder: "versions" (the misspelling that never enters the schema, forever;
-// "version" itself graduated to a KNOWN top-level field at V15-R2 — the
+// The closed-schema law, pinned with a field unknown at every step:
+// "versions" (the misspelling that never enters the schema, forever;
+// "version" itself graduated to a KNOWN top-level field — the
 // pkgconf 3.x Version:-law demanded it — and the law's evidence moved to
 // this stand-in, which still dies at parse, naming itself).
 static const char* k_unknown_top = R"JSON({
@@ -120,10 +120,10 @@ static const char* k_unknown_top = R"JSON({
   "name": "fixture"
 })JSON";
 
-// V1's target schema was deliberately minimal; V2 grows src/deps/linkage via
-// failing tests (the ladder works). This fixture pins the CLOSED-schema law
-// with a field that is unknown at every rung: "sources" (the misspelling that
-// is not in the schema, forever).
+// The target schema is deliberately minimal; src/deps/linkage grew in via
+// failing tests. This fixture pins the CLOSED-schema law with a field that
+// is unknown at every step: "sources" (the misspelling that is not in the
+// schema, forever).
 static const char* k_unknown_target_field = R"JSON({
   "name": "fixture",
   "targets": { "demo": { "type": "app", "sources": "x.cpp" } }
@@ -186,9 +186,9 @@ static const char* k_syntax_bad = R"JSON({
   "name": ,
 })JSON";
 
-// Semantic compiler options: V1 pins their TYPES (string/bool/int); the value
-// domains (which std strings, which linkage words) are V2's failing test to
-// demand, because that's where they become flags.
+// Semantic compiler options: the schema pins their TYPES (string/bool/int);
+// the value domains (which std strings, which linkage words) await a failing
+// test to demand them, because that's where they become flags.
 static const char* k_std_not_string = R"JSON({
   "name": "fixture",
   "std": 42
@@ -204,10 +204,10 @@ static const char* k_optimize_not_int = R"JSON({
   "optimize": "3"
 })JSON";
 
-// Library visibility fields: V1 pins types (array-of-string / string).
-// The camelCase law (Commander's ruling, 2026-12-13): multi-word JSON entries
-// are camelCase — the snake_case spellings are unknown fields now (clean
-// break, closed schema; the field list in the diagnostic is the hint).
+// Library visibility fields: the schema pins types (array-of-string / string).
+// The camelCase law: multi-word JSON entries are camelCase — the snake_case
+// spellings are unknown fields now (clean break, closed schema; the field
+// list in the diagnostic is the hint).
 static const char* k_include_dirs_not_array = R"JSON({
   "name": "fixture",
   "targets": { "demo": { "type": "app", "includeDirs": "src" } }

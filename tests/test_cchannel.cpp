@@ -3,9 +3,9 @@
 // The PVR_PSP2 dogfood exposed the gap: the driver stack is 100% C (zero
 // .cpp — the extension census is the evidence), but vcpm's C++ channel feeds
 // EVERY source to tc.cxx, forcing C++ semantics (the void*→unsigned-int
-// conversions, the whole C-vs-C++ class). The Commander's ruling
-// (2026-12-15): add a C channel — .c sources ride tc.cc (the C compiler),
-// .cpp/.cc/.cxx ride tc.cxx. Extension-based compiler selection.
+// conversions, the whole C-vs-C++ class). The fix: add a C channel — .c
+// sources ride tc.cc (the C compiler), .cpp/.cc/.cxx ride tc.cxx.
+// Extension-based compiler selection.
 //
 // The oracle is the box: a .c file that is VALID C but INVALID C++ (the
 // implicit void*→int* conversion) must compile under the C channel. Before

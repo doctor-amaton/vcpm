@@ -1,8 +1,8 @@
 // src/vcpm/licenses.hpp — LICENSE EVIDENCE, the SBOM's raw material.
 //
-// The drawn spec assumed the evidence came from share/<port>/vcpkg.json or a
-// CONTROL stanza. PROBED FALSE on the real installed layout (diesel's
-// .dependencies, 2026-12): share/<port>/ carries NEITHER. What it DOES carry
+// The obvious guess — evidence from share/<port>/vcpkg.json or a CONTROL
+// stanza — is FALSE on the real installed layout: share/<port>/ carries
+// NEITHER. What it DOES carry
 // is vcpkg's OWN per-port SPDX document — vcpkg.spdx.json, whose port package
 // carries licenseConcluded (real SPDX identifiers, compound expressions
 // included: "(FTL OR GPL-2.0-or-later)", "BSD-2-Clause AND ISC") — beside the
@@ -198,7 +198,7 @@ inline evidence from_native_package(const fs::path& package_dir,
     return ev;
 }
 
-// The SDK channel — the drawn spec's LAST extractor source. A vendor
+// The SDK channel — the LAST extractor source. A vendor
 // SDK locator MAY declare an optional "license" (the closed schema grew that
 // one known member). For an SDK there is no installed SPDX document to read;
 // the locator's declaration IS the evidence. THE HONOR LAW applies: a license

@@ -1,6 +1,6 @@
 // tests/test_ninja.cpp — the contract: manifest → build.ninja → real builds.
 //
-// The laws pinned here (MILESTONES.md V2, AGENTS.md invariants):
+// The laws pinned here:
 //
 //   1. SEMANTICS IN, FLAGS OUT — the manifest declares meaning (std, warnings,
 //      optimize); the emitter translates meaning into probed toolchain flags.
@@ -198,7 +198,7 @@ static vcpm::ninja::toolchain gcc_toolchain() {
 
 static void test_schema_accepts_v2_manifest() {
     auto vr = vcpm::manifest::validate(k_manifest_static, "vcpm.json");
-    CHECK_MSG(vr.ok, "V2 fixture manifest must validate, got: " +
+    CHECK_MSG(vr.ok, "fixture manifest must validate, got: " +
                          [vr] {
                              std::string s;
                              for (auto& e : vr.errors) s += e.message + "; ";
@@ -322,7 +322,7 @@ static void test_schema_optimize_range() {
 }
 
 static void test_schema_still_rejects_unknown_fields() {
-    // The closed schema stays closed: V2 grows KNOWN fields, not the frontier.
+    // The closed schema stays closed: it grows KNOWN fields, not the frontier.
     auto unknown_target = vcpm::manifest::validate(R"JSON({
   "name": "f",
   "targets": { "demo": { "type": "app", "srcs": ["x.cpp"] } }
@@ -372,8 +372,9 @@ static void test_emit_header_and_rules() {
 }
 
 static void test_emit_depfile_invariant() {
-    // The Commander's law: every cxx rule carries -MMD -MF $out.d, deps = gcc,
-    // depfile = $out.d. Text-pinned here; proven end-to-end further down.
+    // The header-tracking law: every cxx rule carries -MMD -MF $out.d,
+    // deps = gcc, depfile = $out.d. Text-pinned here; proven end-to-end
+    // further down.
     std::string root = g_tmp + "/dep";
     make_fixture(root, k_manifest_static);
     auto r = emit_fixture(k_manifest_static, root, gcc_toolchain());
@@ -389,7 +390,7 @@ static void test_emit_depfile_invariant() {
 static void test_emit_link_trace_depfile() {
     // The staleness law: -l flags are invisible strings to ninja — the
     // freshness graph cannot see .dependencies archives, so a replaced
-    // archive ships silently stale (diesel, 2026-12-13: libSDL3.a grew the
+    // archive ships silently stale (diesel: libSDL3.a grew the
     // SDL_GPU vulkan backend, the binary kept the old one, "no work to do"
     // was a lie). The link edge must record what the linker actually opened:
     // -Wl,-t (GNU ld ground truth) traces every file, and the emitter
@@ -556,7 +557,7 @@ static void test_emit_lib_with_deps_is_rejected() {
   }
 })JSON";
     auto r = emit_fixture(manifest, root, gcc_toolchain());
-    CHECK_MSG(!r.ok, "lib-with-deps must be rejected at V2");
+    CHECK_MSG(!r.ok, "lib-with-deps must be rejected");
 }
 
 // ---------------------------------------------------------------------------
@@ -703,9 +704,9 @@ static void test_e2e_run_verb() {
 }
 
 static void test_e2e_deps_guard_until_v3() {
-    // Top-level deps are the vcpkg channel; vcpm install arrives at V3. Until
-    // then, a manifest declaring deps must fail with an honest pointer, not a
-    // mystery.
+    // Top-level deps are the vcpkg channel; vcpm install is not wired up
+    // yet. Until then, a manifest declaring deps must fail with an honest
+    // pointer, not a mystery.
     std::string root = g_tmp + "/e2e-deps";
     write_file(root + "/vcpm.json", R"JSON({
   "name": "f",

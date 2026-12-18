@@ -1,8 +1,8 @@
-// src/vcpm/caps_cache.hpp — V6/R5: the probe cache, a PERFORMANCE layer and
+// src/vcpm/caps_cache.hpp — the probe cache, a PERFORMANCE layer and
 // never a correctness one.
 //
-// MILESTONES V6: "cache passing probes in ~/.vcpm/host-caps.json (keyed by
-// OS/distro version) for 0ms steady-state startup". The npm appeal is SPEED;
+// The goal: cache passing probes in ~/.vcpm/host-caps.json (keyed by
+// OS/distro version) for 0ms steady-state startup. The npm appeal is SPEED;
 // a preflight that re-runs a dozen shell probes on every invocation would feel
 // slower than the thing it mocks.
 //

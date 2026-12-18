@@ -19,9 +19,9 @@
 //      diagnostic naming the claimant manifests. A path-dep CYCLE dies,
 //      naming the chain.
 //   4. HONEST DEATH — a missing dep manifest dies naming the path. A dep
-//      with a bad schema dies with the DEP's own file:line:col. (V13-R2:
-//      the git kind became resolvable — against a dead url it dies with
-//      git's own words, pinned below. V13-R3: root-level registry-kind
+//      with a bad schema dies with the DEP's own file:line:col. (The
+//      git kind became resolvable — against a dead url it dies with
+//      git's own words, pinned below. Root-level registry-kind
 //      deps RESOLVE via composed-url forwarding, pinned in
 //      test_registries.cpp; only registry deps nested inside a path
 //      dep still refuse "not yet resolvable".)
@@ -283,7 +283,7 @@ static void test_dep_bad_schema_reports_dep_origin() {
 
 static void test_source_kinds_refused_honestly() {
     // The git kind is RESOLVABLE now — against a dead url it dies
-    // honestly, with git's own words and the url named. V13-R3: root-level
+    // honestly, with git's own words and the url named. Root-level
     // registry-kind deps resolve via composed-url forwarding (pinned in
     // test_registries.cpp); only registry deps nested inside a path
     // dep still die "not yet resolvable".

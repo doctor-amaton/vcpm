@@ -3,8 +3,8 @@
 // The dogfood (PVR_PSP2) proved the need: the GT .vcxproj files carry a
 // PER-PROJECT <OptimizationLevel> (Level3 for the driver libs, Level2 for
 // wsegl + the unittests), but vcpm had ONE global "optimize" for every
-// target. A single knob cannot mirror per-project levels. This rung gives the
-// target its OWN optimize.
+// target. A single knob cannot mirror per-project levels. This suite gives
+// the target its OWN optimize.
 //
 // The laws pinned here, each a claim the implementation must honor:
 //   1. THE PER-TARGET FIELD — a built-in target may carry "optimize": an

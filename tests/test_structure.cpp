@@ -1,10 +1,11 @@
 // tests/test_structure.cpp — the structural gate.
 //
-// main.cpp is the CLI's monolith, and it shrinks one organ per rung. This
-// suite pins the ratchet: main.cpp must stay at or under the line budget,
-// and the budget only ever moves DOWN. A rung that fails to shrink the
-// monolith fails here; a rung that shrinks it ratchets the budget to the
-// new actual. The floor is 1500 — the target for a fully modularized CLI.
+// main.cpp is the CLI's monolith, and the goal is to shrink it as code moves
+// out into modules. This suite pins the ratchet: main.cpp must stay at or
+// under the line budget, and the budget only ever moves DOWN — when the
+// monolith shrinks, the budget is re-pinned to the new actual count,
+// tightening the ratchet. Any change that grows the monolith past the budget
+// fails here. The floor is 1500 — the target for a fully modularized CLI.
 //
 // The second check is manifest hygiene: every literal src entry in
 // vcpm.json must exist on disk. A renamed or deleted source that the
@@ -23,8 +24,8 @@
 namespace fs = std::filesystem;
 
 // THE RATCHET BUDGET. main.cpp must stay <= this many lines. This number
-// only ever decreases: each organ extraction ratchets it to the new actual.
-static constexpr size_t k_main_line_budget = 3616;
+// only ever decreases: each extraction ratchets it to the new actual.
+static constexpr size_t k_main_line_budget = 3582;
 
 static std::string find_repo_root(const char* vcpm_bin) {
     std::error_code ec;
@@ -64,7 +65,7 @@ int main(int argc, char** argv) {
               "main.cpp is " + std::to_string(lines) +
                   " lines — over the ratchet budget of " +
                   std::to_string(k_main_line_budget) +
-                  "; extract an organ or ratchet honestly");
+                  "; extract code or lower the budget honestly");
 
     // 2. MANIFEST HYGIENE: every literal src entry exists on disk.
     std::ifstream in(fs::path(root) / "vcpm.json", std::ios::binary);

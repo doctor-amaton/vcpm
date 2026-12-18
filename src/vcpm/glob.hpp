@@ -5,7 +5,7 @@
 // are a bug factory. The law, pinned by the suites:
 //   - Magic characters per segment: * ? [...]  (fnmatch, FNM_PATHNAME — *
 //     never eats a slash, so a pattern matches one directory level per star)
-//   - V12: a segment that is EXACTLY `**` is a globstar — zero or more
+//   - A segment that is EXACTLY `**` is a globstar — zero or more
 //     directory levels (the bash/git/npm convention). Everything else is
 //     unchanged: one level per star, lexicographic, deduped.
 //   - Expansion is lexicographic and deduped, so generation is byte-deterministic

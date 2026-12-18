@@ -9,10 +9,9 @@
 // deps = gcc — so #include edits trigger incremental REASSEMBLY).
 // `asmFlags` ride the asm edges (pure: alone; preprocessed: after the
 // -I/-D world). The interactions die honestly at generation time: msvc has
-// no GAS, unity batches C++ TUs, a modules target is depfile-free, and the
-// .asm channel (nasm) is not yet wired (V19-R2 lands it).
+// no GAS, unity batches C++ TUs, a modules target is depfile-free.
 //
-// THE COMPEDB HYGIENE IS STRUCTURAL: V11's DB is born via
+// THE COMPEDB HYGIENE IS STRUCTURAL: the DB is born via
 // `ninja -t compdb cxx` — an exact rule-name filter. as/as_cpp edges never
 // enter compile_commands.json (pinned, not hoped): clangd never chokes on
 // a non-C-driver invocation.
@@ -24,8 +23,8 @@
 // (-MD: Makefile format, %include tracked). The probe law: any .asm source
 // demands nasm on PATH; a failing nasm dies through ninja with its words.
 //
-// The fixture is x86_64 AT&T syntax — the ladder's home; other architectures
-// skip honestly. Magic numbers are evidence: every literal below is a claim.
+// The fixture is x86_64 AT&T syntax; other architectures skip honestly.
+// Magic numbers are evidence: every literal below is a claim.
 
 #include "harness.hpp"
 
@@ -83,8 +82,8 @@ static void write_file(const std::string& path, const std::string& content) {
 // ---------------------------------------------------------------------------
 
 static void test_gas_channels() {
-    // The architecture guard: the fixture is x86_64 AT&T (the ladder's
-    // home); a foreign arch skips honestly, never fails falsely.
+    // The architecture guard: the fixture is x86_64 AT&T; a foreign arch
+    // skips honestly, never fails falsely.
     if (trim(run("uname -m").out) != "x86_64") {
         std::printf("SKIP test_gas_channels: fixture is x86_64 AT&T syntax\n");
         return;
@@ -205,7 +204,7 @@ static void test_gas_honest_deaths() {
     unsetenv("VCPM_TARGET");
 
     // (a) unity + asm source dies honestly (unity batches C++ TUs; an asm
-    // source is not one). [The .asm death of R1 is RETIRED at R2: the nasm
+    // source is not one). [The old .asm death is RETIRED: the nasm
     // channel is wired — test_nasm_channel pins it positively.]
     write_file(root + "/unity/vcpm.json", R"JSON({
   "name": "unitydeath",
@@ -240,7 +239,7 @@ static void test_gas_honest_deaths() {
 }
 
 // ---------------------------------------------------------------------------
-// 3. THE NASM CHANNEL — .asm, Intel syntax, triple-inferred format (R2)
+// 3. THE NASM CHANNEL — .asm, Intel syntax, triple-inferred format
 // ---------------------------------------------------------------------------
 //
 // `.asm` rides rule `nasm`: the probed nasm, `-f $nasm_format` per edge
@@ -255,7 +254,7 @@ static void test_gas_honest_deaths() {
 
 static void test_nasm_channel() {
     // The probe gate of the TEST ITSELF: nasm decides (the same law the
-    // bridge rides — a box without nasm cannot pin this rung).
+    // bridge rides — a box without nasm cannot pin this suite).
     if (run("command -v nasm").code != 0) {
         std::printf("SKIP test_nasm_channel: nasm not on PATH\n");
         return;

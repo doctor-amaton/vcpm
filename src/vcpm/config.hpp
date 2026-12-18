@@ -1,13 +1,13 @@
 // src/vcpm/config.hpp — CONFIG RESOLUTION, the shared loader.
 //
-// The Commander's stone tablet (MILESTONES.md §V24): machine-local settings
+// Machine-local settings
 // (SDK paths, env vars — VULKAN_SDK, VITASDK, console SDKs) are DECLARED in
-// vcpm.json's closed "config" block (R1) and RESOLVED here, in one shared
+// vcpm.json's closed "config" block and RESOLVED here, in one shared
 // precedence:
 //   1. the process environment (entry.env) — NEVER overridden by .vcpmrc;
 //   2. the local .vcpmrc (flat JSON {key: value}, parsed total via json.hpp);
 //   3. the declared `default` — a leading `~` expands on PATH types only;
-//   4. (R3+) the interactive prompt; R2's terminal step is the fail-fast
+//   4. the interactive prompt; the terminal step is the fail-fast
 //      diagnostic naming the key, its env var, and .vcpmrc.
 //
 // THE HONEST-DEGRADE LAWS: a missing .vcpmrc is not an error (no answers
@@ -22,14 +22,14 @@
 // environment; the resolver never calls getenv behind anyone's back. An
 // empty env value means "unset" — the two are indistinguishable by contract.
 //
-// R3 adds the PROMPT step (step 4's other face): a required key that
+// The PROMPT step (step 4's other face): a required key that
 // resolves nowhere prompts (the injected prompt_fn — the same no-sneakiness
 // law as env), validates path existence BEFORE saving, persists the answer
 // to a deterministic flat JSON .vcpmrc (merge, never clobber), and appends
 // .vcpmrc to .gitignore append-once. NO PARTIAL TRUTH: a failed run
 // persists NOTHING.
 //
-// R4 adds the INTERACTIVE GATE (resolve_interactive): prompting is a TTY
+// The INTERACTIVE GATE (resolve_interactive): prompting is a TTY
 // privilege — non-TTY stdin, CI set (ANY non-empty value; over-blocking is
 // safe, under-blocking is the crime), or --non-interactive -> the prompt
 // NEVER fires; a required miss fail-fasts naming key, env var, and .vcpmrc.
@@ -52,8 +52,8 @@ namespace vcpm::config {
 
 namespace fs = std::filesystem;
 
-// One resolved config entry — the record the R6 consumers (V15 `sdks` env
-// lookups, V14 toolchain path checks, V4-V8 plugin env payloads) will read.
+// One resolved config entry — the record the consumers (`sdks` env
+// lookups, toolchain path checks, plugin env payloads) read.
 // `source` is PROVENANCE (the house law): where the value came from —
 // "env" | "vcpmrc" | "default".
 struct resolved {
@@ -76,12 +76,12 @@ struct result {
 // The env accessor: the variable's value, or "" when unset.
 using env_fn = std::function<std::string(const std::string&)>;
 
-// The prompt accessor (R3): the entered value, or "" on decline/EOF. The
+// The prompt accessor: the entered value, or "" on decline/EOF. The
 // entry rides the call — prompt text, type, and required flag are all there
 // for the caller's UX. Injected, like env: no sneakiness on stdin either.
 using prompt_fn = std::function<std::string(const manifest::config_entry&)>;
 
-// Append-once hygiene (R3): ensure `line` appears in gitignore_path — create
+// Append-once hygiene: ensure `line` appears in gitignore_path — create
 // the file if absent, append if missing, leave untouched if present (never
 // duplicating, never clobbering). A file not ending in a newline gets one
 // before the append. EXACT-line matching: a commented entry ignores nothing.
@@ -126,7 +126,7 @@ inline std::string expand_tilde(const std::string& value,
     return home + value.substr(1);      // "~/" -> HOME + "/rest"
 }
 
-// Deterministic rc write (R3): flat JSON, sorted keys, 2-space indent,
+// Deterministic rc write: flat JSON, sorted keys, 2-space indent,
 // trailing newline — same input, same bytes. The caller has already
 // validated the file's shape (resolve() fails on a malformed rc before
 // prompting); `merged` carries existing answers + the new ones.
@@ -146,8 +146,8 @@ inline bool write_rc(const std::string& path,
 // The ONE shared loader. `entries` is the parsed "config" map (vcpm.json's
 // closed block, already validated); `rc_path` is the .vcpmrc location (a
 // missing file is an honest degrade); `get_env` is the injected env
-// accessor; `prompt` is the injected prompt accessor (R3 — empty means no
-// prompt step: the R2 fail-fast stands). Never throws — totality is the
+// accessor; `prompt` is the injected prompt accessor (empty means no
+// prompt step: the fail-fast stands). Never throws — totality is the
 // house law.
 inline result resolve(
         const std::map<std::string, manifest::config_entry>& entries,
@@ -218,7 +218,7 @@ inline result resolve(
             }
         }
         if (value.empty() && entry.required && prompt) {
-            // 4a. the prompt step (R3): a required key that resolves nowhere
+            // 4a. the prompt step: a required key that resolves nowhere
             // prompts; the answer is validated (path existence BEFORE saving)
             // and persists (merge, never clobber).
             value = prompt(entry);
@@ -270,7 +270,7 @@ inline result resolve(
     return r;
 }
 
-// The R2 contract: no prompt step — a required key that resolves nowhere
+// The fail-fast contract: no prompt step — a required key that resolves nowhere
 // fails fast (the 4-arg overload with an empty prompt).
 inline result resolve(
         const std::map<std::string, manifest::config_entry>& entries,
@@ -278,13 +278,13 @@ inline result resolve(
     return resolve(entries, rc_path, get_env, prompt_fn{});
 }
 
-// The interactive gate (R4): prompting is a TTY privilege. resolve_interactive
+// The interactive gate: prompting is a TTY privilege. resolve_interactive
 // prompts ONLY when all three hold: stdin is a TTY, CI is not set (ANY
 // non-empty value — CI=1, CI=true, even CI=0: the safety direction is
 // OVER-blocking, never under), and the caller passed no --non-interactive.
-// Otherwise a required key that resolves nowhere fail-fasts with the R2
+// Otherwise a required key that resolves nowhere fail-fasts with the
 // diagnostic — vcpm NEVER blocks on input in CI. The gate is pure + injected;
-// the R5 CLI wires isatty(fileno(stdin)) + the flag + the real stdin prompt.
+// the CLI wires isatty(fileno(stdin)) + the flag + the real stdin prompt.
 inline result resolve_interactive(
         const std::map<std::string, manifest::config_entry>& entries,
         const std::string& rc_path, const env_fn& get_env,

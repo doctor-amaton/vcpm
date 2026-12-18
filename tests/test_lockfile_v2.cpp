@@ -3,12 +3,12 @@
 //
 // THE LAWS THIS SUITE PINS:
 //
-//   1. THE V2 WRITE — a git-only install over a TRANSITIVE graph writes
+//   1. THE VERSION-2 WRITE — a git-only install over a TRANSITIVE graph writes
 //      lockfileVersion 2: every git pin carries its url + rev (v1's own
 //      evidence) PLUS the "deps" edge — the package's transitive demands
 //      ("lib-a" -> ["lib-core"]). The v2 shape is ADDITIVE: a pin with no
 //      edges keeps v1's exact shape, and a graph with no edges writes
-//      byte-identical v1 (the writer's conditional law — V10's pins live).
+//      byte-identical v1 (the writer's conditional law — the pins live).
 //   2. THE SEAMLESS UPGRADE — a v1 lock (no deps member) still reads: the
 //      pin hierarchy rides it unchanged.
 //   3. THE CLOSED SHAPE — "deps" on a v1 lock dies (the shape is v2's);
@@ -184,10 +184,10 @@ static fixture make_fixture() {
 }
 
 // ---------------------------------------------------------------------------
-// 1. THE V2 WRITE — git-only install over the transitive graph: the lock is
-//    version 2; lib-a's pin carries the edge to lib-core; lib-core's pin
-//    carries url+rev. Then the v2 lock READS back (build succeeds) and the
-//    binary prints 5.
+// 1. THE VERSION-2 WRITE — git-only install over the transitive graph: the
+//    lock is version 2; lib-a's pin carries the edge to lib-core; lib-core's
+//    pin carries url+rev. Then the v2 lock READS back (build succeeds) and
+//    the binary prints 5.
 // ---------------------------------------------------------------------------
 
 static void test_v2_write_and_read() {

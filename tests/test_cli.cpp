@@ -7,7 +7,7 @@
 //
 // The laws pinned here:
 //   1. NON-TTY NEVER BLOCKS — stdin from /dev/null is not a TTY: `vcpm
-//      config` fail-fasts on a required miss, it never prompts (the R4
+//      config` fail-fasts on a required miss, it never prompts (the
 //      gate, wired into the CLI).
 //   2. --check / --non-interactive — the CI preflight: never prompts,
 //      reports every resolved key with provenance, exits nonzero on a
@@ -82,7 +82,7 @@ static void rm_tree(const std::string& path) {
 // ---------------------------------------------------------------------------
 
 // A required path key (no default — it MUST resolve) + an optional one
-// carrying a default. The Commander's own example shape.
+// carrying a default.
 static const char* k_manifest_config = R"JSON({
   "name": "fixture",
   "config": {
@@ -114,7 +114,7 @@ static void test_config_verb_non_tty_never_blocks() {
     write_file(root + "/vcpm.json", k_manifest_config);
     unsetenv("VULKAN_SDK");
     unsetenv("VITASDK");
-    // stdin = /dev/null: NOT a TTY — the R4 gate must never prompt here.
+    // stdin = /dev/null: NOT a TTY — the gate must never prompt here.
     const auto r = run("cd " + root + " && " + g_vcpm + " config < /dev/null");
     CHECK_MSG(r.code != 0, "a required miss fails fast (nonzero exit)");
     CHECK_MSG(r.out.find("vulkanSdk") != std::string::npos,

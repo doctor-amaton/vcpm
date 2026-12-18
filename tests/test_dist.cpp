@@ -1,6 +1,6 @@
 // tests/test_dist.cpp — the contract: single-binary install.
 //
-// THE LAW (Commander's ruling, 2026-12-14): vcpm distributes as ONE binary
+// THE LAW: vcpm distributes as ONE binary
 // on PATH — the npm `install -g` moment. The contract, in evidence:
 //
 //   1. `make install PREFIX=<dir>` lands EXECUTABLE vcpm AND

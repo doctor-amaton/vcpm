@@ -1,5 +1,5 @@
 // tests/test_plugin_sysdeps.cpp — the contract: plugin system_dependencies
-// compose into V6 preflight.
+// compose into preflight.
 //
 // The laws pinned here:
 //
@@ -19,11 +19,11 @@
 //   5. TOTALITY — an unknown capability in a plugin response dies through the
 //      doctor path exactly as it dies through the build path (validate_response
 //      is the single gate).
-//   6. THE PROBE CACHE APPLIES — plugin sysdeps ride the R5 cache: a seeded
+//   6. THE PROBE CACHE APPLIES — plugin sysdeps ride the same cache: a seeded
 //      PASSING verdict suppresses the probe, even when the underlying tools
 //      vanish from PATH.
 //   7. BUILD NEVER GATES — plugin sysdeps compose into preflight (install /
-//      doctor) ONLY. `vcpm build` has no preflight (V6 law): a missing plugin
+//      doctor) ONLY. `vcpm build` has no preflight: a missing plugin
 //      sysdep never blocks a build.
 //
 // The prober is observed through a hermetic PATH (the law): fabricate the
@@ -192,12 +192,13 @@ static bool spy_saw_real_install() {
     return false;
 }
 
-// A script plugin answering with a canned response (the R1 idiom, hermetic
-// edition): it drains its stdin payload with the `read` BUILTIN (cat is external
-// — the hermetic PATH has none — and an undrained stdin pipe can deadlock
-// against the parent's write), then prints the response with `printf` (also a
-// builtin). When a sink path is given, the plugin CREATES it: the file's
-// existence is the witness that the plugin was invoked (the binding law).
+// A script plugin answering with a canned response (the established idiom,
+// hermetic edition): it drains its stdin payload with the `read` BUILTIN
+// (cat is external — the hermetic PATH has none — and an undrained stdin
+// pipe can deadlock against the parent's write), then prints the response
+// with `printf` (also a builtin). When a sink path is given, the plugin
+// CREATES it: the file's existence is the witness that the plugin was
+// invoked (the binding law).
 static void make_sysdep_plugin(const std::string& name,
                                const std::vector<std::string>& sysdeps,
                                const std::string& sink = "") {
@@ -506,8 +507,9 @@ static void test_probe_cache_covers_plugin_sysdeps() {
     CHECK_MSG(cold.code == 0, "cold run: satisfied");
     CHECK_MSG(cold.out.find("satisfied: bison-flex") != std::string::npos,
               "the cold run reports the capability: " + cold.out);
-    // The R5 law through the new path: the passing verdict is cached, and a
-    // seeded name SUPPRESSES its probe — even when the tools vanish from PATH.
+    // The established law through the new path: the passing verdict is
+    // cached, and a seeded name SUPPRESSES its probe — even when the tools
+    // vanish from PATH.
     fs::remove(g_stub_bin + "/bison");
     fs::remove(g_stub_bin + "/flex");
     const auto warm = run("cd " + root + " && " + g_vcpm + " doctor");
@@ -534,7 +536,7 @@ static void test_plugin_sysdeps_never_gate_build() {
                                                    {{"s", "sysdep1"}}));
     const auto r = run("cd " + root + " && " + g_vcpm + " build");
     CHECK_MSG(r.code == 0,
-              "plugin sysdeps never gate `vcpm build` (V6 law): " + r.out);
+              "plugin sysdeps never gate `vcpm build`: " + r.out);
 }
 
 int main(int argc, char** argv) {

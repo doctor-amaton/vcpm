@@ -1,21 +1,21 @@
 // tests/test_sbom_and_add.cpp — DEPENDENCY MUTATOR (`vcpm add`),
 // DETERMINISTIC SBOM & LICENSE COMPLIANCE.
 //
-// WHY THIS MILESTONE EXISTS (the drawn spec): corporate, automotive, medical,
+// WHY THIS SUITE EXISTS (the spec): corporate, automotive, medical,
 // and defense C++ teams cannot adopt a build tool without reproducible SBOM
 // generation and automated copyleft compliance (EU CRA / NTIA minimum
 // elements). Unlike post-build scanners that GUESS from binary strings, vcpm
-// already owns the exact resolved V21 transitive graph, the vcpm.lock commit
+// already owns the exact resolved transitive graph, the vcpm.lock commit
 // SHAs, and the vcpkg port metadata — so deterministic CycloneDX/SPDX
 // emission and pre-install license gating are exact BY CONSTRUCTION.
 //
 // ---------------------------------------------------------------------------
 // THE `license` / `licensePolicy` SCHEMA (the foundation).
 // ---------------------------------------------------------------------------
-// Every later rung (the `add` pre-check, the evidence extractor, the SBOM
+// Every later layer (the `add` pre-check, the evidence extractor, the SBOM
 // emitters, the --check-licenses gate) reads these two fields. Without the
 // schema there is nothing to gate, nothing to emit, nothing to pre-check —
-// so the schema lands first, as its own closed-shape rung. The laws pinned
+// so the schema lands first, as its own closed-shape layer. The laws pinned
 // here, each a claim the implementation must honor:
 //
 //   1. THE OPTIONAL-STRING LAW — top-level "license" is an OPTIONAL SPDX
@@ -25,7 +25,7 @@
 //      object with a CLOSED member set: allow (glob array), deny (glob
 //      array), allowUnknown (bool), ignoreDevDeps (bool). Present-but-not-
 //      an-object dies; an UNKNOWN member dies naming the offender (the
-//      V22-R6 exports precedent: the schema refuses to launder the unknown);
+//      exports precedent: the schema refuses to launder the unknown);
 //      a wrong-typed member dies naming the member.
 //   3. THE GLOB-SHAPE LAW — every "allow"/"deny" element is a non-empty
 //      string (a glob pattern). A non-string or empty element dies.
@@ -34,8 +34,8 @@
 //   5. THE CLI SURFACE LAW — `vcpm validate` enforces the same deaths the
 //      in-process validate() does (the schema is the schema, wherever it is
 //      consulted).
-//   6. THE BOOTSTRAP SYNC GATE — this suite rides `make check` (the V16-R5
-//      law: registered in the root Makefile's all + check).
+//   6. THE BOOTSTRAP SYNC GATE — this suite rides `make check` (registered
+//      in the root Makefile's all + check).
 //
 // Magic numbers are evidence: every literal below is a claim.
 
@@ -133,7 +133,7 @@ static void test_license_schema() {
         CHECK_EQ(vr.manifest.license, std::string("MIT"));
     }
 
-    // A compound SPDX expression is still just a string at this rung (full
+    // A compound SPDX expression is still just a string at this layer (full
     // SPDX grammar is the evidence-extractor's concern, not the schema shape).
     CHECK_MSG(vcpm::manifest::validate(
                   R"JSON({"name":"f","license":"Apache-2.0 OR MIT","targets":{"t":{"type":"app","src":["x.cpp"]}}})JSON",
@@ -284,8 +284,8 @@ static void test_cli_validate() {
 // THE `vcpm sbom` CLI: fill the document model from the resolved
 // graph + license evidence, emit deterministic CycloneDX/SPDX.
 // ---------------------------------------------------------------------------
-// The R5 emitters (src/vcpm/sbom.hpp) are pure functions over a document
-// model. THIS rung wires them to the CLI: `vcpm sbom` reads the project's
+// The emitters (src/vcpm/sbom.hpp) are pure functions over a document
+// model. The CLI wires them: `vcpm sbom` reads the project's
 // vcpm.json + vcpm.lock, collects each dep's license evidence (licenses.hpp's
 // channels), fills the document, and emits. The laws pinned here, each a claim:
 //
@@ -338,7 +338,7 @@ static bool sbom_json(const std::string& text, const char* what,
     return true;
 }
 
-// The CycloneDX license shape the R5 emitter produces: licenses[0].license.id.
+// The CycloneDX license shape the emitter produces: licenses[0].license.id.
 static std::string cdx_license_id(const nlohmann::json& c) {
     if (!c.contains("licenses") || !c["licenses"].is_array() ||
         c["licenses"].empty() || !c["licenses"][0].is_object())
@@ -349,7 +349,7 @@ static std::string cdx_license_id(const nlohmann::json& c) {
 }
 
 // ---------------------------------------------------------------------------
-// R6.1 — THE COMMAND + ROOT + EVIDENCE + EDGE LAWS (CycloneDX, stdout)
+// THE COMMAND + ROOT + EVIDENCE + EDGE LAWS (CycloneDX, stdout)
 // ---------------------------------------------------------------------------
 
 static void test_sbom_cli_cyclonedx() {
@@ -420,7 +420,7 @@ static void test_sbom_cli_cyclonedx() {
 }
 
 // ---------------------------------------------------------------------------
-// R6.2 — THE REPRODUCIBLE LAW: two emissions are byte-identical.
+// THE REPRODUCIBLE LAW: two emissions are byte-identical.
 // ---------------------------------------------------------------------------
 
 static void test_sbom_cli_determinism() {
@@ -434,7 +434,7 @@ static void test_sbom_cli_determinism() {
 }
 
 // ---------------------------------------------------------------------------
-// R6.3 — THE FORMAT LAW: --format spdx selects the SPDX emitter.
+// THE FORMAT LAW: --format spdx selects the SPDX emitter.
 // ---------------------------------------------------------------------------
 
 static void test_sbom_cli_spdx() {
@@ -454,7 +454,7 @@ static void test_sbom_cli_spdx() {
 }
 
 // ---------------------------------------------------------------------------
-// R6.4 — --out writes the SBOM to the named file (not stdout).
+// --out writes the SBOM to the named file (not stdout).
 // ---------------------------------------------------------------------------
 
 static void test_sbom_cli_out() {
@@ -477,7 +477,7 @@ static void test_sbom_cli_out() {
 }
 
 // ---------------------------------------------------------------------------
-// R6.5 — the default format is CycloneDX (no --format).
+// the default format is CycloneDX (no --format).
 // ---------------------------------------------------------------------------
 
 static void test_sbom_cli_default_format() {
@@ -492,7 +492,7 @@ static void test_sbom_cli_default_format() {
 }
 
 // ---------------------------------------------------------------------------
-// R6.6 — THE HONOR LAW: a declared dep with NO evidence degrades to
+// THE HONOR LAW: a declared dep with NO evidence degrades to
 // NOASSERTION (never a fabrication, never a crash). No lock, no .dependencies.
 // ---------------------------------------------------------------------------
 
@@ -520,8 +520,8 @@ static void test_sbom_cli_honor() {
 }
 
 // ---------------------------------------------------------------------------
-// R6.7 — THE EVIDENCE LAW (native channel): a path dep's license comes from
-// the package's OWN vcpm.json (the native channel, licenses.hpp R3).
+// THE EVIDENCE LAW (native channel): a path dep's license comes from
+// the package's OWN vcpm.json (the native channel, licenses.hpp).
 // ---------------------------------------------------------------------------
 
 static void test_sbom_cli_path_dep() {
@@ -551,7 +551,7 @@ static void test_sbom_cli_path_dep() {
 }
 
 // ---------------------------------------------------------------------------
-// R6.8 — THE FORMAT LAW: an unknown --format dies nonzero, and the death is
+// THE FORMAT LAW: an unknown --format dies nonzero, and the death is
 // about the FORMAT (sbom is a recognized verb — not "unknown command").
 // ---------------------------------------------------------------------------
 
@@ -570,7 +570,7 @@ static void test_sbom_cli_bad_format() {
 // ---------------------------------------------------------------------------
 // THE `vcpm sbom --check-licenses` COPYLEFT GATE.
 // ---------------------------------------------------------------------------
-// The licensePolicy (R1) and the evidence channels (R2–R6) are live; the gate
+// The licensePolicy and the evidence channels are live; the gate
 // is composition: evaluate each dep's license against the policy. THE FAILURE
 // MODES (the manifest's own words): an explicit deny match, OR an unknown
 // license when allowUnknown is explicitly false. THE HONOR LAW: NOASSERTION is
@@ -619,7 +619,7 @@ static std::string make_gate_project(const std::string& policy_json,
 }
 
 // ---------------------------------------------------------------------------
-// R7.1 — THE DENY LAW: a dep whose license matches a deny glob dies nonzero,
+// THE DENY LAW: a dep whose license matches a deny glob dies nonzero,
 // naming the dep and its license (the provenance chain).
 // ---------------------------------------------------------------------------
 
@@ -637,7 +637,7 @@ static void test_sbom_check_licenses_denied() {
 }
 
 // ---------------------------------------------------------------------------
-// R7.2 — a clean graph (MIT, policy denies GPL-*) passes.
+// a clean graph (MIT, policy denies GPL-*) passes.
 // ---------------------------------------------------------------------------
 
 static void test_sbom_check_licenses_clean() {
@@ -650,7 +650,7 @@ static void test_sbom_check_licenses_clean() {
 }
 
 // ---------------------------------------------------------------------------
-// R7.3 — THE STRICT-UNKNOWN LAW: allowUnknown:false forbids an unknown
+// THE STRICT-UNKNOWN LAW: allowUnknown:false forbids an unknown
 // (NOASSERTION) license — the dep has no installed port, so there is no
 // evidence.
 // ---------------------------------------------------------------------------
@@ -671,7 +671,7 @@ static void test_sbom_check_licenses_unknown_strict() {
 }
 
 // ---------------------------------------------------------------------------
-// R7.4 — THE LENIENT-UNKNOWN LAW: allowUnknown ABSENT (default true) does NOT
+// THE LENIENT-UNKNOWN LAW: allowUnknown ABSENT (default true) does NOT
 // forbid an unknown license — the gate fails only on an explicit deny match.
 // ---------------------------------------------------------------------------
 
@@ -699,7 +699,7 @@ static void test_sbom_check_licenses_unknown_lenient() {
 // THE GRAPH CACHE: vcpm's normalized depend-info closure. Styled after the
 // lock ({"graphVersion":N, "packages":{...}}); each package carries its
 // resolved version, its license, and its outgoing dep names. Written at
-// install (R13); read here, hand-crafted in the fixture.
+// install; read here, hand-crafted in the fixture.
 
 // A transitive fixture: mid (MIT, top-level vcpkg dep) -> buried (one edge
 // down, named only by the graph cache, license `buried_license`). The
@@ -753,7 +753,7 @@ static std::string make_transitive_gate_project(
     return root;
 }
 
-// R12.1 — THE BURIED-VIOLATION LAW: a GPL dep one edge down (named only by
+// THE BURIED-VIOLATION LAW: a GPL dep one edge down (named only by
 // the graph cache) fails the gate, and the death names the FULL chain.
 static void test_gate_transitive_chain() {
     std::string root = make_transitive_gate_project();
@@ -768,7 +768,7 @@ static void test_gate_transitive_chain() {
     fs::remove_all(root);
 }
 
-// R12.2 — THE CLEAN TRANSITIVE LAW: a transitive dep with a clean license
+// THE CLEAN TRANSITIVE LAW: a transitive dep with a clean license
 // passes the gate — the walk does not false-positive on what it finds.
 static void test_gate_transitive_clean() {
     std::string root = make_transitive_gate_project("MIT");
@@ -779,7 +779,7 @@ static void test_gate_transitive_clean() {
     fs::remove_all(root);
 }
 
-// R12.3 — THE DEEP CHAIN LAW: a violation three edges down names the FULL
+// THE DEEP CHAIN LAW: a violation three edges down names the FULL
 // three-edge chain — the BFS naming scales past the first transitive edge.
 static void test_gate_transitive_deep_chain() {
     std::string root = make_tmpdir();
@@ -931,7 +931,7 @@ static bool manifest_parses(const std::string& text,
 }
 
 // ---------------------------------------------------------------------------
-// R8.1 — THE ZERO-MUTATION LAW: a denied add dies nonzero and the manifest is
+// THE ZERO-MUTATION LAW: a denied add dies nonzero and the manifest is
 // byte-identical — the pre-check ran BEFORE any byte landed.
 // ---------------------------------------------------------------------------
 
@@ -951,7 +951,7 @@ static void test_add_denied_zero_mutation() {
 }
 
 // ---------------------------------------------------------------------------
-// R8.2 — THE FORMATTING LAW (compact): the new member is ONE contiguous
+// THE FORMATTING LAW (compact): the new member is ONE contiguous
 // insertion — every original byte survives; the dep appends after the last.
 // ---------------------------------------------------------------------------
 
@@ -984,7 +984,7 @@ static void test_add_vcpkg_clean() {
 }
 
 // ---------------------------------------------------------------------------
-// R8.3 — THE FORMATTING LAW (pretty): the insertion keeps the file's indent
+// THE FORMATTING LAW (pretty): the insertion keeps the file's indent
 // and colon style — a pretty manifest stays pretty, byte for byte.
 // ---------------------------------------------------------------------------
 
@@ -1037,7 +1037,7 @@ static void test_add_pretty_preserves_formatting() {
 }
 
 // ---------------------------------------------------------------------------
-// R8.4 — a manifest WITHOUT a deps field grows one (appended after the last
+// a manifest WITHOUT a deps field grows one (appended after the last
 // top-level member — key order preserved, the new field LAST).
 // ---------------------------------------------------------------------------
 
@@ -1061,7 +1061,7 @@ static void test_add_creates_deps_field() {
 }
 
 // ---------------------------------------------------------------------------
-// R8.5 — an EMPTY deps object receives the member in place.
+// an EMPTY deps object receives the member in place.
 // ---------------------------------------------------------------------------
 
 static void test_add_into_empty_deps() {
@@ -1088,7 +1088,7 @@ static void test_add_into_empty_deps() {
 }
 
 // ---------------------------------------------------------------------------
-// R8.6 — THE SOURCE LAW (git): --git + --tag produce the source object the
+// THE SOURCE LAW (git): --git + --tag produce the source object the
 // schema already speaks; the pin rides as a TAG (movable, defers to the lock).
 // ---------------------------------------------------------------------------
 
@@ -1120,7 +1120,7 @@ static void test_add_git() {
 }
 
 // ---------------------------------------------------------------------------
-// R8.7 — THE SOURCE LAW (git + rev): a --rev pin is immutable commit intent
+// THE SOURCE LAW (git + rev): a --rev pin is immutable commit intent
 // (source_pin_is_tag false — the hierarchy's other half).
 // ---------------------------------------------------------------------------
 
@@ -1148,7 +1148,7 @@ static void test_add_git_rev() {
 }
 
 // ---------------------------------------------------------------------------
-// R8.8 — THE SOURCE LAW (path): --path produces {"path": ...}.
+// THE SOURCE LAW (path): --path produces {"path": ...}.
 // ---------------------------------------------------------------------------
 
 static void test_add_path() {
@@ -1173,7 +1173,7 @@ static void test_add_path() {
 }
 
 // ---------------------------------------------------------------------------
-// R8.9 — THE ALREADY-DECLARED LAW: adding a declared dep dies by name.
+// THE ALREADY-DECLARED LAW: adding a declared dep dies by name.
 // ---------------------------------------------------------------------------
 
 static void test_add_already_declared() {
@@ -1190,7 +1190,7 @@ static void test_add_already_declared() {
 }
 
 // ---------------------------------------------------------------------------
-// R8.10 — THE SOURCE LAW (adjudication): the CLI enforces the schema's own
+// THE SOURCE LAW (adjudication): the CLI enforces the schema's own
 // combination laws BEFORE writing: tag-without-git, spec-with-source,
 // git+path, tag+rev all die.
 // ---------------------------------------------------------------------------
@@ -1223,7 +1223,7 @@ static void test_add_flag_conflicts() {
 }
 
 // ---------------------------------------------------------------------------
-// R8.11 — THE PRE-CHECK LAW (strict): allowUnknown:false + NO evidence (no
+// THE PRE-CHECK LAW (strict): allowUnknown:false + NO evidence (no
 // installed port) = an unknown license — the add dies BEFORE writing.
 // ---------------------------------------------------------------------------
 
@@ -1243,7 +1243,7 @@ static void test_add_unknown_strict() {
 }
 
 // ---------------------------------------------------------------------------
-// R8.12 — THE PRE-CHECK LAW (lenient): a policy that says NOTHING about
+// THE PRE-CHECK LAW (lenient): a policy that says NOTHING about
 // unknown licenses (allowUnknown absent) does not forbid them — the add
 // passes and lands.
 // ---------------------------------------------------------------------------
@@ -1268,7 +1268,7 @@ static void test_add_unknown_lenient() {
 }
 
 // ---------------------------------------------------------------------------
-// R8.13 — THE PRE-CHECK LAW (native channel): a --path dep's evidence is the
+// THE PRE-CHECK LAW (native channel): a --path dep's evidence is the
 // package's OWN vcpm.json license — a GPL sibling under a deny policy dies
 // with zero mutation.
 // ---------------------------------------------------------------------------
@@ -1292,7 +1292,7 @@ static void test_add_path_dep_precheck() {
 }
 
 // ---------------------------------------------------------------------------
-// R8.14 — the manifest path rides as the second positional (the default
+// the manifest path rides as the second positional (the default
 // vcpm.json spelled out — the disambiguation: the FIRST positional is
 // ALWAYS the dep spec; `add` has no script-name ambiguity to arbitrate).
 // ---------------------------------------------------------------------------
@@ -1337,7 +1337,7 @@ static void test_add_explicit_manifest() {
 // Magic numbers are evidence: every literal below is a claim.
 
 // ---------------------------------------------------------------------------
-// R9.1 — the LAST member (compact): the comma before it rides out; every
+// the LAST member (compact): the comma before it rides out; every
 // other byte survives.
 // ---------------------------------------------------------------------------
 
@@ -1362,7 +1362,7 @@ static void test_remove_last_compact() {
 }
 
 // ---------------------------------------------------------------------------
-// R9.2 — the FIRST member (pretty): the comma after it + the whitespace up
+// the FIRST member (pretty): the comma after it + the whitespace up
 // to the next key ride out; the pretty indent survives.
 // ---------------------------------------------------------------------------
 
@@ -1412,7 +1412,7 @@ static void test_remove_first_pretty() {
 }
 
 // ---------------------------------------------------------------------------
-// R9.3 — the MIDDLE member (compact): both commas adjudicate — the one
+// the MIDDLE member (compact): both commas adjudicate — the one
 // before it rides out with the member.
 // ---------------------------------------------------------------------------
 
@@ -1438,7 +1438,7 @@ static void test_remove_middle_compact() {
 }
 
 // ---------------------------------------------------------------------------
-// R9.4 — the ONLY member (compact): the object's entire inner span rides out
+// the ONLY member (compact): the object's entire inner span rides out
 // — `"deps":{}` (an empty deps object is legal).
 // ---------------------------------------------------------------------------
 
@@ -1463,7 +1463,7 @@ static void test_remove_only_compact() {
 }
 
 // ---------------------------------------------------------------------------
-// R9.5 — the ONLY member (pretty): the excision law is style-independent —
+// the ONLY member (pretty): the excision law is style-independent —
 // the inner span rides out, `{}`.
 // ---------------------------------------------------------------------------
 
@@ -1509,7 +1509,7 @@ static void test_remove_only_pretty() {
 }
 
 // ---------------------------------------------------------------------------
-// R9.6 — the UNDECLARED law: removing a dep that is not declared dies by
+// the UNDECLARED law: removing a dep that is not declared dies by
 // name, with ZERO disk mutation.
 // ---------------------------------------------------------------------------
 
@@ -1526,7 +1526,7 @@ static void test_remove_undeclared() {
 }
 
 // ---------------------------------------------------------------------------
-// R9.7 — the manifest path rides as the second positional (add's twin law).
+// the manifest path rides as the second positional (add's twin law).
 // ---------------------------------------------------------------------------
 
 static void test_remove_explicit_manifest() {
@@ -1546,7 +1546,7 @@ static void test_remove_explicit_manifest() {
 }
 
 // ---------------------------------------------------------------------------
-// R9.8 — no name: the verb dies with its own usage.
+// no name: the verb dies with its own usage.
 // ---------------------------------------------------------------------------
 
 static void test_remove_no_name() {
@@ -1574,7 +1574,7 @@ static void test_remove_no_name() {
 // Magic numbers are evidence: every literal below is a claim.
 
 // ---------------------------------------------------------------------------
-// R10.1 — the clean registry add (compact): the registry source object rides
+// the clean registry add (compact): the registry source object rides
 // in the file's own style.
 // ---------------------------------------------------------------------------
 
@@ -1608,7 +1608,7 @@ static void test_add_registry_clean() {
 }
 
 // ---------------------------------------------------------------------------
-// R10.2 — the registry add (pretty): the member rides the object's pretty
+// the registry add (pretty): the member rides the object's pretty
 // style (the value object carries the file's colon spacing).
 // ---------------------------------------------------------------------------
 
@@ -1674,7 +1674,7 @@ static void test_add_registry_pretty() {
 }
 
 // ---------------------------------------------------------------------------
-// R10.3 — THE PACKAGE-REQUIRES-REGISTRY LAW: --package without --registry
+// THE PACKAGE-REQUIRES-REGISTRY LAW: --package without --registry
 // dies (the schema's own words, at the CLI).
 // ---------------------------------------------------------------------------
 
@@ -1693,7 +1693,7 @@ static void test_add_package_without_registry() {
 }
 
 // ---------------------------------------------------------------------------
-// R10.4 — THE REGISTRY-REQUIRES-PACKAGE LAW: --registry without --package
+// THE REGISTRY-REQUIRES-PACKAGE LAW: --registry without --package
 // dies at the CLI (a registry source names what to fetch).
 // ---------------------------------------------------------------------------
 
@@ -1710,7 +1710,7 @@ static void test_add_registry_without_package() {
 }
 
 // ---------------------------------------------------------------------------
-// R10.5 — THE ONE-SOURCE LAW extends: registry + git die.
+// THE ONE-SOURCE LAW extends: registry + git die.
 // ---------------------------------------------------------------------------
 
 static void test_add_registry_git_conflict() {
@@ -1726,7 +1726,7 @@ static void test_add_registry_git_conflict() {
 }
 
 // ---------------------------------------------------------------------------
-// R10.6 — a version spec cannot combine with a registry source (the spec
+// a version spec cannot combine with a registry source (the spec
 // belongs to the vcpkg channel).
 // ---------------------------------------------------------------------------
 
@@ -1742,7 +1742,7 @@ static void test_add_registry_spec_conflict() {
 }
 
 // ---------------------------------------------------------------------------
-// R10.7 — THE PRE-CHECK LAW (strict): a registry dep has NO installed
+// THE PRE-CHECK LAW (strict): a registry dep has NO installed
 // evidence at add time — allowUnknown:false dies on the honest NOASSERTION.
 // ---------------------------------------------------------------------------
 
@@ -1763,7 +1763,7 @@ static void test_add_registry_unknown_strict() {
 }
 
 // ---------------------------------------------------------------------------
-// R10.8 — THE PRE-CHECK LAW (lenient): a policy that says NOTHING about
+// THE PRE-CHECK LAW (lenient): a policy that says NOTHING about
 // unknown licenses passes the no-evidence registry add, and the dep lands.
 // ---------------------------------------------------------------------------
 
@@ -1788,7 +1788,7 @@ static void test_add_registry_unknown_lenient() {
 }
 
 // ---------------------------------------------------------------------------
-// R10.9 — THE DECLARED-REGISTRY LAW (V13's root-level law, at the CLI): a
+// THE DECLARED-REGISTRY LAW (the root-level law, at the CLI): a
 // dep references the registry table, it does not fabricate it — an
 // undeclared registry dies BEFORE any mutation with a clear message (not as
 // the self-check's internal error).
@@ -1812,12 +1812,12 @@ static void test_add_registry_undeclared() {
 }
 
 // ---------------------------------------------------------------------------
-// THE SCOPE MEMBER: the Commander's ruling (stone tablet, 2026-12-16)
-// — a dep carries an open-vocabulary `scope` (dev/ci/qa/staging/whatever), and
-// the licensePolicy exempts WHICH scopes it likes. Not npm's binary
-// devDependencies — a spectrum, Mew-cartridge minimal but extensible.
+// THE SCOPE MEMBER: a dep carries an open-vocabulary `scope`
+// (dev/ci/qa/staging/whatever), and the licensePolicy exempts WHICH scopes
+// it likes. Not npm's binary devDependencies — a spectrum, Mew-cartridge
+// minimal but extensible.
 // ---------------------------------------------------------------------------
-// THE REASONING (the Commander's own): some teams DO use copyleft tools
+// THE REASONING: some teams DO use copyleft tools
 // locally but never ship them — a GPL test framework in the `dev` scope must
 // not fail the production copyleft gate. THE LAWS:
 //
@@ -1841,7 +1841,7 @@ static void test_add_registry_undeclared() {
 // Magic numbers are evidence: every literal below is a claim.
 
 // ---------------------------------------------------------------------------
-// R11.1 — THE SCOPE + SPEC MEMBER LAWS (the schema, in-process).
+// THE SCOPE + SPEC MEMBER LAWS (the schema, in-process).
 // ---------------------------------------------------------------------------
 
 static void test_scope_schema() {
@@ -1876,7 +1876,7 @@ static void test_scope_schema() {
 }
 
 // ---------------------------------------------------------------------------
-// R11.2 — THE SCHEMA DEATHS: an empty scope is a silent no-op (it dies);
+// THE SCHEMA DEATHS: an empty scope is a silent no-op (it dies);
 // "spec" + a source kind is a contradiction (it dies).
 // ---------------------------------------------------------------------------
 
@@ -1892,7 +1892,7 @@ static void test_scope_deaths() {
 }
 
 // ---------------------------------------------------------------------------
-// R11.3 — THE ignoreScopes MEMBER LAW: the policy's flexible exemption list.
+// THE ignoreScopes MEMBER LAW: the policy's flexible exemption list.
 // ---------------------------------------------------------------------------
 
 static void test_ignore_scopes_schema() {
@@ -1954,7 +1954,7 @@ static std::string make_scope_gate_project(const std::string& policy_json,
 }
 
 // ---------------------------------------------------------------------------
-// R11.4 — THE EXEMPTION LAW (dev): ignoreDevDeps exempts the dev-scoped GPL
+// THE EXEMPTION LAW (dev): ignoreDevDeps exempts the dev-scoped GPL
 // dep — the copyleft tool used locally, never shipped.
 // ---------------------------------------------------------------------------
 
@@ -1972,7 +1972,7 @@ static void test_gate_scope_exempt_dev() {
 }
 
 // ---------------------------------------------------------------------------
-// R11.5 — THE EXEMPTION LAW (ci): ignoreScopes exempts the named scope.
+// THE EXEMPTION LAW (ci): ignoreScopes exempts the named scope.
 // ---------------------------------------------------------------------------
 
 static void test_gate_scope_exempt_ci() {
@@ -1987,7 +1987,7 @@ static void test_gate_scope_exempt_ci() {
 }
 
 // ---------------------------------------------------------------------------
-// R11.6 — THE SAFE DEFAULT: a dev-scoped dep WITHOUT ignoreDevDeps is still
+// THE SAFE DEFAULT: a dev-scoped dep WITHOUT ignoreDevDeps is still
 // gated (the exemption is opt-in, never automatic).
 // ---------------------------------------------------------------------------
 
@@ -2003,7 +2003,7 @@ static void test_gate_scope_not_exempt_without_flag() {
 }
 
 // ---------------------------------------------------------------------------
-// R11.7 — THE CLI LAW (--dev): `vcpm add gtest@^1.0 --dev` writes the object
+// THE CLI LAW (--dev): `vcpm add gtest@^1.0 --dev` writes the object
 // form {"spec": "^1.0", "scope": "dev"} — the scoped vcpkg dep keeps its
 // version.
 // ---------------------------------------------------------------------------
@@ -2032,7 +2032,7 @@ static void test_add_scope_dev() {
 }
 
 // ---------------------------------------------------------------------------
-// R11.8 — THE CLI LAW (--scope, bare): `vcpm add tool --scope ci` writes
+// THE CLI LAW (--scope, bare): `vcpm add tool --scope ci` writes
 // {"scope": "ci"} — the bare scoped dep (no spec).
 // ---------------------------------------------------------------------------
 
@@ -2055,7 +2055,7 @@ static void test_add_scope_ci_bare() {
 }
 
 // ---------------------------------------------------------------------------
-// R11.9 — THE CLI LAW (collision): --dev and --scope name ONE scope — the
+// THE CLI LAW (collision): --dev and --scope name ONE scope — the
 // two together die.
 // ---------------------------------------------------------------------------
 
@@ -2072,7 +2072,7 @@ static void test_add_scope_conflict() {
 }
 
 // ---------------------------------------------------------------------------
-// R11.10 — THE PRE-CHECK LAW: a dev-scoped GPL add PASSES under
+// THE PRE-CHECK LAW: a dev-scoped GPL add PASSES under
 // ignoreDevDeps (the exemption reaches the pre-check); the dep lands scoped.
 // ---------------------------------------------------------------------------
 
@@ -2097,7 +2097,7 @@ static void test_add_scope_precheck_exempt() {
 }
 
 // ---------------------------------------------------------------------------
-// R11.11 — THE SBOM LAW: the component carries the scope (CycloneDX "scope").
+// THE SBOM LAW: the component carries the scope (CycloneDX "scope").
 // ---------------------------------------------------------------------------
 
 static void test_sbom_scope_tagging() {

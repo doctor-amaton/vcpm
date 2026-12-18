@@ -1,7 +1,7 @@
 // src/vcpm/hostdeps.hpp — the knowledge table: graph features in, host
 // prerequisites out.
 //
-// WHY THIS FILE EXISTS (Commander's doctrine, 2026-12-13): vcpkg intentionally
+// WHY THIS FILE EXISTS: vcpkg intentionally
 // does NOT model OS-level packages in vcpkg.json. A top-level port HIDES its
 // transitive host build requirements — sdl3 silently pulls libx11 → libxcb →
 // pthread-stubs → vcpkg-make (GNU Autotools), which needs autoconf-archive's
@@ -15,11 +15,11 @@
 //   checks    — the host facts that satisfy the capability (all must hold).
 //   suggestions — the distro-specific one-liner per package manager.
 // Zero product knowledge leaks into the user-facing vcpm.json schema: the table
-// lives HERE, data-driven, and `systemDependencies` (V6 later) lets a project
+// lives HERE, data-driven, and `systemDependencies` lets a project
 // ADD to it, never redefine it.
 //
 // Pure + header-only, like json.hpp / manifest.hpp / ninja.hpp: resolve() is a
-// total function over the plan; probing (running the checks) is a later rung.
+// total function over the plan; probing (running the checks) lives elsewhere.
 #pragma once
 
 #include <sys/wait.h>
@@ -32,8 +32,8 @@
 
 namespace vcpm::hostdeps {
 
-// One probe check — the smallest verifiable host fact. The prober (a later
-// rung) interprets Kind against the real host; tests stub the host, not this.
+// One probe check — the smallest verifiable host fact. The prober
+// interprets Kind against the real host; tests stub the host, not this.
 struct Check {
     enum class Kind {
         Command,        // `command -v <name>` for every name
@@ -173,7 +173,7 @@ resolve(const std::vector<std::string>& plan_ports) {
 }
 
 // Extract the bare port names from a `vcpkg install --dry-run` plan — the ONLY
-// manifest-aware oracle (probed 2026-12-13: `--x-json` does not exist for
+// manifest-aware oracle (`--x-json` does not exist for
 // install; `depend-info` hard-rejects per-port args in manifest mode; only the
 // dry-run honours the manifest's feature selection, e.g. libavif[dav1d]).
 //
@@ -371,7 +371,7 @@ inline std::string pm_name(PkgManager pm) {
     return "unknown";
 }
 
-// --- R4: systemDependencies — the project-declared host requirements ---------
+// --- systemDependencies — the project-declared host requirements ---------
 
 // One host requirement declared in the project's vcpm.json
 // `systemDependencies`. Two shapes, one type — the discriminator is `packages`:
@@ -387,7 +387,7 @@ struct sysdep {
 };
 
 // The knowledge table's capability names, in table order — the vocabulary the
-// schema validates string entries against (Commander's ruling: a string entry
+// schema validates string entries against (a string entry
 // must name a known capability, or die at parse time).
 inline std::vector<std::string> capability_names() {
     std::vector<std::string> names;
@@ -477,14 +477,14 @@ struct PreflightReport {
 // whatever PATH the process sees, so a test that controls PATH controls the
 // verdict — no injection seam, no mocked internals.
 //
-// R4: `declared` carries the project's systemDependencies. Declared
+// `declared` carries the project's systemDependencies. Declared
 // capabilities dedupe with graph-triggered ones (a name appears once, wherever
 // it came from); object-form entries are probed through the detected manager's
 // installed-query, and entries whose PM key is absent on the host are silently
 // skipped. Graph-triggered capabilities lead; declared extras follow in
 // declaration order — deterministic, never first-match-wins.
 //
-// R5: `seeded` carries the probe cache's PASSING names (OS-key validated by
+// `seeded` carries the probe cache's PASSING names (OS-key validated by
 // the caller). A seeded name SUPPRESSES its probe — the cached verdict stands.
 // Seeding never fabricates report entries: a seeded name materializes only when
 // a current fact (graph trigger or declared sysdep) involves it.

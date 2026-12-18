@@ -36,7 +36,7 @@
 //      and cross incremental caches never clobber each other; the emitted
 //      graph names the DECLARED cross toolchain on every app/lib/test edge
 //      (the recorder log is the proof), and the profile's cflags/ldflags
-//      ride those edges. Native (no axis): .build/ exactly as R1. A triple
+//      ride those edges. Native (no axis): .build/ exactly as before. A triple
 //      is a single path component — "a/b" and "../evil" die at parse.
 //   9. THE TRIPLET WIRE — install accepts the axis: the profile's
 //      vcpkg_triplet IS the wire (--triplet=<it> rides the vcpkg call, the
@@ -61,7 +61,7 @@
 //      the target platform identity: FIRST-WINS (the merge_path_deps law —
 //      one package, one constraint), vcpkg-channel form. The install wire
 //      NAMES the merged dep; a NON-matching block's deps never enter; the
-//      build resolves the merged dep through real pkg-config (the V3
+//      build resolves the merged dep through real pkg-config (the
 //      fabrication is the oracle: fakelib.pc + libfakelib.a, the app links).
 //   12. THE SYSLIBS MERGE CHANNEL — a target "when" block's
 //      "systemLibs" fold into the TARGET's own link layer when the predicate
@@ -471,7 +471,7 @@ int main() {
 
     // --- DIE claims: the axis resolves or dies loudly — never silently ---
 
-    {   // 1. An unknown triple dies NAMING THE SPEC VERBATIM (V13-R3 law).
+    {   // 1. An unknown triple dies NAMING THE SPEC VERBATIM.
         const auto r = run_target(root, "--target 'bogus-triple-name'", "");
         CHECK_EQ(r.code, 1);
         CHECK_MSG(contains(r.out, "bogus-triple-name"),
@@ -595,7 +595,8 @@ int main() {
     {   // 12. THE TRIPLE-AXIS ORACLE: the declared profile triple drives the
         //     "when" predicate — matching block merges (marker-on), the
         //     other-triple compile bomb never reaches the compiler, and the
-        //     native layout (.build/bin/app) is unchanged until R3 says so.
+        //     native layout (.build/bin/app) is unchanged until the cross
+        //     layout says so.
         const auto r = run_target(root, "--target '" + tc_ok + "'", "");
         CHECK_EQ(r.code, 0);
         CHECK_MSG(!contains(r.out, "windows.h"),
@@ -640,7 +641,7 @@ int main() {
 // 8. THE CROSS LAYOUT LAWS — .build/<triple>/ tree + host/target
 //    split: the DECLARED cross compilers run every target edge (the recorder
 //    is the proof), objects never clobber the native cache, profile
-//    cflags/ldflags ride their edges, and native stays EXACTLY R1.
+//    cflags/ldflags ride their edges, and native stays EXACTLY as before.
 // ---------------------------------------------------------------------------
 
 static void test_cross_layout_laws() {
@@ -750,7 +751,7 @@ int main() { std::printf("cross-app|%d\n", cross_lib_value()); return 0; }
                           "-L/tmp/vcpm-v14-r3-ldmark"),
               "a link line carries -o AND the profile ldflag");
 
-    // 7. NATIVE CHARACTERIZATION: no axis -> .build/obj/ exactly as R1,
+    // 7. NATIVE CHARACTERIZATION: no axis -> .build/obj/ exactly as before,
     //    the cross tree survives untouched, the native graph never names
     //    the fake toolchain.
     const auto n = run_target(root, "", "");
@@ -1040,9 +1041,9 @@ static void test_emulator_laws() {
     unsetenv("VCPM_TARGET");
     unsetenv("VCPM_R5_RECORD");
 
-    // The host's own words (R1's law) — the triple a NATIVE build carries.
-    // The native-under-axis profile declares EXACTLY this; the profile's
-    // word is compared against it, string for string.
+    // The host's own words (the established law) — the triple a NATIVE
+    // build carries. The native-under-axis profile declares EXACTLY this;
+    // the profile's word is compared against it, string for string.
     const auto host_probe = run("g++ -dumpmachine");
     CHECK_EQ(host_probe.code, 0);
     const std::string host_triple = trim(host_probe.out);
@@ -1218,7 +1219,7 @@ done
 root="$PWD/vcpkg_installed/$t"
 mkdir -p "$root/include" "$root/lib/pkgconfig"
 printf '#pragma once\nint fakelib_double(int);\n' > "$root/include/fakelib.h"
-printf 'prefix=%s\nName: fakelib\nDescription: fake dependency for vcpm V14-R6\nVersion: 1.0.0\nCflags: -I${prefix}/include\nLibs: -L${prefix}/lib -lfakelib\n' "$root" > "$root/lib/pkgconfig/fakelib.pc"
+printf 'prefix=%s\nName: fakelib\nDescription: fake dependency for vcpm\nVersion: 1.0.0\nCflags: -I${prefix}/include\nLibs: -L${prefix}/lib -lfakelib\n' "$root" > "$root/lib/pkgconfig/fakelib.pc"
 src="$(mktemp)"; obj="$(mktemp)"
 printf '#include "fakelib.h"\nint fakelib_double(int x) { return x * 2; }\n' > "$src"
 g++ -x c++ -c "$src" -I"$root/include" -o "$obj"
@@ -1287,7 +1288,7 @@ exit 0
     // 3. END-TO-END: the app uses fakelib; the build resolves it through
     //    real pkg-config and links — the merged dep is a citizen. (Before
     //    the merge channel exists, fakelib.h is nowhere on the include path
-    //    and the build dies: the RED for the right reason.)
+    //    and the build dies: failing for the right reason.)
     const auto b3 = run("cd '" + root + "' && '" + g_vcpm + "' build");
     CHECK_MSG(b3.code == 0,
               "the build links the merged dep — got: " + trim(b3.out));
@@ -1295,9 +1296,9 @@ exit 0
     // 4. THE AXIS IDENTITY DRIVES THE WIRE TOO: a profile declaring os
     //    "windows" makes the WINDOWS block the matching one — winonly rides
     //    the wire, fakelib does not. The identity mechanism is shared with
-    //    the build's src/defines merge (R1-R4 pin that side); this pins the
+    //    the build's src/defines merge (pinned elsewhere); this pins the
     //    INSTALL side: cmd_install folds the same blocks against the same
-    //    identity function (current_platform_identity, V14-R6).
+    //    identity function (current_platform_identity).
     write_file(root + "/toolchain-win.json", R"JSON({
   "triple": "x86_64-w64-mingw32",
   "os": "windows",

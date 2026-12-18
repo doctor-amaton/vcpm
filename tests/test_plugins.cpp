@@ -1,6 +1,6 @@
 // tests/test_plugins.cpp — the contract: extendable build plugins.
 //
-// The laws pinned here (MILESTONES.md V8):
+// The laws pinned here:
 //
 //   1. PLUGIN DISCOVERY — a top-level "plugins" array declares plugin
 //      entries: bare names resolve to PATH executables ("vcpm-plugin-<name>"),
@@ -477,7 +477,7 @@ static void test_payload_env_carries_resolved_config() {
                }})JSON");
     write_file(root + "/plugin_input.txt", "payload\n");
     // .vcpmrc answers the config key — the env var stays UNSET. (Plain
-    // string: R6 taught us what a raw-string nest does to JSON.)
+    // string: a raw-string nest does bad things to JSON.)
     write_file(root + "/.vcpmrc", "{\"mySdk\": \"/from/rc\"}");
     const auto r = run("cd " + root + " && " + g_vcpm + " build");
     CHECK_MSG(r.code == 0,
@@ -889,8 +889,7 @@ static void test_regeneration_plugin_reruns_per_build() {
     stub_on_path();
     // N `vcpm build` invocations -> N plugin calls. The plugin logs every
     // invocation; editing the plugin changes the next build.ninja. No caching,
-    // no staleness — the re-glob/re-invoke is the feature (V7 philosophy,
-    // plugin edition).
+    // no staleness — the re-glob/re-invoke is the feature.
     const std::string root = g_tmp + "/regeneration";
     const std::string log = root + "/invocations.log";
     {
@@ -945,7 +944,7 @@ int main(int argc, char** argv) {
     fs::create_directories(g_stub_bin);
     const char* p = getenv("PATH");
     g_orig_path = p ? p : "";
-    // R5 containment: hermetic probe-cache home (never the real ~/.vcpm).
+    // Containment: hermetic probe-cache home (never the real ~/.vcpm).
     setenv("VCPM_CACHE_HOME", (g_tmp + "/cache").c_str(), 1);
 
     test_schema_plugins_shapes();

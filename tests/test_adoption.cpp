@@ -1,6 +1,6 @@
-// tests/test_adoption.cpp — the adoption milestone.
+// tests/test_adoption.cpp — the adoption story.
 //
-// THE CMAKE BRIDGE (V18-R1, the adoption headline): a deps path/git entry
+// THE CMAKE BRIDGE (the adoption headline): a deps path/git entry
 // pointing at a legacy CMake-only library — CMakeLists.txt, NO vcpm.json —
 // is consumed through a BLACK-BOX out-of-tree build: cmake configure +
 // build + install into .dependencies/ext-cmake/<pkg>/, then the installed
@@ -80,7 +80,7 @@ static void write_file(const std::string& path, const std::string& content) {
 
 static void test_cmake_bridge_happy() {
     // The probe law: cmake decides (the same have_command gate the bridge
-    // rides — a box without cmake cannot pin this rung).
+    // rides — a box without cmake cannot pin this path).
     if (run("command -v cmake").code != 0) {
         std::printf("SKIP test_cmake_bridge_happy: cmake not on PATH\n");
         return;

@@ -1,7 +1,7 @@
 // tests/test_sysdeps.cpp — the contract: vcpkg hides OS prerequisites,
 // vcpm sees through the resolved graph.
 //
-// WHY THIS EXISTS (Commander's doctrine, 2026-12-13): vcpkg intentionally does
+// WHY THIS EXISTS: vcpkg intentionally does
 // NOT model OS-level packages in vcpkg.json. A top-level port hides transitive
 // host build requirements — sdl3 silently pulls libx11 → libxcb →
 // pthread-stubs → vcpkg-make (GNU Autotools), which needs autoconf-archive's
@@ -11,18 +11,18 @@
 // → host CAPABILITIES → probe commands → distro-specific one-liners. Zero
 // product knowledge in the schema: the table IS the knowledge, data-driven.
 //
-// R1 (this file) pins the two pure laws before any CLI exists:
+// This file pins the two pure laws:
 //   1. TRIGGER RESOLUTION — a plan port triggers its capability; a port that is
 //      pure CMake/header-only (fmt) triggers ZERO OS checks.
 //   2. ONE PORT, MANY CAPABILITIES — `angle` triggers both python-build and
 //      bison-flex; resolution is per-capability, never first-match-wins.
 //
-// R4 adds the `systemDependencies` schema field (Commander's rulings,
-// 2026-12-13): string entries must name a knowledge-table capability; object
-// entries {name, <pm>: pkg} are probed through the DETECTED manager's
-// installed-query; entries whose PM key is absent on the host are silently
-// skipped; declared capabilities dedupe with graph-triggered ones. The field
-// name itself is camelCase — the multi-word-entry law.
+// The `systemDependencies` schema field: string entries must name a
+// knowledge-table capability; object entries {name, <pm>: pkg} are probed
+// through the DETECTED manager's installed-query; entries whose PM key is
+// absent on the host are silently skipped; declared capabilities dedupe with
+// graph-triggered ones. The field name itself is camelCase — the
+// multi-word-entry law.
 //
 // Magic numbers are evidence: every port name below is a claim the table honors.
 
@@ -62,7 +62,7 @@ static std::vector<std::string> names_of(
 }
 
 // ---------------------------------------------------------------------------
-// host stubbing — the milestone's "stubbed PATH / aclocal / pkg-config"
+// host stubbing — the "stubbed PATH / aclocal / pkg-config" technique
 // ---------------------------------------------------------------------------
 //
 // The prober runs real shell commands through /bin/sh, inheriting the process
@@ -82,14 +82,13 @@ static void make_stub_root() {
     g_stub_root = d ? std::string(d) : std::string();
     g_stub_bin = g_stub_root + "/bin";
     fs::create_directories(g_stub_bin);
-    // R5 containment: the probe cache is USER-level by design, but tests never
+    // Containment: the probe cache is USER-level by design, but tests never
     // write the real ~/.vcpm — every test in this suite gets a hermetic cache
     // home under its own mkdtemp root.
     setenv("VCPM_CACHE_HOME", (g_stub_root + "/cache").c_str(), 1);
     // Hermeticity law: shim env never leaks BETWEEN tests. Every test sets the
     // vars it needs after this call; a stale SHIM_PLAN from an earlier test
-    // would silently feed a later test the wrong plan (proven the hard way in
-    // R5 — the suite went red for exactly this reason).
+    // would silently feed a later test the wrong plan.
     unsetenv("SHIM_PLAN");
     unsetenv("SHIM_RECORD");
     unsetenv("PKG_HAVE");
@@ -216,7 +215,7 @@ static bool spy_saw_dryrun(const std::string& rec) {
 
 static void test_vcpkg_make_triggers_autotools() {
     // The pthread-stubs chain (sdl3 → libx11 → libxcb → pthread-stubs →
-    // vcpkg-make) is the exact pain that motivated V6. A plan holding
+    // vcpkg-make) is the exact pain that motivated this design. A plan holding
     // vcpkg-make MUST surface the autotools capability.
     auto caps = vcpm::hostdeps::resolve({"vcpkg-make"});
     CHECK_EQ(names_of(caps), (std::vector<std::string>{"autotools"}));
@@ -378,10 +377,10 @@ static void test_probe_bison_flex_missing_fails() {
 // 6. plan discovery — vcpkg's dry-run text, parsed into bare port names
 // ---------------------------------------------------------------------------
 //
-// The milestone hoped for `vcpkg install --dry-run --x-json`; probed 2026-12-13,
-// vcpkg 2026-11-30 has NO --x-json (and depend-info rejects per-port args in
-// manifest mode). The honest oracle is the human-readable dry-run plan on
-// stdout: package lines carry a leading indent + optional "* " marker, then
+// There is no `vcpkg install --dry-run --x-json`: vcpkg 2026-11-30 has NO
+// --x-json (and depend-info rejects per-port args in manifest mode). The
+// honest oracle is the human-readable dry-run plan on stdout: package lines
+// carry a leading indent + optional "* " marker, then
 // `name[features]:triplet@ver#portver`; prose headers start at column 0 with a
 // capital. The parser reads bare names off that shape — total, never throws.
 
@@ -494,7 +493,7 @@ static void test_suggest_for_returns_distro_fragment() {
 }
 
 // ---------------------------------------------------------------------------
-// 8. R3 — the CLI surface: preflight fail-fast, --no-preflight, doctor
+// 8. the CLI surface: preflight fail-fast, --no-preflight, doctor
 // ---------------------------------------------------------------------------
 //
 // The pure composition (preflight_from_plan) is observed through a hermetic PATH;
@@ -593,13 +592,13 @@ static void test_cli_doctor_reports_missing_prerequisite() {
 }
 
 // ---------------------------------------------------------------------------
-// 9. R4 — systemDependencies: the schema law (camelCase, closed, total)
+// 9. systemDependencies: the schema law (camelCase, closed, total)
 // ---------------------------------------------------------------------------
 //
-// Commander's rulings, 2026-12-13: string entries must name a knowledge-table
-// capability (unknown dies at parse time, closed-schema style); object entries
-// {name, <pm>: pkg} carry per-PM package names and are probed through the
-// DETECTED manager; the field itself is camelCase — the multi-word-entry law.
+// String entries must name a knowledge-table capability (unknown dies at
+// parse time, closed-schema style); object entries {name, <pm>: pkg} carry
+// per-PM package names and are probed through the DETECTED manager; the
+// field itself is camelCase — the multi-word-entry law.
 
 // Join every diagnostic message — one string, one assertion surface.
 static std::string errors_joined(const std::vector<vcpm::json::error>& errs) {
@@ -720,7 +719,7 @@ static void test_schema_system_dependencies_absent_or_empty() {
 }
 
 // ---------------------------------------------------------------------------
-// 10. R4 — preflight composition: declared requirements ride the report
+// 10. preflight composition: declared requirements ride the report
 // ---------------------------------------------------------------------------
 //
 // preflight_from_plan grows a third input: the project's declared
@@ -822,7 +821,7 @@ static void test_preflight_object_form_selects_detected_pm_key() {
 }
 
 // ---------------------------------------------------------------------------
-// 11. R4 — the CLI surface: doctor + install fail-fast over declared deps
+// 11. the CLI surface: doctor + install fail-fast over declared deps
 // ---------------------------------------------------------------------------
 
 static void test_cli_doctor_reports_declared_system_dependency() {
@@ -874,11 +873,11 @@ static void test_cli_install_failfast_on_declared_capability_only() {
 }
 
 // ---------------------------------------------------------------------------
-// 12. R5 — the probe cache: ~/.vcpm/host-caps.json, 0ms steady state
+// 12. the probe cache: ~/.vcpm/host-caps.json, 0ms steady state
 // ---------------------------------------------------------------------------
 //
-// MILESTONES V6: "cache passing probes in ~/.vcpm/host-caps.json (keyed by
-// OS/distro version) for 0ms steady-state startup". The cache is a PERFORMANCE
+// The goal: cache passing probes in ~/.vcpm/host-caps.json (keyed by OS/distro
+// version) for 0ms steady-state startup. The cache is a PERFORMANCE
 // layer, never a correctness one: it stores only PASSING verdicts, dies with the
 // OS key (a distro change re-probes everything), and every failure to read it
 // is silent — a missing cache must never break a build.
@@ -1054,8 +1053,8 @@ static void test_cli_cache_os_mismatch_is_discarded() {
 
 int main(int argc, char** argv) {
     // The Makefile hands us ./build/vcpm; the CLI tests cd into a temp project
-    // before invoking it, so pin it to an absolute path (the test_v4 idiom) or
-    // the relative path resolves against the temp dir and vanishes.
+    // before invoking it, so pin it to an absolute path, or the relative path
+    // resolves against the temp dir and vanishes.
     if (argc >= 2) {
         std::error_code ec;
         auto abs = fs::canonical(fs::path(argv[1]), ec);

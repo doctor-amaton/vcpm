@@ -3,7 +3,7 @@
 // The LSP contract, in one shape: a JSON array of
 //     {"arguments": [...], "directory": "/abs", "file": "/abs"}
 // entries — the clangd/VS Code/Neovim convention. The DB FILENAME is law:
-// compile_commands.json (probed 2026-12-14 on clangd 23.1.5: exit 0 on a
+// compile_commands.json (clangd 23.1.5: exit 0 on a
 // clean DB, exit 3 on missing includes — and only when the file bears the
 // exact name; a renamed DB is invisible to the language server).
 //

@@ -1,15 +1,15 @@
 // tests/test_env.cpp — THE ENV-EXPANSION LAW.
 //
-// The Commander's ruling (2026-12-15, verbatim spirit): installing the SDK
+// The law: installing the SDK
 // is the USER's job; the vcpm.json maintainer READS the environment
 // variable ($VITASDK) and passes it along to whoever needs it — naturally
 // WITHOUT polluting the PATH. The sdks locator already carries the law in
-// its own shape (V15-R3: ordered `env` names — the FIRST set defines the
+// its own shape (ordered `env` names — the FIRST set defines the
 // SDK root). The toolchain PROFILE is the other site: its cc/cxx/ar/
 // sysroot/emulator strings and its cflags/ldflags arrays carry "$VAR" /
 // "${VAR}" references that expand against the environment AT PARSE TIME.
 // Unset variable = honest death naming it; a "$" with no name behind it is
-// a literal; single pass — no recursive expansion (ledgered).
+// a literal; single pass — no recursive expansion (a known gap).
 //
 // The compiler path is PROBED at test setup (command -v g++ — the box's
 // own words, never a hardcoded path). The magic numbers are evidence.

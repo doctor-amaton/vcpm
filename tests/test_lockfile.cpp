@@ -1,5 +1,5 @@
 // tests/test_lockfile.cpp — the contract: the lockfile ("lockfile
-// history", Commander's ruling 2026-12-14).
+// history").
 //
 // npm's package-lock lineage, C++ edition: a GENERATED artifact at the project
 // root recording what the dependency graph actually resolved to, so installs are
@@ -8,7 +8,7 @@
 //   1. A LOCKFILE IS BORN — a successful `vcpm install` writes vcpm.lock next
 //      to vcpm.json: {"lockfileVersion": 1, "dependencies": {name: version}}.
 //      Versions come VERBATIM from vcpkg's own status file (the ground truth
-//      of what resolved — probed 2026-12-11 on diesel: dpkg-control stanzas).
+//      of what resolved — dpkg-control stanzas).
 //      CAMELCASE LAW: multi-word keys are camelCase (lockfileVersion).
 //   2. TOP-LEVEL ONLY — the lock records the project's declared deps, not
 //      vcpkg's tooling (vcpkg-cmake rides the status file but NOT the lock).
@@ -20,18 +20,17 @@
 //      empty) become EXACT pins in the generated .dependencies/vcpkg.json via
 //      vcpkg's own overrides mechanism: an `overrides` entry
 //      {name, version} plus the `builtin-baseline` the registry demands
-//      (probed 2026-12-14: vcpkg 2026-11-30 REJECTS `name@=version` string
-//      syntax outright, and every version constraint — overrides included —
-//      requires a builtin-baseline). The baseline is a runtime probe of the
+//      (vcpkg 2026-11-30 REJECTS `name@=version` string syntax outright, and
+//      every version constraint — overrides included — requires a
+//      builtin-baseline). The baseline is a runtime probe of the
 //      registry's HEAD (VCPKG_ROOT), never hardcoded. Unprobeable registry ->
 //      honest degradation: bare names + a note.
-//   4c. SPEC RESOLUTION (V13-R3, Commander's ruling 2026-12-14: "vcpm
-//      resolves ranges itself") — npm-style ranges have NO wire equivalent in
-//      vcpkg 2026-11-30 (probed 2026-12-14: `overrides` accepts only exact
-//      version-DB entries; the object-form constraint field accepts ONLY
-//      `version>=`). So vcpm reads the registry's OWN version database
+//   4c. SPEC RESOLUTION ("vcpm resolves ranges itself") — npm-style ranges
+//      have NO wire equivalent in vcpkg 2026-11-30 (`overrides` accepts only
+//      exact version-DB entries; the object-form constraint field accepts
+//      ONLY `version>=`). So vcpm reads the registry's OWN version database
 //      ($VCPKG_ROOT/versions/<first-char>-/<name>.json — the layout real
-//      vcpkg ships, re-probed 2026-12-14) and resolves EVERY spec form
+//      vcpkg ships) and resolves EVERY spec form
 //      (`^`, `~`, `>=`, `>`, `<`, `<=`, `=`, bare, space-separated
 //      conjunctions; npm semantics) to the best exact pin, which rides via
 //      overrides + builtin-baseline — the only probed-working wire. The
@@ -129,8 +128,7 @@ static std::string make_tmpdir() {
 // the fake-vcpkg shim (slim sibling of the one): records the invocation,
 // fabricates ONE triplet dir (install's structural minimum), and writes a
 // REALISTIC status file — dpkg-control stanzas, the same lie reality tells
-// (probed 2026-12-11 on diesel: vcpkg 2026-11-30 writes
-// vcpkg_installed/vcpkg/{status,...}).
+// (vcpkg 2026-11-30 writes vcpkg_installed/vcpkg/{status,...}).
 //
 // Knobs:
 //   SHIM_RECORD            record dir (argv/cwd/env/vcpkg.json spy contract)
@@ -261,7 +259,7 @@ static std::string git_head_sha(const std::string& dir) {
 
 // A probeable VERSION DATABASE — a git repo carrying the vcpkg
 // version-DB layout ($VCPKG_ROOT/versions/<first-char>-/<name>.json, the
-// shape real vcpkg 2026-11-30 ships; re-probed 2026-12-14). Every version
+// shape real vcpkg 2026-11-30 ships). Every version
 // below is EVIDENCE: the set is chosen so each comparator law has a boundary
 // to prove (0.0.3/0.0.4 pin ^0.0.x, 0.2.5/0.3.0 pin the major-0 rule,
 // 1.2.3#2/1.3.0 pin ~ and ^, 2.5.0#1/3.0.0 pin the strict bounds). The
@@ -369,7 +367,7 @@ static void test_lockfile_pins_permissive_specs() {
                R"JSON({"name": "f", "deps": { "fakelib": "*" }})JSON");
     std::string shim = make_shim(g_tmp + "/shim3");
     std::string registry = make_git_repo(g_tmp + "/pin-registry");
-    // Install #1: no lockfile yet -> the bare name (V3 normalization law),
+    // Install #1: no lockfile yet -> the bare name (the normalization law),
     // no overrides, no baseline: nothing to pin, nothing to demand.
     auto r1 = run("cd " + root + " && " + shim_env(shim, g_tmp + "/rec3a") +
                   " " + g_vcpm + " install");
@@ -382,8 +380,8 @@ static void test_lockfile_pins_permissive_specs() {
     CHECK(!gen1.contains("builtin-baseline"));
     // Install #2: the lock exists AND the registry is probeable -> the
     // permissive spec is pinned EXACTLY, via vcpkg's own overrides mechanism
-    // (probed 2026-12-14: `name@=version` string syntax is rejected outright;
-    // overrides + builtin-baseline is the channel that resolves). This is the
+    // (`name@=version` string syntax is rejected outright; overrides +
+    // builtin-baseline is the channel that resolves). This is the
     // reproducibility payoff: the same manifest now demands exactly fakelib
     // 1.2.3, today and on any machine, forever.
     auto r2 = run("cd " + root + " && VCPKG_ROOT='" + registry + "' " +
@@ -501,10 +499,10 @@ static void test_pinning_degrades_without_registry() {
 }
 
 // ---------------------------------------------------------------------------
-// 10. V13-R3: spec resolution — vcpm resolves ranges itself (Commander's
-//     ruling 2026-12-14). npm-style ranges have NO wire equivalent in vcpkg
-//     2026-11-30, so the resolver reads the registry's version database and
-//     pins the best exact match via overrides + builtin-baseline. The
+// 10. spec resolution — vcpm resolves ranges itself. npm-style ranges have
+//     NO wire equivalent in vcpkg 2026-11-30, so the resolver reads the
+//     registry's version database and pins the best exact match via
+//     overrides + builtin-baseline. The
 //     `name@spec` string form is DEAD: every generated dependency is a bare
 //     name, every pin rides the overrides.
 // ---------------------------------------------------------------------------
@@ -838,7 +836,7 @@ static void test_lockfile_records_vcpkg_channel_only() {
 }
 
 // ---------------------------------------------------------------------------
-// 9. V13-R2: the git pin shape — closed, total, deterministic
+// 9. the git pin shape — closed, total, deterministic
 // ---------------------------------------------------------------------------
 
 static void test_git_pin_lock_shape() {

@@ -496,16 +496,16 @@ std::string resolve_spec_against_db(const std::string& spec,
 // own object form; libs-form deps enter as bare names.
 //
 // WIRE LAW — every string dep rides BARE. The `name@spec` form is
-// dead (probed 2026-12-14: vcpkg 2026-11-30 rejects it outright as "not a
-// valid package name"). An EXPLICIT spec resolves against the registry's
-// version DB and pins via `overrides` + `builtin-baseline` — the only wire
-// format real vcpkg accepts (probed 2026-12-14: every version constraint,
-// overrides included, demands a builtin-baseline); the baseline is a runtime
-// probe of the registry's HEAD (VCPKG_ROOT), never hardcoded. THREE-STATE
+// dead (vcpkg rejects it outright as "not a valid package name"). An
+// EXPLICIT spec resolves against the registry's version DB and pins via
+// `overrides` + `builtin-baseline` — the only wire format real vcpkg
+// accepts (every version constraint, overrides included, demands a
+// builtin-baseline); the baseline is a runtime probe of the registry's HEAD
+// (VCPKG_ROOT), never hardcoded. THREE-STATE
 // PROBE LAW: unprobeable registry -> honest degradation (bare names + a
 // note, never a failure); probeable but unsatisfiable -> death, naming the
-// spec. A PERMISSIVE spec stays pinned by the lock when one exists
-// (V10-R2, unchanged): the manifest is intent, the lock is history.
+// spec. A PERMISSIVE spec stays pinned by the lock when one exists:
+// the manifest is intent, the lock is history.
 bool write_generated_vcpkg_manifest(
     const vcpm::manifest::model& m, const fs::path& deps_dir,
     const std::map<std::string, std::string>& lock_deps) {
@@ -560,7 +560,7 @@ bool write_generated_vcpkg_manifest(
                 ++degraded_specs; // honest degradation, noted below
             }
         } else {
-            // V10-R2 (unchanged): a permissive spec stays pinned by the
+            // A permissive spec stays pinned by the
             // lock when one exists and the baseline is probeable.
             const auto locked = lock_deps.find(kv.first);
             if (locked != lock_deps.end()) {
@@ -641,7 +641,7 @@ bool print_preflight(const vcpm::hostdeps::PreflightReport& report,
     return true;
 }
 
-// R5: the probe cache wraps both preflight paths identically — load (seed only
+// The probe cache wraps both preflight paths identically — load (seed only
 // when the OS key matches), probe, then re-key + save the fresh satisfied set.
 // The cache is a PERFORMANCE layer: every failure to read or write is silence;
 // no build ever breaks over cache I/O. Seeding suppresses probes, never
@@ -746,8 +746,8 @@ std::string normalize_spec(const std::string& spec) {
     return "=" + spec;
 }
 
-// vcpkg's package-name law, mirrored from the tool's own rejection (probed
-// 2026-12-11 on diesel: vcpkg rejects "gtest_main" with "must be lowercase
+// vcpkg's package-name law, mirrored from the tool's own rejection
+// (vcpkg rejects "gtest_main" with "must be lowercase
 // alphanumeric+hyphens"). A name that can NEVER be a vcpkg package (underscore,
 // uppercase, punctuation) rides the pkg-config channel only: filtered from the
 // generated vcpkg.json, with an honest note. The character-class rule is
@@ -906,7 +906,7 @@ int cmd_install(int argc, char** argv) {
     // keyed by cache name. The lock write attaches them to the git pins.
     std::map<std::string, std::vector<std::string>> graph;
     // Registry deps forward FIRST — a vcpm-git one lowers to git-kind
-    // (R2's clone/pin/lock/lowering machinery applies unchanged), a vcpkg-kind
+    // (the clone/pin/lock/lowering machinery applies unchanged), a vcpkg-kind
     // one lowers to the vcpkg channel under its package name.
     if (!resolve_registry_deps(merged, manifest)) return 1;
     if (!resolve_git_deps(merged, manifest, root, lock_model, git_pins))
@@ -926,7 +926,7 @@ int cmd_install(int argc, char** argv) {
 
     // THE INSTALL CONSUMPTION LAW — sdk-kind deps are erased from
     // the install map BEFORE the channel contract is consulted: the vendor
-    // channel is not vcpkg's jurisdiction (the R3 channel-independence law,
+    // channel is not vcpkg's jurisdiction (the channel-independence law,
     // on EVERY entry point). The generated vcpkg.json never leaks a sdk-dep
     // name as a port name — the path-dep law's own posture ("the generated
     // vcpkg.json never leaks a path-dep name as a port name").
@@ -945,7 +945,7 @@ int cmd_install(int argc, char** argv) {
     // VCPM_PREFIX is ambient staging intent: it upgrades a bare
     // install to staging ONLY when the manifest declares an install block —
     // an env var can never turn a successful deps-only contract into an
-    // error (ledgered asymmetry).
+    // error.
     bool prefix_from_flag = !prefix.empty();
     if (prefix.empty()) {
         if (const char* env = std::getenv("VCPM_PREFIX"); env && *env)
@@ -979,7 +979,7 @@ int cmd_install(int argc, char** argv) {
                 return 1;
             }
         } else {
-            // V16-R5 (drawn spec): $DESTDIR DEFAULTS --destdir — the
+            // $DESTDIR DEFAULTS --destdir — the
             // packager's env owns the staging root without the flag. The
             // FLAG still wins; the ambient twin fills ONLY the void, and
             // only when staging actually happens (a bare deps-only install
@@ -1054,8 +1054,7 @@ int cmd_install(int argc, char** argv) {
 
     // 2. vcpkg install: cwd = .dependencies/, project-local binary cache.
     //    Real vcpkg REQUIRES the cache dir to exist (it exits 1 when
-    //    VCPKG_DEFAULT_BINARY_CACHE names a missing path — probed 2026-12-11
-    //    on vcpkg 2026-11-30). Create it here, not by luck.
+    //    VCPKG_DEFAULT_BINARY_CACHE names a missing path). Create it here, not by luck.
     fs::create_directories(deps_dir / "binary-cache", ec);
     if (ec) {
         std::fprintf(stderr, "vcpm: error: cannot create binary cache %s: %s\n",
@@ -1067,7 +1066,7 @@ int cmd_install(int argc, char** argv) {
     // 2b. Preflight: fail fast BEFORE vcpkg builds anything when a host
     //     prerequisite the resolved graph demands is missing. --no-preflight
     //     is the escape hatch; a failing dry-run defers to the real install.
-    //     V8-R3: plugin sysdeps join the declared set — appended AFTER the
+    //     Plugin sysdeps join the declared set — appended AFTER the
     //     manifest-declared ones, in plugin invocation order (target-name
     //     sorted). --no-preflight skips plugin invocation entirely: install
     //     needs no plugin output, and the build path gates its own.
@@ -1174,10 +1173,10 @@ int cmd_install(int argc, char** argv) {
     }
     // THE INSTALL-TIME GRAPH CACHE. depend-info resolves the
     // generated manifest's FULL transitive closure (manifest mode: cwd
-    // .dependencies/, NO port args — probed 2026-12-17: per-port args die in
+    // .dependencies/, NO port args — per-port args die in
     // manifest mode; the bare `depend-info --format=json` resolves the
-    // manifest's OWN graph). We normalize it into the cache the R12 gate +
-    // R13 full-closure SBOM read: {"graphVersion":1,"packages":{name:
+    // manifest's OWN graph). We normalize it into the cache the license
+    // gate + the full-closure SBOM read: {"graphVersion":1,"packages":{name:
     // {version,license,deps}}}. THE HONOR LAW: depend-info needs a probeable
     // registry (VCPKG_ROOT); when it is absent the call fails and we degrade
     // honestly — no cache, no fabricated edges, the install still succeeds.
@@ -1253,7 +1252,7 @@ int cmd_install(int argc, char** argv) {
         }
         // Honest degrade: every failure path above leaves NO cache; the install
         // continues (the gate degrades to the top-level walk without it,
-        // exactly as before R14 — the honor law never fabricates an edge).
+        // exactly as before — the honor law never fabricates an edge).
     }
     std::printf("vcpm: installed deps for triplet %s\n", triplets[0].c_str());
     if (!git_pins.empty())
@@ -1474,13 +1473,13 @@ int cmd_doctor(int argc, char** argv) {
 
     // The lock is read through the SAME channel install reads it —
     // one reader, no drift. A corrupt vcpm.lock fails doctor at parse time,
-    // before the dry-run oracle runs. V13-R2: the git channel resolves before
+    // before the dry-run oracle runs. The git channel resolves before
     // the merge, so doctor inspects the graph the build path would see.
     vcpm::lockfile::model lock_model;
     if (!read_lockfile(root, lock_model)) return 1;
     std::map<std::string, vcpm::lockfile::git_pin> git_pins;
     // Registry deps forward FIRST — a vcpm-git one lowers to git-kind
-    // (R2's clone/pin/lock/lowering machinery applies unchanged), a vcpkg-kind
+    // (the clone/pin/lock/lowering machinery applies unchanged), a vcpkg-kind
     // one lowers to the vcpkg channel under its package name.
     if (!resolve_registry_deps(merged, manifest)) return 1;
     if (!resolve_git_deps(merged, manifest, root, lock_model, git_pins))
@@ -1503,8 +1502,8 @@ int cmd_doctor(int argc, char** argv) {
     }
 
     // The dry-run oracle: cwd = .dependencies/, where the generated manifest
-    // lives. This is the ONLY manifest-aware plan source (probed 2026-12-13:
-    // --x-json does not exist for install; depend-info rejects per-port args in
+    // lives. This is the ONLY manifest-aware plan source
+    // (--x-json does not exist for install; depend-info rejects per-port args in
     // manifest mode). A failing dry-run is an honest error, never a silent pass.
     const std::string cmd =
         "cd '" + deps_dir.string() + "' && vcpkg install --dry-run";
@@ -1512,7 +1511,7 @@ int cmd_doctor(int argc, char** argv) {
     if (cap.code != 0) {
         // Surface the oracle's OWN words before our summary: vcpkg's complaint
         // is the diagnosis (e.g. the native client demands VCPKG_ROOT to find
-        // the ports tree — probed 2026-12-13). Never swallow the why.
+        // the ports tree). Never swallow the why.
         if (!cap.out.empty()) std::fputs(cap.out.c_str(), stderr);
         std::fprintf(stderr,
                      "vcpm: error: the dry-run oracle failed (exit %d); cannot "
@@ -1630,7 +1629,7 @@ std::string expand_script_tokens(
 }
 
 // `vcpm test` grew an argument. Three shapes, one verb:
-// The host's own words (R1's law) — the triple the NATIVE path
+// The host's own words — the triple the NATIVE path
 // carries: probe_toolchain's compiler, asked for its -dumpmachine. "" =
 // unprobeable, fail-closed: every axis build is then cross (honesty over
 // hope — an unprovable native claim never runs binaries by default).
@@ -1655,7 +1654,7 @@ int execute(int argc, char** argv, const char* script_name, bool truncate_logs,
 
 // --- The favoriteColor palette — the easter egg's product data -----------
 //
-// The Commander's ruling (2026-12-17) exempted favoriteColor from the
+// favoriteColor is exempt from the
 // sprawl law BY NAME; this table is its display-side vocabulary. Product
 // DATA, not product knowledge: names map to ANSI SGR parameters (the basic
 // 8 + 256-color extensions). THE LOOKUP LAW: case-insensitive; an unknown
@@ -1703,7 +1702,7 @@ static std::string cwd_favorite_color() {
 }
 
 // `vcpm colors` — the hidden verb (the easter egg's second use; the
-// documentation keeps its question marks ON PURPOSE, the Commander's order).
+// documentation keeps its question marks ON PURPOSE).
 // THE TOTALITY LAW: this verb never dies on a missing favorite — no
 // manifest, no color, unknown color: the palette prints, the honest note
 // rides, the rainbow is complete without you. An explicit path naming a
@@ -1819,7 +1818,7 @@ int cmd_test(int argc, char** argv) {
     // THE VICTORY LAP — the easter egg's first use (?). The success
     // line announces the aggregation; on a real TTY it wears the project's
     // favorite color. THE TTY GATE LAW: piped output NEVER carries escape
-    // bytes (the ladder rides pipes; byte-identity is sacred). No favorite,
+    // bytes (the tests ride pipes; byte-identity is sacred). No favorite,
     // no palette match, or no TTY: the plain line rides anyway — the
     // victory lap is a FEATURE, not an egg-only line.
     const std::string victory =
@@ -1838,7 +1837,7 @@ int cmd_test(int argc, char** argv) {
 // The pipeline: read → validate → deps guard → probe → emit → write → ninja
 // → (optional) script. Returns the process exit code. `test_binaries`, when
 // non-null, receives the root-relative test binary paths the plan produced
-// (V7: the manifest model, not the disk, is the source of test selection).
+// (the manifest model, not the disk, is the source of test selection).
 // --- The front half of the build pipeline ------------------------------
 //
 // ONE LAW, EVERY ENTRY: `vcpm build/test/run` and `vcpm compdb` share one
@@ -1896,11 +1895,11 @@ bool birth_compile_db(const std::string& root_s, size_t& entries) {
 // translation (the SAME translator the emitter uses: semantics in, flags out).
 // No project defines, no arch flags: a probe measures the toolchain's default
 // environment plus the std the manifest declares. A check that needs more is
-// a future failing test's job, not this rung's.
+// a future test's job.
 //
 // The hasSymbol oracle is a CALL, not an address-of: `extern "C" int <sym>(...)`
 // followed by `<sym>()` — an address comparison folds away under -O3 (the
-// R7 lying-oracle lesson, one octave up); a call to an external function
+// lying-oracle lesson, one octave up); a call to an external function
 // cannot be elided, and the linker resolves by NAME, so the verdict is honest
 // for function and data symbols alike.
 //
@@ -2149,7 +2148,7 @@ project_generation generate_project(const std::string& manifest) {
     // targets lower into the graph, ambient lib names inject into every
     // app/test target's deps, and the dep's vcpkg-channel deps join the
     // root's map (first-wins). After the merge, m.deps holds only
-    // vcpkg-channel truth — the guard below sees exactly that. V18-R1: the
+    // vcpkg-channel truth — the guard below sees exactly that. The
     // CMake bridge writes its resolved flags straight into g.ext_deps —
     // the same map the vcpkg channel fills, the same emitter law consumes.
     if (!merge_path_deps(g.manifest, manifest, &g.ext_deps, &lock_model,
@@ -2178,7 +2177,7 @@ project_generation generate_project(const std::string& manifest) {
         cross.cxx = g_target.cxx.empty() ? g_target.cc : g_target.cxx;
         // The C channel — .c rides the profile's cc; a profile naming
         // only cxx borrows it (the documented fallback), a cc-only profile
-        // already made cxx = cc (the schema demands >=1 compiler, R14-R3).
+        // already made cxx = cc (the schema demands >=1 compiler).
         cross.cc = g_target.cc.empty() ? cross.cxx : g_target.cc;
         cross.ar = g_target.ar.empty() ? tc.ar : g_target.ar;
         cross.cflags = g_target.cflags;
@@ -2222,7 +2221,7 @@ project_generation generate_project(const std::string& manifest) {
     // --sanitize template): -flto needs the flag at BOTH stages (the IR
     // compiles in, the LTO link resolves it); --coverage likewise (.gcno at
     // compile, the gcov runtime records at run). gcc/clang vocabulary — the
-    // msvc branches (/LTCG; coverage has no msvc shape) are a ledgered gap.
+    // msvc branches (/LTCG; coverage has no msvc shape) are a known gap.
     if (g_lto) {
         tc.cflags.push_back("-flto");
         tc.ldflags.push_back("-flto");
@@ -2241,8 +2240,8 @@ project_generation generate_project(const std::string& manifest) {
     // The platform axis — probe the target platform, then fold every
     // matching "when" block into its target at the MODEL level. One pass,
     // every target — including the path-dep libs merged in above (one law,
-    // every target). Native (no --target): the host's own words, R1's law.
-    // With the target axis live: the resolved profile IS the identity (R2).
+    // every target). Native (no --target): the host's own words.
+    // With the target axis live: the resolved profile IS the identity.
     // This merge PRECEDES the deps guard below — a matching block's
     // deps join m.deps here, and the guard resolves them through pkg-config
     // like any other vcpkg-channel dep. Resolution dies before artifacts.
@@ -2270,8 +2269,8 @@ project_generation generate_project(const std::string& manifest) {
 
     // The deps guard : top-level deps are the vcpkg channel. Pre-install
     // -> honest pointer, not a mystery. Post-install -> every dep resolved
-    // through pkg-config; the flags ride into the emitter verbatim. V14-R6:
-    // the map now holds the when-block merge too — same channel, same law.
+    // through pkg-config; the flags ride into the emitter verbatim. The
+    // map holds the when-block merge too — same channel, same law.
     if (!g.manifest.deps.empty() &&
         !resolve_external_deps(manifest, g.root_s, g.manifest.deps,
                                g.ext_deps))
@@ -2288,7 +2287,7 @@ project_generation generate_project(const std::string& manifest) {
     // Plugin orchestration — the shared resolve_plugins() (see above):
     // resolve bound plugins, invoke one-per-plugin-type-target (target-name
     // sorted — determinism is a law), validate every response. The required
-    // tools probe is a BUILD-PATH gate only (R3 scope discipline): probed
+    // tools probe is a BUILD-PATH gate only: probed
     // BEFORE ninja runs, so a missing tool is an honest diagnostic, not a
     // mid-build failure.
     auto pr = resolve_plugins(g.manifest, g.root_s, g.ext_deps);
@@ -2424,7 +2423,7 @@ std::string asset_rel(const std::string& pattern, const std::string& match) {
 // stays UNEXPANDED in the file: pkg-config expands it at query time, so the
 // .pc relocates with the prefix tree. The shape is the ecosystem contract:
 // Cflags points at the lib's staged public-header namespace
-// (<prefix>/include/<name>/ — V12's consumable layout), Libs at the staged
+// (<prefix>/include/<name>/ — the consumable layout), Libs at the staged
 // archive. No Requires:/Libs.private — a dep-free lib fabricates no
 // dependency claims; the mapping channel demands a resolvable external dep
 // first (a future failing test's job). The Version: line is LAW, not
@@ -2631,7 +2630,7 @@ static int stage_project(const vcpm::manifest::model& m,
     // <prefix>/lib/pkgconfig/<name>.pc: the ecosystem contract that lets a
     // NON-vcpm consumer compile+link against the staged library. Apps get
     // none: pkg-config is the library contract, not the app one. The .pc is
-    // receipted below like every staged file (V12 law — which is also why
+    // receipted below like every staged file (which is also why
     // uninstall removal is free: the receipt drives it).
     // The pkgconf 3.x law: every .pc carries a Version:. Undeclared -> 0.0.0
     // (the semver convention for "no version yet") — a Version-less .pc is
@@ -2848,8 +2847,8 @@ int cmd_compdb(int argc, char** argv) {
 //
 // `vcpm export <ide> --out <dir>` lowers the RESOLVED graph into the
 // canonical deterministic JSON IR at <dir>/export-ir.json AND renders the
-// multi-file IDE bundle from it (R2: the template engine). The closed IDE
-// set: vs2022 | xcode. THE COMMANDER'S LAW: no template lives in this
+// multi-file IDE bundle from it (the template engine). The closed IDE
+// set: vs2022 | xcode. THE LAW: no template lives in this
 // repo — bundles resolve at RUNTIME: --template-dir <path> (the bundle
 // dir itself) > $VCPM_TEMPLATE_PATH/<ide> >
 // ~/.local/share/vcpm/templates/<ide>; absent: the honest death naming
@@ -2927,8 +2926,8 @@ int cmd_export(int argc, char** argv) {
         return 1;
     }
 
-    // The FULL resolution pipeline — the same one `build` rides (V13
-    // merges, V14 when-fold, V15 probes): the IR is lowered from the
+    // The FULL resolution pipeline — the same one `build` rides (merges,
+    // when-fold, probes): the IR is lowered from the
     // RESOLVED model, never from the raw file (the spec's own word).
     const auto g = generate_project(manifest);
     if (!g.ok) return 1;
@@ -3210,7 +3209,7 @@ int cmd_init(int argc, char** argv) {
 //
 // `vcpm package [--format tar.zst|zip] [--prefix <dir>] [vcpm.json]` bundles
 // the STAGED install tree into a distributable archive. The receipt
-// (<prefix>/share/<name>/.vcpm-receipt.json — V12's staging truth) is the
+// (<prefix>/share/<name>/.vcpm-receipt.json — the staging truth) is the
 // manifest of record: every listed file is VERIFIED (existence + SHA-256 —
 // a mismatch dies naming the file, expected AND actual) before anything is
 // bundled. The receipt itself rides the archive (self-describing — the
@@ -3218,7 +3217,7 @@ int cmd_init(int argc, char** argv) {
 // own word): the tar.zst channel is byte-identical across runs — sorted
 // members, fixed mtime (@0), fixed ownership (0/0, numeric), deterministic
 // compression. .deb awaits a deb box (the probe law — dpkg-deb decides;
-// ledgered, not built).
+// not built).
 
 int cmd_package(int argc, char** argv) {
     std::string format = "tar.zst";
@@ -3365,7 +3364,7 @@ int cmd_package(int argc, char** argv) {
     std::sort(files.begin(), files.end());
 
     // The archive name: <name>[-<version>].<ext> (the version when declared
-    // — the manifest's own words, V15-R2).
+    // — the manifest's own words).
     const std::string ext = (format == "zip") ? "zip" : "tar.zst";
     const std::string archive =
         name + (vr.manifest.version.empty() ? std::string()

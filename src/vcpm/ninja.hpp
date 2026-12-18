@@ -12,7 +12,7 @@
 // under the target axis, so native and cross caches never clobber.
 //   build all: phony ...                            default edge, sorted
 //
-// The Commander's header-tracking law is baked into rule cxx: -MMD -MF $out.d,
+// The header-tracking law is baked into rule cxx: -MMD -MF $out.d,
 // deps = gcc, depfile = $out.d. Generated files are never hand-edited; this
 // function is the only source of truth for .build/build.ninja.
 #pragma once
@@ -37,7 +37,7 @@ namespace fs = std::filesystem;
 struct toolchain {
     std::string family; // "gcc" | "clang" | "msvc"
     // The C channel — .c sources ride THIS (extension-based compiler
-    // selection, the Commander's ruling 2026-12-15). Empty = rule cc borrows
+    // selection). Empty = rule cc borrows
     // cxx (cl.exe compiles C natively; a cc-only profile already made
     // cxx = cc — the documented fallback, the probe stays honest).
     std::string cc;
@@ -105,7 +105,7 @@ inline std::string optimize_flag(const manifest::model& m, const toolchain& tc) 
 // THE EXPORT MAP'S JURISDICTION — one table, two callers (the
 // emitter's solink wiring and main.cpp's content-diff writer): the map's
 // extension per the ACTIVE platform. The msvc branch is plumbing for the
-// future msvc rung (no msvc box to probe on this machine — the same
+// future msvc toolchain (no msvc box to probe on this machine — the same
 // documented gap the pkg-config flag shapes ride); "apple" in the triple
 // is the Mach-O discriminator (family alone cannot tell Linux clang from
 // Apple clang — the triple is the honest word).
@@ -129,11 +129,11 @@ inline std::string export_map_flag(const toolchain& tc,
     return "-Wl,--version-script," + path;
 }
 
-// The profile translates MEANING to flags — the Commander's ruling,
-// verbatim: debug→-O0 -g, release→-O3 -DNDEBUG, relwithdebinfo→-O2 -g,
-// size→-Os. The msvc branch is plumbing for a future msvc rung (no msvc box
-// to probe on this machine — the same documented gap the pkg-config flag
-// shapes ride). profile and optimize are mutually exclusive at parse, so the
+// The profile translates MEANING to flags: debug→-O0 -g, release→-O3
+// -DNDEBUG, relwithdebinfo→-O2 -g, size→-Os. The msvc branch is plumbing
+// for a future msvc toolchain (no msvc box to probe on this machine — the
+// same documented gap the pkg-config flag shapes ride). profile and optimize
+// are mutually exclusive at parse, so the
 // emitter never has to arbitrate between them.
 inline std::string profile_flag(const manifest::model& m, const toolchain& tc) {
     if (m.profile.empty()) return ""; // absent: no profile flags
@@ -214,7 +214,7 @@ inline std::string module_name(const fs::path& root,
     return fs::path(source).stem().string();
 }
 
-// --- V4 custom-target plumbing ------------------------------------------------
+// --- Custom-target plumbing ------------------------------------------------
 //
 // A custom target's `cmd` is a USER command template. The emitter's only job is
 // honest translation: escape the user's literal `$` so ninja does not eat shell
@@ -296,7 +296,7 @@ inline std::string translate_cmd(const std::string& user_cmd, bool each_mode,
 // The one and only way build.ninja comes to exist. Deterministic: same input →
 // same bytes (the tests diff the text). Never throws; failures are values.
 // `origin` is the manifest path cited in the generated provenance comment —
-// generated files explain themselves (MILESTONES V4 law).
+// generated files explain themselves.
 inline result emit(const manifest::model& m, const toolchain& tc,
                    const fs::path& root,
                    const std::map<std::string, external_dep_flags>& ext_deps = {},
@@ -636,8 +636,8 @@ inline result emit(const manifest::model& m, const toolchain& tc,
     // C++ standard (-std=c++20 / /std:c++20) and must NEVER poison a C TU
     // (gcc's C dialect is the compiler's own default; a "cStd" field lands
     // only if a failing test ever demands one — schema sprawl is the product
-    // killer). warn_f rides; the optimization level rides cppflags (V22-R5 —
-    // the rule no longer bakes opt_f, so the per-target channel reaches C TUs
+    // killer). warn_f rides; the optimization level rides cppflags (the rule
+    // no longer bakes opt_f, so the per-target channel reaches C TUs
     // too: -O is language-blind). The depfile invariant rides intact
     // (-MMD -MF, deps = gcc).
     text += "rule cc\n";
@@ -670,8 +670,8 @@ inline result emit(const manifest::model& m, const toolchain& tc,
     // module edges compile WITHOUT -MMD: freshness rides the declared inputs
     // (the source itself) + the order-only interface-object dep (the pch
     // lesson). The honest gap: a module TU's #included PROJECT headers are
-    // not depfile-tracked on this channel (ledgered; the real dyndep rung
-    // replaces this with a proper module-graph mechanism).
+    // not depfile-tracked on this channel (a proper module-graph mechanism
+    // would replace this).
     text += "rule cxx_mod\n";
     {
         std::string cmd = tc.cxx + " $cppflags";
@@ -778,7 +778,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
     text += "  description = AR $out\n\n";
     // The staleness law: -l flags are invisible strings to ninja — the
     // freshness graph cannot see .dependencies archives, so a replaced
-    // archive ships silently stale (diesel, 2026-12-13: libSDL3.a grew the
+    // archive ships silently stale (libSDL3.a grew the
     // SDL_GPU vulkan backend, the binary kept the old one, "no work to do"
     // was a lie). The gcc-family link commands ask the linker to trace every
     // file it opens (-Wl,-t — GNU ld ground truth, not filename archaeology),
@@ -804,7 +804,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
     text += "  description = LINK $out\n\n";
     text += "rule solink\n";
     // The msvc branch joins $ldflags — the msvc solink edge ALREADY
-    // carried `ldflags =` (systemLibs, the R7 law) but the rule dropped it
+    // carried `ldflags =` (systemLibs, the outermost law) but the rule dropped it
     // silently: the /DEF: export map (and the system libs before it) would
     // never reach link.exe. The msvc LINK rule above has always ridden
     // $ldflags; solink now obeys the same law (no silent drops).
@@ -856,7 +856,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
     for (const auto& p : plans) {
         const manifest::target& tgt = *p.tgt;
 
-        // V4 `after` law: order-only deps from the named targets' concrete
+        // The `after` law: order-only deps from the named targets' concrete
         // outputs, applied to EVERY edge of this target (ordering, not content).
         std::vector<std::string> after_oo;
         for (const auto& after_name : tgt.after) {
@@ -871,7 +871,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
             after_oo.empty() ? std::string() : " || " + detail::join(after_oo);
 
         if (tgt.type == "custom") {
-            // Provenance: generated files explain themselves (MILESTONES V4).
+            // Provenance: generated files explain themselves.
             text += "# custom target \"" + tgt.name + "\" from " + origin + "\n";
             text += "rule custom_" + tgt.name + "\n";
             text += "  command = " + p.rule_cmd + "\n";
@@ -904,7 +904,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         if (!ext_cppflags.empty()) cppflags += " " + ext_cppflags;
         // The per-target SDK lane rides THIS target's compile edge
         // only — a non-binding target's edge sees no vendor path at all. The
-        // global ext_cppflags above stays the vcpkg bake (V3 law intact).
+        // global ext_cppflags above stays the vcpkg bake.
         if (!tgt.sdk_cppflags.empty()) cppflags += " " + tgt.sdk_cppflags;
         // Top-level defines ride EVERY app/lib/test compile edge, in
         // declaration order. Custom edges never see them — the custom branch
@@ -920,16 +920,15 @@ inline result emit(const manifest::model& m, const toolchain& tc,
 
         // THE PER-TARGET OPTIMIZE — the target's own level overrides
         // the global channel on THIS target's compile edges; absent (-1) =
-        // inherit the global channel (opt_f, which V17-R4 already resolved as
+        // inherit the global channel (opt_f, already resolved as
         // the mutually-exclusive optimize-or-profile winner). The rules no
-        // longer bake opt_f (cxx/cc/cxx_mod dropped it this rung), so the
+        // longer bake opt_f (cxx/cc/cxx_mod dropped it), so the
         // effective level rides cppflags here — the single source of -O for
         // every .c/C++/module edge. The fold lands BEFORE the cppflags_pre_pch
         // snapshot, so the asm channel's -I/-D world sees it too (harmless: the
         // assembler ignores -O). The pch rule KEEPS its baked opt_f — the one
         // documented limitation: per-target opt does not re-tune the .gch
-        // (re-tuning would demand per-target .gch paths; the ledger owns it,
-        // and PVR_PSP2 has no pch).
+        // (re-tuning would demand per-target .gch paths; PVR_PSP2 has no pch).
         {
             const std::string effective_opt =
                 tgt.optimize >= 0 ? detail::opt_flag_for_level(tgt.optimize, tc)
@@ -973,7 +972,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         }
         // The pch artifacts ride ORDER-ONLY: ninja's edge inputs ARE $in —
         // a regular dep would hand the .gch path to g++ as a source file
-        // (earned this rung: "cannot specify -o with -c and multiple
+        // (the compiler's own words: "cannot specify -o with -c and multiple
         // files"). Order-only gives the freshness law (a newer .gch forces
         // the rebuild) without polluting $in.
         // THE MODULES CHANNEL — the interfaces compile to objects +
@@ -986,7 +985,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         // clang writes the .pcm beside the output .o (named by source stem)
         // and the importer needs an explicit -fmodule-file=<mod>=<path>.
         // Single-level first cut: an interface importing another interface is
-        // a later rung's failing test.
+        // not yet supported.
         std::vector<std::string> mod_ifaces;
         std::string mod_extra; // clang-only: the -fmodule-file mappings
         if (!tgt.modules.empty()) {
@@ -1127,8 +1126,8 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                     detail::object_path(tgt.name, source, build_dir);
                 inputs.push_back(obj);
                 // THE SOURCE CLASSIFICATION — the extension picks
-                // the channel: .c -> rule cc (V22: the C compiler, the
-                // Commander's ruling), .s -> rule as (pure GAS: asmFlags
+                // the channel: .c -> rule cc (the C compiler),
+                // .s -> rule as (pure GAS: asmFlags
                 // alone ride, no preprocessor), .S -> rule as_cpp
                 // (preprocessed: the -I/-D world WITHOUT the pch -include +
                 // asmFlags), .asm -> the nasm channel. Everything
@@ -1139,8 +1138,8 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                     // pre-pch base: the -I/-D world WITHOUT the pch -include
                     // (a C++ artifact) and WITHOUT the module machinery
                     // (modules are C++20's). The extension picks the
-                    // compiler — the Commander's ruling, not a hope. (Unity
-                    // batches still ride cxx — a later rung's failing test
+                    // compiler — not a hope. (Unity
+                    // batches still ride cxx — a later failing test
                     // demands .c-inside-unity, if it ever does.)
                     text += "build " + obj + ": cc " + source + oo_str + "\n";
                     if (!cppflags_pre_pch.empty())
@@ -1186,7 +1185,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                     // search the INCLUDING FILE's directory first. The
                     // source's own directory rides -I, mirroring the
                     // quoted-include resolution (nested includes beyond the
-                    // first level are a later rung's failing test).
+                    // first level are not supported).
                     const fs::path sp(source);
                     if (!sp.parent_path().empty())
                         text += "  nasm_includes = -I" +
@@ -1241,7 +1240,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
             // then the target's own systemLibs (outermost).
             std::string solink_ldflags = ext_libs;
             // Per-target SDK libs ride between the vcpkg world and
-            // the target's own systemLibs (R7 keeps systemLibs outermost).
+            // the target's own systemLibs (systemLibs stays outermost).
             if (!tgt.sdk_libs.empty())
                 solink_ldflags = solink_ldflags.empty()
                                     ? tgt.sdk_libs
@@ -1289,7 +1288,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                 }
             }
             text += "build " + p.output + ": link " + detail::join(inputs);
-            // V4 `after` order-only joins the shared-lib order-only set: one
+            // The `after` order-only joins the shared-lib order-only set: one
             // uniform ordering clause, not cherry-picked edges.
             for (const auto& o : after_oo) order_only.push_back(o);
             if (!order_only.empty())
@@ -1300,7 +1299,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
             if (!ext_libs.empty())
                 ldflags = ldflags.empty() ? ext_libs : ldflags + " " + ext_libs;
             // Per-target SDK libs ride after the vcpkg world, before
-            // the target's systemLibs — R7's outermost law stands.
+            // the target's systemLibs — the outermost law stands.
             if (!tgt.sdk_libs.empty())
                 ldflags = ldflags.empty() ? tgt.sdk_libs
                                           : ldflags + " " + tgt.sdk_libs;
@@ -1308,7 +1307,7 @@ inline result emit(const manifest::model& m, const toolchain& tc,
             // OUTERMOST — after the external world: a system lib is what the
             // outside world itself references, and -l order is semantic.
             // msvc translation: bare .lib names positionally (the msvc branch
-            // is structural — R3 law 11, no msvc toolchain exists to pin it).
+            // is structural — no msvc toolchain exists to pin it).
             for (const auto& lib : tgt.system_libs)
                 ldflags += msvc ? (" " + lib + ".lib") : (" -l" + lib);
             if (!ldflags.empty()) text += "  ldflags =" + ldflags + "\n";

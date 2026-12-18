@@ -283,7 +283,7 @@ struct path_dep_merger {
         // THE CYCLE CHECK COMES FIRST — a revisit that is BOTH on
         // the active stack AND visited is a CYCLE (A -> B -> A), not a
         // diamond. The visited check alone would return silently at a cycle
-        // revisit (the latent gap this rung closes): a cycle is a cycle
+        // revisit: a cycle is a cycle
         // wherever it is born.
         for (const auto& se : stack) {
             if (se.path != manifest_s) continue;
@@ -591,7 +591,7 @@ struct path_dep_merger {
         // Configure: the install prefix + BUILD_TESTING=OFF (the spec's own
         // words). The cross compiler rides when the axis is live — a
         // cmake dep must honor the project's declared toolchain (the full
-        // cflags/ldflags propagation awaits a failing test demanding it;
+        // cflags/ldflags propagation is not yet wired;
         // the compiler pair is the load-bearing half TODAY).
         std::string cmd = "cmake -S '" + dep_dir_s + "' -B '" +
                           build_dir.string() + "' -DCMAKE_INSTALL_PREFIX='" +
@@ -684,7 +684,7 @@ struct path_dep_merger {
         // Second: static-archive discovery (the spec's own fallback). The
         // install lib dir yields -L once + one -l per lib*.a, sorted. Shared
         // libraries and header-only installs die honestly — their
-        // consumption (rpath / include-only) awaits a failing test.
+        // consumption (rpath / include-only) is not yet wired.
         vcpm::ninja::external_dep_flags flags;
         flags.cflags = "-I" + (install_dir / "include").string();
         std::vector<std::string> libs;
@@ -698,8 +698,8 @@ struct path_dep_merger {
             errors.push_back(root_manifest_s + ": error: cmake dep \"" + pkg +
                              "\" installed no static archive under " +
                              (install_dir / "lib").string() +
-                             " (shared/header-only consumption awaits a"
-                             " later rung)");
+                             " (shared/header-only consumption is not"
+                             " yet supported)");
             return;
         }
         std::sort(libs.begin(), libs.end()); // determinism is a law
@@ -881,7 +881,7 @@ bool clone_git_package(const fs::path& root_dir, const std::string& name,
 } // namespace
 
 // Resolve the axis: flag beats env; no flag and no env = the native build
-// (R1 behavior, unchanged). On success the profile is live in the globals;
+// (native behavior, unchanged). On success the profile is live in the globals;
 // on failure a diagnostic is already on stderr and the caller returns 1.
 bool resolve_target_axis(std::vector<std::string>& args) {
     std::string spec;
@@ -954,7 +954,7 @@ bool resolve_target_axis(std::vector<std::string>& args) {
 
 // The baseline probe. vcpkg's manifest mode rejects EVERY version
 // constraint — `version>=` keys AND `overrides` alike — without a
-// builtin-baseline (probed 2026-12-14 on vcpkg 2026-11-30). The honest
+// builtin-baseline. The honest
 // source of a baseline is the registry's OWN head: `git -C "$VCPKG_ROOT"
 // rev-parse HEAD` — a runtime probe, never a hardcoded sha (the
 // nothing-hardcoded law). TOTAL: unset, empty, or unprobeable registry -> ""
@@ -1188,7 +1188,7 @@ bool resolve_sdk_deps(
         if (root.empty() && !locator.pkg_config_fallback.empty()) {
             // THE FALLBACK LAW : env unset → the pkg-config channel.
             // The locator's pkgConfigFallback IS the pkg-config package name
-            // (the Commander's ruling: a string — explicit provenance). The
+            // (a string — explicit provenance). The
             // flags ride the SAME external_dep_flags the root lane fills: one
             // resolver, two channels, zero new ninja machinery.
             const std::string pkg = locator.pkg_config_fallback;
@@ -1359,7 +1359,7 @@ bool resolve_sdk_deps(
 // target binding, invoke one-per-plugin-type-target (target-name sorted —
 // determinism is a law), validate every response against the closed wire
 // protocol, and collect honest diagnostics. required_tools probing is NOT
-// here: that is a BUILD-PATH gate (execute only — R3 scope discipline).
+// here: that is a BUILD-PATH gate (execute only).
 // `ext_deps` feeds the payload's dep-flag context; build passes the resolved
 // flags, doctor/install pass an empty map (nothing is resolved pre-install —
 // the honest view, not a fabricated one).
@@ -1401,7 +1401,7 @@ plugin_orchestration resolve_plugins(
         if (!kv.second.libs.empty()) dep_libs.push_back(kv.second.libs);
     }
     // The resolved config feeds the plugin payload's context.env —
-    // the SAME law as the sdk lane (R6): a config entry whose env var is
+    // the SAME law as the sdk lane: a config entry whose env var is
     // declared rides the payload (env > .vcpmrc > default). The 3-arg
     // resolve NEVER prompts, NEVER blocks: CI-safe by construction. A
     // malformed rc degrades honestly (no overlay — the payload just carries
@@ -1486,14 +1486,14 @@ void report_plugin_errors(const std::string& manifest_path,
 //   - vcpm-git: the registry IS a directory tree of package sub-repos. The
 //     wire url composes base + "/" + package (ALL trailing slashes stripped,
 //     exactly one separator joined); the dep is rewritten IN PLACE to git-
-//     kind, so R2's clone/pin-hierarchy/lock-evidence/lowering applies
+//     kind, so the clone/pin-hierarchy/lock-evidence/lowering applies
 //     unchanged. The lock key stays the MANIFEST key; the evidence url is
 //     the composed url.
 //   - vcpkg: the dep forwards as a bare name — and the KEY is already the
 //     package name (the parse-time rename law). Lowering to the vcpkg
 //     channel here makes it ride the wire like any string-form dep.
 // Nested (transitive) registry deps still die in the merger — root-level
-// scope only, mirroring R2's git scope. The parse law already killed
+// scope only, mirroring the git scope. The parse law already killed
 // undeclared registries and pin contradictions; this is the resolution
 // law, not the validation law.
 
@@ -1551,7 +1551,7 @@ bool resolve_registry_deps(vcpm::manifest::model& root,
 // it transparently — one lowering law, zero merger changes.
 //
 // Registry kinds stay refused here (the registry channel answers them); nested git deps
-// inside dep manifests die in the merger (R2 scope: root-level git only).
+// inside dep manifests die in the merger (root-level git only).
 // Local file:// fixtures need no network — git is the transport.
 bool resolve_git_deps(vcpm::manifest::model& root, const std::string& origin,
                       const fs::path& root_dir,
@@ -1621,7 +1621,7 @@ bool merge_path_deps(vcpm::manifest::model& root,
     // hierarchy's middle law), the pins ledger (the evidence channel), and
     // the DIAMOND LEDGER seeded from the root's OWN git resolutions: the
     // root's declaration is the explicit override for the entire graph
-    // (the Commander's ruling — Cargo/npm law).
+    // (the Cargo/npm law).
     merger.lock = lock;
     merger.pins_out = git_pins;
     if (git_pins)
@@ -1839,8 +1839,8 @@ bool resolve_prebuilt_deps(
         const vcpm::manifest::dep_spec& spec = it->second;
         // THE BYPASS LAW — envOverride names the env var; a SET
         // non-empty value IS the root: no download, no verification, no
-        // extraction (a developer's local build substitutes cleanly — the
-        // drawn spec's own words). Unset falls through to the drawn channel.
+        // extraction (a developer's local build substitutes cleanly).
+        // Unset falls through to the download channel.
         if (!spec.prebuilt_env_override.empty()) {
             const char* val =
                 std::getenv(spec.prebuilt_env_override.c_str());
@@ -1898,10 +1898,10 @@ bool resolve_prebuilt_deps(
         }
         // THE CACHE-HIT LAW — the cached archive IS the evidence:
         // zero downloads on a hit. Verification STILL runs (the tamper law
-        // covers "the downloaded OR CACHED archive" — the drawn spec's
-        // own words). THE OFFLINE LAW: --offline forbids downloads
-        // outright; nothing cached dies fast naming the archive AND the
-        // cache path (the git lane's honest-death precedent).
+        // covers "the downloaded OR CACHED archive"). THE OFFLINE LAW:
+        // --offline forbids downloads outright; nothing cached dies fast
+        // naming the archive AND the cache path (the git lane's honest-death
+        // precedent).
         std::error_code cec;
         const bool cached = fs::exists(dest, cec);
         if (g_offline && !cached) {
@@ -1933,8 +1933,8 @@ bool resolve_prebuilt_deps(
             }
         }
         // THE EXTRACTION — the verified archive unpacks into
-        // .dependencies/prebuilt/<name>-<version>-<triple>/ (the drawn
-        // layout; R4's flag lane consumes this root). THE ZIP-SLIP LAW:
+        // .dependencies/prebuilt/<name>-<version>-<triple>/ (the
+        // layout; the flag lane consumes this root). THE ZIP-SLIP LAW:
         // tainted entries (leading "/" or a ".." component) die NAMING the
         // entry, BEFORE a single byte is written; the fresh-root law keeps
         // the tree deterministic. THE ROOT LAW's single source of truth:

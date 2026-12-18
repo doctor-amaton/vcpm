@@ -1,9 +1,9 @@
 // tests/test_transitive_graph.cpp — the transitive graph.
 //
-// THE LAW THIS SUITE PINS (the Commander's drawn spec, scope block 1+2):
+// THE LAW THIS SUITE PINS:
 // Scoped git/registry resolution to ROOT-LEVEL deps only — nested
 // git/registry deps inside external vcpm.json files died "not yet
-// resolvable". V21 walks the graph at ARBITRARY DEPTH:
+// resolvable". The resolver walks the graph at ARBITRARY DEPTH:
 //
 //   1. TRANSITIVE GIT RESOLUTION — a dep manifest's git/registry deps
 //      resolve through the SAME lowering law as the root's own (clone into
@@ -23,7 +23,7 @@
 //      conflict yields to the root's resolution (a URL conflict never
 //      does — identity is not version).
 //   4. CYCLES DIE — A -> B -> A names the exact loop. (The latent gap this
-//      rung closes: a revisit that is BOTH visited and on the active stack
+//      suite closes: a revisit that is BOTH visited and on the active stack
 //      used to return silently at the visited check — the stack check now
 //      comes FIRST: a cycle is a cycle wherever it is born.)
 //

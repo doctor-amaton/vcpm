@@ -2,18 +2,18 @@
 //
 // The "config" block declares machine-local settings (SDK paths, env vars —
 // VULKAN_SDK, VITASDK, console SDKs) that cannot be committed to vcpm.json
-// and shouldn't pollute a generic .env file. R1 is the FOUNDATION: the closed
-// schema PARSES and VALIDATES. R2 is the LOADER: env > .vcpmrc > default
-// (~ expands on path types) > fail-fast. R3 is the PROMPT: a required key
+// and shouldn't pollute a generic .env file. The FOUNDATION: the closed
+// schema PARSES and VALIDATES. The LOADER: env > .vcpmrc > default
+// (~ expands on path types) > fail-fast. The PROMPT: a required key
 // that resolves nowhere prompts, validates path existence BEFORE saving,
 // persists to a deterministic flat JSON .vcpmrc (merge, never clobber), and
-// gitignores it append-once. R4 is the GATE: the prompt is a TTY privilege —
+// gitignores it append-once. The GATE: the prompt is a TTY privilege —
 // non-TTY / CI set / --non-interactive -> never blocks, fail-fast instead.
-// The V15/V14/V8 integration is a later rung — the ladder works.
 //
 // The laws pinned here:
 //   1. CLOSED TOP-LEVEL — "config" joins the closed top-level schema. Before
-//      R1 it died as an unknown field; that death IS this rung's RED.
+//      the block existed it died as an unknown field; that death is what
+//      this suite pins.
 //   2. CLOSED MEMBERS — each entry maps a key to {env, prompt, type,
 //      required?, default?}. An unknown member dies at parse, naming itself.
 //   3. CLOSED TYPE ENUM — type is exactly path | string | bool. Anything else
@@ -22,18 +22,18 @@
 //   4. REQUIRED MEMBERS — env, prompt, type are required; required/default are
 //      optional. A missing required member dies at parse, naming itself.
 //   5. TOTALITY — parsing never throws; diagnostics carry file:line:col.
-//   6. PRECEDENCE (R2) — env ALWAYS wins (never overridden by .vcpmrc) ->
+//   6. PRECEDENCE — env ALWAYS wins (never overridden by .vcpmrc) ->
 //      .vcpmrc -> declared default (~ expands on path types ONLY) -> the
 //      fail-fast diagnostic names the key, its env var, and .vcpmrc.
-//   7. HONEST DEGRADE (R2) — a missing .vcpmrc is not an error; an optional
+//   7. HONEST DEGRADE — a missing .vcpmrc is not an error; an optional
 //      key that resolves nowhere is simply ABSENT (not fatal, not empty);
 //      HOME-less ~ stays literal; a malformed .vcpmrc is fatal and named.
-//   8. PROMPT PERSISTENCE (R3) — a prompted answer is validated (path
+//   8. PROMPT PERSISTENCE — a prompted answer is validated (path
 //      existence BEFORE saving), persisted to .vcpmrc (merge, never
 //      clobber), and .gitignore gains .vcpmrc append-once.
-//   9. NO PARTIAL TRUTH (R3) — a failed run persists NOTHING; the prompt is
+//   9. NO PARTIAL TRUTH — a failed run persists NOTHING; the prompt is
 //      never asked when env or .vcpmrc already answers.
-//  10. CI SAFETY (R4) — the prompt is a TTY privilege: non-TTY stdin, CI set
+//  10. CI SAFETY — the prompt is a TTY privilege: non-TTY stdin, CI set
 //      (ANY non-empty value — over-blocking is safe, under-blocking is the
 //      crime), or --non-interactive -> the prompt NEVER fires; a required
 //      miss fail-fasts naming key, env var, and .vcpmrc.
@@ -70,7 +70,7 @@ static bool message_contains(const std::vector<vcpm::json::error>& errs,
 
 // A valid config block: a required path key and an optional one carrying a
 // default. env + prompt + type are the required members; required/default ride
-// optionally. This is the Commander's own example shape.
+// optionally.
 static const char* k_config_valid = R"JSON({
   "name": "fixture",
   "config": {
@@ -103,7 +103,7 @@ static const char* k_config_bad_type = R"JSON({
 })JSON";
 
 // An unknown member: "verbose" is not in the closed member set. It dies at
-// parse, naming itself — the closed-schema law at the config rung.
+// parse, naming itself — the closed-schema law at the config block.
 static const char* k_config_unknown_member = R"JSON({
   "name": "fixture",
   "config": {
@@ -138,8 +138,8 @@ static const char* k_config_entry_not_object = R"JSON({
 })JSON";
 
 // ---------------------------------------------------------------------------
-// 1. the valid config block validates (R1's RED: "config" died as an
-//    unknown top-level field — that death IS the rung's RED)
+// 1. the valid config block validates ("config" once died as an unknown
+//    top-level field — that death is what this suite pins)
 // ---------------------------------------------------------------------------
 
 static void test_config_accepts_valid_block() {
@@ -196,7 +196,7 @@ static void test_config_rejects_entry_not_object() {
 // The resolution loader — env > .vcpmrc > default > fail-fast
 // ---------------------------------------------------------------------------
 //
-// The loader is ONE shared function (the Commander's stone tablet): the
+// The loader is ONE shared function: the
 // environment variable ALWAYS wins, .vcpmrc is the machine-local answer
 // book, `default` is the declared fallback (~ expands on path types only),
 // and a required key that resolves nowhere dies with a diagnostic naming
@@ -224,8 +224,9 @@ static std::string read_file(const std::string& path) {
     return ss.str();
 }
 
-// The parsed config map — R1's model member, reached the way test_evidence
-// reaches sdks: once the member exists, the model IS the test's evidence.
+// The parsed config map — the model's config member, reached the way
+// test_evidence reaches sdks: once the member exists, the model IS the
+// test's evidence.
 static std::map<std::string, vcpm::manifest::config_entry> config_of(
         const char* text) {
     auto vr = vcpm::manifest::validate(text, "vcpm.json");
@@ -513,8 +514,9 @@ static void test_resolve_empty_rc_is_honest_degrade() {
 // that resolves nowhere prompts (the entry's own prompt text rides the
 // entry); the answer is validated (path existence BEFORE saving), persisted
 // to a deterministic flat JSON .vcpmrc (merge, never clobber), and .vcpmrc
-// is appended to .gitignore append-once. No prompt function -> the R2
-// fail-fast stands (the 3-arg resolve delegates to the 4-arg with none).
+// is appended to .gitignore append-once. No prompt function -> the
+// loader's fail-fast stands (the 3-arg resolve delegates to the 4-arg
+// with none).
 
 // Two REQUIRED string keys: one answers, one declines — the partial-truth
 // probe. (required: true on both — an optional key resolves nowhere silently,
@@ -791,10 +793,10 @@ static void test_resolve_prompt_round_trip() {
 // When stdin is not a TTY, CI is set (ANY non-empty value — CI=1, CI=true,
 // even CI=0: the safety direction is over-blocking, never under), or the
 // caller passed --non-interactive, the loader NEVER blocks on input: a
-// required key missing from env/.vcpmrc/default fail-fasts with the R2
-// diagnostic (naming key, env var, .vcpmrc). The gate lives in the loader
-// (resolve_interactive) — pure, injected, testable; the R5 CLI wires
-// isatty(fileno(stdin)) + the flag + the real stdin prompt.
+// required key missing from env/.vcpmrc/default fail-fasts with the
+// loader's diagnostic (naming key, env var, .vcpmrc). The gate lives in
+// the loader (resolve_interactive) — pure, injected, testable; the CLI
+// wires isatty(fileno(stdin)) + the flag + the real stdin prompt.
 
 // 26. TTY + no CI + no flag -> the prompt fires (the gate never over-blocks)
 static void test_resolve_interactive_tty_prompts() {

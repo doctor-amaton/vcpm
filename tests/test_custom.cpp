@@ -1,6 +1,6 @@
 // tests/test_custom.cpp — the contract: custom targets, the universal escape hatch.
 //
-// The laws pinned here (MILESTONES.md V4, AGENTS.md invariants):
+// The laws pinned here:
 //
 //   1. FOUR GENERIC PRIMITIVES, ZERO PRODUCT KNOWLEDGE — the schema grows
 //      target-level fields (cmd, inputs, outputs, after) and NOTHING shader- or
@@ -28,7 +28,7 @@
 //   6. GENERATED FILES ARE NEVER HAND-EDITED — every rule in the emitted ninja
 //      cites its vcpm.json origin (provenance comments; generated files explain
 //      themselves).
-//   7. GLOBS FOLLOW THE V2 LAW — a custom target's inputs glob that matches
+//   7. GLOBS FOLLOW THE LAW — a custom target's inputs glob that matches
 //      nothing is an error naming the glob, never a silently empty target.
 //
 // Magic numbers are evidence: every literal below is a claim the implementation
@@ -50,7 +50,7 @@
 namespace fs = std::filesystem;
 
 // ---------------------------------------------------------------------------
-// globals & helpers (same house style as test_v2/test_v3)
+// globals & helpers
 // ---------------------------------------------------------------------------
 
 static std::string g_vcpm = "build/vcpm"; // path to the CLI under test (argv[1])
@@ -539,7 +539,7 @@ static void test_emit_after_order_only() {
 }
 
 static void test_emit_provenance_and_determinism() {
-    // Provenance: every rule cites its vcpm.json origin (MILESTONES V4 law).
+    // Provenance: every rule cites its vcpm.json origin.
     // Determinism: same input → same bytes.
     std::string root = g_tmp + "/emit-prov";
     write_file(root + "/in/a.raw", "A");
@@ -556,8 +556,8 @@ static void test_emit_provenance_and_determinism() {
     CHECK_MSG(a.text == b.text, "the emitter must stay deterministic");
     CHECK_MSG(a.text.find("custom-manifest.json") != std::string::npos,
               "generated ninja cites its manifest origin");
-    // Default origin: omitting the parameter still cites vcpm.json (V2/V3
-    // callers keep their text honest without changing).
+    // Default origin: omitting the parameter still cites vcpm.json (callers
+    // keep their text honest without changing).
     auto c = vcpm::ninja::emit(vr.manifest, gcc_tc(), root);
     CHECK(c.ok);
     CHECK_MSG(c.text.find("vcpm.json") != std::string::npos,

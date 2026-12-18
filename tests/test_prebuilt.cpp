@@ -1,18 +1,18 @@
-// tests/test_prebuilt.cpp — + V25-R2: the closed "prebuilt" dep
+// tests/test_prebuilt.cpp — the closed "prebuilt" dep
 // schema, and the download + SHA-256 tamper guard.
 //
 // Prebuilt binary release fetching. A dep may now declare a prebuilt
 // binary (a Git Release / HTTP archive) instead of compiling from source:
 // "prebuilt" is a NEW polymorphic source kind, mutually exclusive with
-// path/git/registry. R1 is the FOUNDATION: the closed schema PARSES and
-// VALIDATES. R2 is the download + SHA-256 verification (the tamper guard);
-// R3 the safe extraction (zip-slip defense); R4 the graph wiring (V15
-// resolve_one reuse); R5 the cache / --offline / lockfile replay.
+// path/git/registry. The FOUNDATION: the closed schema PARSES and
+// VALIDATES. Then the download + SHA-256 verification (the tamper guard);
+// the safe extraction (zip-slip defense); the graph wiring (
+// resolve_one reuse); and the cache / --offline / lockfile replay.
 //
 // The laws pinned here:
 //   1. CLOSED SOURCE KIND — "prebuilt" joins the closed source-kind set
-//      (path | git | registry | prebuilt). Before R1 it died as an unknown
-//      field; that death IS this rung's RED.
+//      (path | git | registry | prebuilt). Before the kind existed it died
+//      as an unknown field; that death is what this suite pins.
 //   2. MUTUAL EXCLUSIVITY — a dep names ONE source: prebuilt + path/git/
 //      registry dies at parse, naming both (the kind law extended).
 //   3. SHA-256 MANDATORY — an unverified download is a reproducibility
@@ -60,7 +60,7 @@ static bool message_contains(const std::vector<vcpm::json::error>& errs,
 
 // A valid prebuilt dep: a URL template carrying {{os}}/{{arch}}/{{version}},
 // a version pin, a per-platform sha256 map, layout subpaths, and per-platform
-// link lists. This is the Commander's own example shape.
+// link lists.
 static const char* k_prebuilt_valid = R"JSON({
   "name": "fixture",
   "deps": {
@@ -391,7 +391,7 @@ static void test_install_prebuilt_tamper() {
               "the diagnostic names the expected (pinned) digest");
     CHECK_MSG(r.out.find(sha256_of(archive)) != std::string::npos,
               "the diagnostic names the actual digest (the real archive's "
-              "word, via sha256sum — the fixture law evolved at R3)");
+              "word, via sha256sum — computed from the fixture itself)");
     CHECK_MSG(count_entries(root + "/.dependencies/cache/prebuilt") == 0,
               "the tainted archive is deleted — zero files in the cache");
     CHECK_MSG(!fs::exists(root + "/vcpm.lock"),
@@ -901,7 +901,7 @@ static void test_build_prebuilt_global_bake() {
 
 
 // ---------------------------------------------------------------------------
-// CACHE, OFFLINE & LOCKFILE REPLAY — the drawn spec's rung 3.
+// CACHE, OFFLINE & LOCKFILE REPLAY — per the spec.
 //
 //  14. CACHE HIT — a second install is a zero-download replay: the cached
 //      archive IS the evidence. The source archive is DELETED between the

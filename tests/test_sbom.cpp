@@ -1,6 +1,6 @@
 // tests/test_sbom.cpp — DETERMINISTIC SBOM EMITTERS.
 //
-// The drawn spec's SBOM scope, library layer: `src/vcpm/sbom.hpp` turns a
+// The spec's SBOM scope, library layer: `src/vcpm/sbom.hpp` turns a
 // resolved component set (the root + every transitive dependency, each carrying
 // its license evidence) into spec-compliant CycloneDX 1.6 and SPDX 2.3 JSON.
 // The laws pinned here, each a claim the emitters must honor:

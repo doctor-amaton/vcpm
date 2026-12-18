@@ -100,7 +100,7 @@ static bool have_prog(const std::string& prog) {
     return run("command -v " + prog).code == 0;
 }
 
-// The standard V11 fixture: one lib (with publicIncludeDirs), one app with a
+// The standard fixture: one lib (with publicIncludeDirs), one app with a
 // nested TU (path normalization), one test target, one top-level define.
 static const char* k_std_manifest = R"MANIFEST({
   "name": "v11proj",
@@ -456,7 +456,7 @@ static void test_compdb_manifest_positional() {
 }
 
 // ---------------------------------------------------------------------------
-// version pin — the milestone stamps itself
+// version pin — the exact version string, asserted verbatim
 // ---------------------------------------------------------------------------
 
 static void test_version_pinned() {
