@@ -35,11 +35,12 @@ namespace vcpm::manifest {
 // matches when EVERY predicate list present contains the target platform's
 // value — AND across predicate kinds, OR within a list; a block with NO
 // predicates matches unconditionally) and optional merge fields (src,
-// defines, systemLibs, deps) that fold into the target when it matches.
+// defines, systemLibs, asmFlags, exports, deps) that fold into the target
+// when it matches.
 // The closed shape is enforced at parse time; the merge itself is a model-
-// level pass in main.cpp (merge_when_blocks), evaluated against the probed
-// target platform. The deps channel is FIRST-WINS; the systemLibs channel is
-// the target's OWN link layer (append, the defines precedent).
+// level pass in resolution.cpp (merge_when_blocks), evaluated against the
+// probed target platform. The deps channel is FIRST-WINS; the systemLibs
+// channel is the target's OWN link layer (append, the defines precedent).
 struct when_block {
     std::vector<std::string> os;
     std::vector<std::string> arch;
