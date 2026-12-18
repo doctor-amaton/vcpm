@@ -13,7 +13,7 @@ CXX ?= g++
 CXXFLAGS := -std=c++20 -Wall -Wextra -DJSON_DIAGNOSTIC_POSITIONS=1 -Isrc -Ithird_party
 BUILD := build
 
-HEADERS := src/vcpm/json.hpp src/vcpm/glob.hpp src/vcpm/lockfile.hpp src/vcpm/compdb.hpp src/vcpm/sha256.hpp src/vcpm/sha1.hpp src/vcpm/export_ir.hpp src/vcpm/template.hpp src/vcpm/dep_graph.hpp src/vcpm/licenses.hpp src/vcpm/sbom.hpp src/vcpm/manifest.hpp src/vcpm/ninja.hpp src/vcpm/hostdeps.hpp src/vcpm/plugins.hpp src/vcpm/caps_cache.hpp src/vcpm/toolchains.hpp third_party/nlohmann/json.hpp tests/harness.hpp
+HEADERS := src/vcpm/json.hpp src/vcpm/glob.hpp src/vcpm/lockfile.hpp src/vcpm/compdb.hpp src/vcpm/sha256.hpp src/vcpm/sha1.hpp src/vcpm/export_ir.hpp src/vcpm/template.hpp src/vcpm/dep_graph.hpp src/vcpm/licenses.hpp src/vcpm/sbom.hpp src/vcpm/manifest.hpp src/vcpm/ninja.hpp src/vcpm/hostdeps.hpp src/vcpm/plugins.hpp src/vcpm/caps_cache.hpp src/vcpm/cli_state.hpp src/vcpm/toolchains.hpp third_party/nlohmann/json.hpp tests/harness.hpp
 
 .PHONY: all check clean install uninstall
 

@@ -16,6 +16,7 @@
 // .dependencies/installed/<triplet>/lib/pkgconfig, queried per dep at
 // generation time. Semantics in, flags out.
 #include "vcpm/caps_cache.hpp"
+#include "vcpm/cli_state.hpp"
 #include "vcpm/compdb.hpp"
 #include "vcpm/config.hpp"
 #include "vcpm/dep_graph.hpp"
@@ -960,36 +961,6 @@ static target_flag_state take_target_flag(std::vector<std::string>& args,
     return state;
 }
 
-static bool g_target_axis = false;
-static vcpm::toolchains::profile g_target;
-// V16-R1: the distro-mode switch (--system-deps): host pkg-config channel,
-// vcpkg's world bypassed entirely. Stripped in main before verb dispatch —
-// ONE law, every entry that generates a build graph.
-static bool g_system_deps = false;
-// V16-R2: the packager-environment switch (--respect-env, or its ambient
-// twin VCPM_DISTRO_MODE=1). The switch is the flag's — an un-opted-in
-// CXXFLAGS is folklore, pinned BOTH ways by the suite.
-static bool g_respect_env = false;
-// V16-R4: the offline lane (--offline + --vendor-dir): git/registry deps
-// resolve from the packager's pre-fetched dirs — no git, no network, no
-// clones. The vendor dir means nothing online: a silent ignore is a lie.
-static bool g_offline = false;
-static std::string g_vendor_dir;
-// V17-R1: the sanitizer list (--sanitize=asan,ubsan): the closed set is the
-// spec's own words (asan|ubsan|tsan), validated at strip time — fail fast,
-// never a mystery flag at link time. Rides compile AND link edges: the
-// runtime ships with the link.
-static std::string g_sanitize;
-// V17-R6: the per-invocation build flags (the Commander's ruling: flags,
-// not manifest members — zero footprint, per-run semantics). --lto and
-// --coverage ride compile AND link edges like --sanitize (-flto / --coverage
-// are pairs: the IR compiles in / the .gcno instruments, the link resolves
-// it / the gcov runtime records). --lint runs clang-tidy (probe-gated) as a
-// post-build pass — a SEPARATE analysis, not an edge flag.
-static bool g_lto = false;
-static bool g_coverage = false;
-static bool g_lint = false;
-
 // V16-R2: THE PACKAGER ENVIRONMENT LAW. The distro's words are honored ONLY
 // when opted in: CC/CXX/AR override the tool names; CXXFLAGS/LDFLAGS are
 // APPENDED AFTER the semantic flags — the V14-R3 order law: distro
@@ -1024,11 +995,6 @@ static void apply_distro_env(vcpm::ninja::toolchain& tc) {
     append_env("CXXFLAGS", tc.cflags);
     append_env("LDFLAGS", tc.ldflags);
 }
-// V14-R3: the WHOLE build tree's home — ".build" natively, ".build/<triple>"
-// under the target axis. One concept, every consumer: run_ninja, the DB
-// birth, the build.ninja write, the plugin payload, V12 staging, compdb
-// --link. The emitter takes it as a parameter; main.cpp owns the law.
-static std::string g_build_prefix = ".build";
 
 // Resolve the axis: flag beats env; no flag and no env = the native build
 // (R1 behavior, unchanged). On success the profile is live in the globals;
