@@ -1,0 +1,12 @@
+{
+  "name": "cfgdemo",
+  "std": "c++20",
+  "config": {
+    "vulkanSdk": { "env": "VULKAN_SDK", "prompt": "Path to your Vulkan SDK", "type": "path", "required": true },
+    "buildDocs": { "env": "VCPM_BUILD_DOCS", "prompt": "Build the documentation?", "type": "bool", "default": "false" }
+  },
+  "targets": {
+    "app": { "type": "app", "src": ["src/main.cpp"] }
+  },
+  "scripts": { "start": ".build/bin/app" }
+}

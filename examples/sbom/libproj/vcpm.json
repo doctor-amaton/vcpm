@@ -1,0 +1,8 @@
+{
+  "name": "gpllib",
+  "license": "GPL-3.0-or-later",
+  "std": "c++20",
+  "targets": {
+    "gpllib": { "type": "lib", "src": ["src/lib.cpp"] }
+  }
+}

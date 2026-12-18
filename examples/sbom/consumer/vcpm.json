@@ -1,0 +1,11 @@
+{
+  "name": "licconsumer",
+  "version": "1.0.0",
+  "license": "MIT",
+  "std": "c++20",
+  "deps": { "gpllib": { "git": "../libproj", "tag": "v1" } },
+  "licensePolicy": { "deny": ["GPL-*"] },
+  "targets": {
+    "app": { "type": "app", "src": ["src/main.cpp"] }
+  }
+}

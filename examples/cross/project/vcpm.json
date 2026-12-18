@@ -1,0 +1,19 @@
+{
+  "name": "crossdemo",
+  "std": "c++20",
+  "targets": {
+    "app": {
+      "type": "app",
+      "src": ["src/main.cpp"],
+      "when": [
+        { "os": ["windows"], "defines": ["PLATFORM_WINDOWS=1"] },
+        { "os": ["linux"], "defines": ["PLATFORM_LINUX=1"] }
+      ]
+    },
+    "tests": { "type": "test", "src": ["tests/*.cpp"] }
+  },
+  "scripts": {
+    "start": ".build/bin/app",
+    "test": ".build/bin/test_x"
+  }
+}

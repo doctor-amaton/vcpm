@@ -1,0 +1,11 @@
+{
+  "name": "sysdepdemo",
+  "std": "c++20",
+  "systemDependencies": [
+    { "name": "ghostpkg", "pacman": "definitely-not-real-xyz", "apt": "definitely-not-real-xyz" }
+  ],
+  "targets": {
+    "app": { "type": "app", "src": ["src/main.cpp"] }
+  },
+  "scripts": { "start": ".build/bin/app" }
+}

@@ -781,6 +781,244 @@ ex_path_dep_cmake() {
     case_end
 }
 
+# --- Phase 4: shipping and the host (docs/cli.md) --------------------------
+
+# docs/cli.md — "install --prefix": staging. The graph is the product:
+# build first, stage second. The app and lib land under bin/ and lib/,
+# the lib carries its own include namespace and a pkg-config export,
+# assets ride the glob, and the receipt hashes everything staged.
+ex_install_prefix() {
+    use_example install-prefix || return
+    local pfx="$WORK/install-prefix/prefix"
+    assert "install --prefix exits 0" "$VCPM" install --prefix "$pfx"
+    assert_file "the app is staged" "$pfx/bin/hello"
+    assert_file "the lib is staged" "$pfx/lib/libmathlib.a"
+    assert_file "the lib's headers ride its namespace" \
+        "$pfx/include/mathlib/mathlib/math.h"
+    assert_file "the pkg-config export is staged" \
+        "$pfx/lib/pkgconfig/mathlib.pc"
+    assert_contains_file "the .pc records the target prefix" \
+        "$pfx/lib/pkgconfig/mathlib.pc" "prefix=$pfx"
+    assert_file "the asset is staged" "$pfx/share/hello/readme.txt"
+    assert_file "the receipt is staged" \
+        "$pfx/share/hello/.vcpm-receipt.json"
+    assert_contains_file "the receipt hashes the app" \
+        "$pfx/share/hello/.vcpm-receipt.json" "bin/hello"
+    case_end
+}
+
+# docs/cli.md — "package": a staged prefix becomes a binary package.
+# tar.zst is deterministic — the same prefix packages byte-identically.
+ex_package() {
+    use_example package || return
+    local pfx="$WORK/package/prefix"
+    assert "install --prefix exits 0" "$VCPM" install --prefix "$pfx"
+    assert "package tar.zst exits 0" "$VCPM" package --format tar.zst \
+        --prefix "$pfx"
+    assert_file "the tar.zst exists" hello-1.0.0.tar.zst
+    cp hello-1.0.0.tar.zst first.tar.zst
+    rm hello-1.0.0.tar.zst
+    assert "package again exits 0" "$VCPM" package --format tar.zst \
+        --prefix "$pfx"
+    assert_same "the package is byte-identical" first.tar.zst \
+        hello-1.0.0.tar.zst
+    assert "package zip exits 0" "$VCPM" package --format zip --prefix "$pfx"
+    assert_file "the zip exists" hello-1.0.0.zip
+    case_end
+}
+
+# docs/cli.md — "uninstall": removes what the receipt says it staged —
+# and ONLY that. A file whose hash does not match the receipt is not
+# provably vcpm's, so it is kept, with a warning.
+ex_uninstall() {
+    use_example uninstall || return
+    local pfx="$WORK/uninstall/prefix"
+    assert "install --prefix exits 0" "$VCPM" install --prefix "$pfx"
+    assert "clean uninstall exits 0" "$VCPM" uninstall --prefix "$pfx"
+    CHECKS=$((CHECKS + 1))
+    local n
+    n="$(find "$pfx" -type f 2>/dev/null | wc -l)"
+    if [ "$n" -ne 0 ]; then
+        _fail "a clean uninstall removes every file ($n remain)" ""
+    fi
+    # The tampered lane: a file that is not provably ours is kept.
+    assert "re-install exits 0" "$VCPM" install --prefix "$pfx"
+    printf 'tampered\n' >> "$pfx/share/hello/readme.txt"
+    assert_err "a tampered file is kept, honestly" "hash mismatch" \
+        "$VCPM" uninstall --prefix "$pfx"
+    assert_file "the tampered file survives" "$pfx/share/hello/readme.txt"
+    case_end
+}
+
+# docs/cli.md — "sbom": the bill of materials names every dependency and
+# its declared license; the output is deterministic; the license gate
+# fails on a denied license, naming the pair.
+ex_sbom() {
+    use_example sbom || return
+    if ! command -v git >/dev/null 2>&1; then
+        skip "sbom" "git not on PATH"
+        return
+    fi
+    (
+        cd libproj
+        git init -q .
+        git add -A
+        git -c user.name=vcpm-examples -c user.email=ex@example.com \
+            commit -qm v1
+        git tag v1
+    )
+    cd consumer
+    assert "install exits 0" "$VCPM" install
+    assert_out "the sbom names the dep's declared license" \
+        "GPL-3.0-or-later" "$VCPM" sbom
+    "$VCPM" sbom > sbom.first.json
+    assert "the sbom runs again" "$VCPM" sbom
+    "$VCPM" sbom > sbom.second.json
+    assert_same "the sbom is deterministic" sbom.first.json sbom.second.json
+    assert "spdx format works" "$VCPM" sbom --format spdx --out bom.json
+    assert_file "the spdx file exists" bom.json
+    assert_err "the license gate fails on a denied license" \
+        "license policy violation" "$VCPM" sbom --check-licenses
+    assert_err "the gate names the violating pair" "gpllib" \
+        "$VCPM" sbom --check-licenses
+    cd ..
+    case_end
+}
+
+# docs/cli.md — "export": the IR is the product; bundles render from it.
+# No template in this repo — the example's bundle is the fixture. A
+# missing bundle dies naming the search path; the IR is deterministic.
+ex_export() {
+    use_example export || return
+    assert_err "export without a bundle dies naming the search path" \
+        "template bundle found" "$VCPM" export vs2022 --out out1
+    assert "export with a bundle exits 0" "$VCPM" export vs2022 --out out2 \
+        --template-dir bundle
+    assert_file "the rendered file exists" out2/exportdemo.ide
+    assert_file "the IR rides along" out2/export-ir.json
+    assert "export again exits 0" "$VCPM" export vs2022 --out out3 \
+        --template-dir bundle
+    assert_same "the IR is byte-identical" out2/export-ir.json \
+        out3/export-ir.json
+    case_end
+}
+
+# docs/cli.md — "config": machine-local settings resolve from env, then
+# .vcpmrc, then the declared default. A required key with no source
+# fails honestly. --non-interactive resolves and never writes.
+ex_config() {
+    use_example config || return
+    assert_err "a required key with no source fails honestly" \
+        'config key "vulkanSdk"' env -u VULKAN_SDK "$VCPM" config --check
+    assert_out "the env wins" "(from env)" \
+        env VULKAN_SDK="$ROOT" "$VCPM" config --check
+    assert_out "the default resolves too" "(from default)" \
+        env VULKAN_SDK="$ROOT" "$VCPM" config --check
+    assert "non-interactive resolves without prompting" \
+        env VULKAN_SDK="$ROOT" "$VCPM" config --non-interactive
+    assert_nofile "nothing is written" .vcpmrc
+    case_end
+}
+
+# docs/cli.md — "sdks": an external SDK found through env roots. No
+# root: the failure names the env vars. Root set: headers and lib ride
+# the declared subpaths and the app links. The fake SDK is compiled at
+# runtime (a prebuilt .a is not portable).
+ex_sdk() {
+    use_example sdk || return
+    local fcxx=gcc
+    command -v "$fcxx" >/dev/null 2>&1 || fcxx=cc
+    if ! command -v "$fcxx" >/dev/null 2>&1 || ! command -v ar >/dev/null 2>&1; then
+        skip "sdk" "no C compiler or ar on PATH"
+        return
+    fi
+    local root
+    root="$(pwd)/sdkroot"
+    mkdir -p sdkroot/lib
+    "$fcxx" -c -o sdkroot/lib/mysdk.o sdkroot/src/mysdk.c
+    ar rcs sdkroot/lib/libmysdk.a sdkroot/lib/mysdk.o
+    cd project
+    assert_err "no root: the failure names the env vars" \
+        "MYSDK_ROOT, MYSDK_HOME" \
+        env -u MYSDK_ROOT -u MYSDK_HOME "$VCPM" build
+    assert "with the root set, build exits 0" \
+        env MYSDK_ROOT="$root" "$VCPM" build
+    assert_out "the SDK lib links and runs" "sdk 77" \
+        env MYSDK_ROOT="$root" "$VCPM" run
+    case_end
+}
+
+# docs/cli.md + docs/the-manifest.md — the cross axis: a toolchain file
+# with a foreign triple; when-blocks fold per target os; outputs land
+# under .build/<triple>/; cross tests skip without an emulator, and an
+# emulator routes them. The toolchain names the host compiler — the
+# example proves the plumbing, not a foreign link.
+ex_cross() {
+    use_example cross || return
+    if ! command -v g++ >/dev/null 2>&1; then
+        skip "cross" "g++ not on PATH (the toolchain fixture names it)"
+        return
+    fi
+    cd project
+    assert "the native build exits 0" "$VCPM" build
+    assert_out "the native build folds the linux block" "platform: linux" \
+        .build/bin/app
+    assert "the cross build exits 0" "$VCPM" build --target ../toolchain.json
+    assert_file "the cross binary lands under the triple" \
+        .build/fake-win64/bin/app
+    assert_out "the cross binary reports the windows block" \
+        "platform: windows" .build/fake-win64/bin/app
+    assert_out "cross tests skip without an emulator" \
+        "[SKIPPED: cross-target without emulator]" \
+        "$VCPM" test x --target ../toolchain.json
+    assert_out "the emulator routes the cross test" "1 test binary passed" \
+        "$VCPM" test x --target ../toolchain-emu.json
+    cd ..
+    case_end
+}
+
+# docs/cli.md + docs/the-manifest.md — "systemDependencies": the doctor
+# measures host prerequisites and reports a missing one with its install
+# suggestion. The dry-run oracle is vcpkg's own client, so this case
+# needs VCPKG_ROOT; without it the skip is honest, not a pass.
+ex_system_deps() {
+    use_example system-deps || return
+    if [ -z "${VCPKG_ROOT:-}" ]; then
+        skip "system-deps" "VCPKG_ROOT not set (the dry-run oracle needs it)"
+        return
+    fi
+    CHECKS=$((CHECKS + 1))
+    local out code
+    out="$("$VCPM" doctor 2>&1)"
+    code=$?
+    if [ "$code" -eq 0 ]; then
+        _fail "doctor exits nonzero on a missing host package" "$out"
+    elif [[ "$out" != *"ghostpkg"* || \
+            "$out" != *"install: definitely-not-real-xyz"* ]]; then
+        _fail "the report names the package and the install suggestion" "$out"
+    fi
+    case_end
+}
+
+# docs/cli.md — "--respect-env": ambient CC/CXX/CXXFLAGS are ignored by
+# default (reproducible builds) and ride only with the flag. The marker
+# define proves which world the compile saw.
+ex_respect_env() {
+    use_example respect-env || return
+    assert "the plain build exits 0" "$VCPM" build
+    assert_out "ambient CXXFLAGS are ignored without the flag" "marker off" \
+        .build/bin/app
+    rm -rf .build
+    assert "with --respect-env the ambient CXXFLAGS ride" \
+        env CXXFLAGS=-DMARKER_V1=1 "$VCPM" build --respect-env
+    assert_out "the marker reaches the binary" "marker on" .build/bin/app
+    rm -rf .build
+    assert "without the flag the ambient flags still do not ride" \
+        env CXXFLAGS=-DMARKER_V1=1 "$VCPM" build
+    assert_out "marker off again" "marker off" .build/bin/app
+    case_end
+}
+
 # --- run -------------------------------------------------------------------
 
 ex_init_app
@@ -809,6 +1047,16 @@ ex_lockfile_deterministic
 ex_offline_vendor
 ex_registry_git
 ex_path_dep_cmake
+ex_install_prefix
+ex_package
+ex_uninstall
+ex_sbom
+ex_export
+ex_config
+ex_sdk
+ex_cross
+ex_system_deps
+ex_respect_env
 
 printf '\n%d case(s) passed, %d failed, %d skipped (%d checks, %d failures)\n' \
     "$CASES_PASSED" "$CASES_FAILED" "$CASES_SKIPPED" "$CHECKS" "$FAILURES"

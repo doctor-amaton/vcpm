@@ -1,0 +1,11 @@
+{
+  "name": "sdkdemo",
+  "std": "c++20",
+  "sdks": {
+    "mysdk": { "env": ["MYSDK_ROOT", "MYSDK_HOME"], "includeSubpath": "include", "libSubpath": "lib", "libsPosix": ["mysdk"] }
+  },
+  "targets": {
+    "app": { "type": "app", "src": ["src/main.cpp"], "deps": { "mysdk": "sdk" } }
+  },
+  "scripts": { "start": ".build/bin/app" }
+}
