@@ -13,7 +13,7 @@ CXX ?= g++
 CXXFLAGS := -std=c++20 -Wall -Wextra -DJSON_DIAGNOSTIC_POSITIONS=1 -Isrc -Ithird_party
 BUILD := build
 
-HEADERS := src/vcpm/json.hpp src/vcpm/glob.hpp src/vcpm/lockfile.hpp src/vcpm/compdb.hpp src/vcpm/sha256.hpp src/vcpm/sha1.hpp src/vcpm/export_ir.hpp src/vcpm/template.hpp src/vcpm/dep_graph.hpp src/vcpm/licenses.hpp src/vcpm/sbom.hpp src/vcpm/manifest.hpp src/vcpm/ninja.hpp src/vcpm/hostdeps.hpp src/vcpm/plugins.hpp src/vcpm/caps_cache.hpp src/vcpm/cli_state.hpp src/vcpm/cli_util.hpp src/vcpm/license_gate.hpp src/vcpm/sbom_cli.hpp src/vcpm/toolchains.hpp third_party/nlohmann/json.hpp tests/harness.hpp
+HEADERS := src/vcpm/json.hpp src/vcpm/glob.hpp src/vcpm/lockfile.hpp src/vcpm/compdb.hpp src/vcpm/sha256.hpp src/vcpm/sha1.hpp src/vcpm/export_ir.hpp src/vcpm/template.hpp src/vcpm/dep_graph.hpp src/vcpm/licenses.hpp src/vcpm/sbom.hpp src/vcpm/manifest.hpp src/vcpm/ninja.hpp src/vcpm/hostdeps.hpp src/vcpm/plugins.hpp src/vcpm/caps_cache.hpp src/vcpm/cli_state.hpp src/vcpm/cli_util.hpp src/vcpm/license_gate.hpp src/vcpm/sbom_cli.hpp src/vcpm/mutators.hpp src/vcpm/toolchains.hpp third_party/nlohmann/json.hpp tests/harness.hpp
 
 .PHONY: all check clean install uninstall
 
@@ -27,7 +27,7 @@ all: $(BUILD)/vcpm $(BUILD)/vcpm-plugin-glsl $(BUILD)/test_v1_manifest $(BUILD)/
 # HEADERS is the coarse dependency — a header change rebuilds every object
 # (the bootstrap build stays dependency-free by design).
 CLI_OBJS := $(BUILD)/main.o $(BUILD)/cli_util.o $(BUILD)/license_gate.o \
-            $(BUILD)/sbom_cli.o
+            $(BUILD)/sbom_cli.o $(BUILD)/mutators.o
 
 $(BUILD)/%.o: src/vcpm/%.cpp $(HEADERS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
