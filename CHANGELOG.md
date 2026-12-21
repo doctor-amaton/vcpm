@@ -4,7 +4,38 @@ All notable changes to vcpm, documented for users. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
-## 0.15.59 — current
+## 0.15.62 — current
+
+### Added
+
+- **System-first resolution** (the first piece of the packaging &
+  ownership era): a string dep the host's own pkg-config resolves is no
+  longer asked of vcpkg — it rides the pkg-config channel only, with an
+  honest note. libs-form and features deps are exempt (vcpkg-channel
+  concepts a host `.pc` cannot express).
+
+## 0.15.61
+
+### Added
+
+- **The generated-source law**: a compile target may name a custom
+  target's literal output as a source. The file need not exist at
+  generation time (clean checkout); ninja wires it as a regular input
+  edge — ordering AND freshness from one edge, the depfile law intact.
+
+## 0.15.60
+
+### Added
+
+- **Lib→lib deps**: the transitive closure (`dep_closure`, BFS discovery
+  + Kahn topological order) rides both the compile edge (transitive
+  PUBLIC includes) and the link edges (archive order, dependents first).
+  The lib graph must be acyclic — a cycle dies at generation with a name.
+- **Path-dep merge**: a dep's configure probes, public include dirs, and
+  global defines ride its lowered targets, so header-only and
+  macro-gated deps compose.
+
+## 0.15.59
 
 The version this changelog starts with; earlier development history
 predates it. The feature set below is what this release carries.
