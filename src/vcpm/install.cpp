@@ -270,6 +270,20 @@ bool is_vcpkg_package_name(const std::string& s) {
     return true;
 }
 
+// THE SYSTEM-FIRST PROBE (V2.2's first piece): does the host's OWN
+// pkg-config resolve this dep? The environment rides as-is — no
+// PKG_CONFIG_PATH injection (the vcpkg lane owns that; the host means the
+// host). A missing pkg-config binary degrades to "not resolvable" — the
+// vcpkg channel, the honest default, never a fabricated skip.
+bool host_pkg_config_resolves(const std::string& name) {
+    const char* pc_env = std::getenv("PKG_CONFIG");
+    const std::string pc =
+        (pc_env && *pc_env != '\0') ? pc_env : "pkg-config";
+    if (!have_command(pc)) return false;
+    std::string captured;
+    return capture_cmd(pc + " --exists '" + name + "'", captured) == 0;
+}
+
 // --- Install — the vcpkg channel ---------------------------------------
 //
 // Writes the generated .dependencies/vcpkg.json, runs `vcpkg install` with cwd
@@ -724,6 +738,23 @@ bool write_generated_vcpkg_manifest(
                          "vcpm: note: dep \"%s\" is not a valid vcpkg "
                          "package name (lowercase alphanumeric+hyphens); "
                          "resolved via the pkg-config channel only\n",
+                         kv.first.c_str());
+            continue;
+        }
+        // THE SYSTEM-FIRST SLICE (V2.2's first piece): a BARE string dep
+        // the host's pkg-config resolves rides the pkg-config channel ONLY
+        // — vcpm never asks vcpkg for a port the host already provides (the
+        // curl case: the port is `curl`, the module is `libcurl`, and the
+        // host has it). Two exemptions, both vcpkg-channel concepts the
+        // host cannot express: libs-form deps (they ARE the vcpkg channel,
+        // resolution.cpp's libs law) and features deps (features say what
+        // VCPKG BUILDS; a host .pc carries no features).
+        if (kv.second.libs.empty() && kv.second.features.empty() &&
+            host_pkg_config_resolves(kv.first)) {
+            std::fprintf(stderr,
+                         "vcpm: note: dep \"%s\" resolves via the host "
+                         "pkg-config; pkg-config channel only (no vcpkg "
+                         "install)\n",
                          kv.first.c_str());
             continue;
         }

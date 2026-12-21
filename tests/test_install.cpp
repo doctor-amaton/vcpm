@@ -390,6 +390,42 @@ static void test_install_normalizes_version_specs() {
 }
 
 // ---------------------------------------------------------------------------
+// 3b. THE SYSTEM-FIRST SLICE (V2.2's first piece): a string dep the host's
+// pkg-config resolves rides the pkg-config channel ONLY — vcpm never asks
+// vcpkg for a port the host already provides (the curl case: the port is
+// `curl`, the module is `libcurl`, the host has it). A dep the host cannot
+// resolve rides vcpkg. The probe is the host's own pkg-config — environment
+// as-is; the test steers it with PKG_CONFIG_PATH (hermetic: no real port
+// needed). libs-form deps are exempt (they ARE the vcpkg channel).
+// ---------------------------------------------------------------------------
+
+static void test_install_system_first_skips_host_resolvable() {
+    std::string root = g_tmp + "/sys-first";
+    std::string pcdir = g_tmp + "/sys-first-pc";
+    fs::create_directories(pcdir);
+    // A fake host-provided .pc: the probe must find this, and only this.
+    write_file(pcdir + "/sysdep.pc",
+               "prefix=/usr\nName: sysdep\nDescription: host-provided dep\n"
+               "Version: 1.0.0\nCflags:\nLibs:\n");
+    write_file(root + "/vcpm.json",
+               R"JSON({"name": "sysfirst", "deps": {"sysdep": "*", "otherdep": "*"}})JSON");
+    std::string shim = make_shim(g_tmp + "/shim-sysfirst");
+    std::string rec = g_tmp + "/rec-sysfirst";
+    auto r = run("cd " + root + " && VCPKG_ROOT= " + shim_env(shim, rec) +
+                 " PKG_CONFIG_PATH=" + pcdir + " " + g_vcpm + " install");
+    CHECK_MSG(r.code == 0, "vcpm install must succeed: " + r.out);
+    std::vector<std::string> got = recorded_deps(rec);
+    std::vector<std::string> want = {"otherdep"};
+    CHECK_MSG(got == want,
+              "system-first: host-resolvable sysdep must be filtered, otherdep "
+              "must ride vcpkg\n  got:  " +
+                  join_spaced(got) + "\n  want: " + join_spaced(want));
+    // The honest note speaks in the name filter's voice.
+    CHECK_MSG(r.out.find("pkg-config channel only") != std::string::npos,
+              "the skip note must be honest: " + r.out);
+}
+
+// ---------------------------------------------------------------------------
 // 4. Triplet policy: discovery, symlink normalization, idempotence
 // ---------------------------------------------------------------------------
 
@@ -685,6 +721,7 @@ int main(int argc, char** argv) {
 
     // 3. version-spec normalization
     test_install_normalizes_version_specs();
+    test_install_system_first_skips_host_resolvable();
 
     // 4. triplet policy
     test_install_triplet_symlink_is_idempotent();
