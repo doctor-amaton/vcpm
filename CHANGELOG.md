@@ -4,7 +4,19 @@ All notable changes to vcpm, documented for users. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
-## 0.15.64 — current
+## 0.15.65 — current
+
+### Fixed
+
+- **Lockfile hygiene**: a dep the host's pkg-config resolves (the
+  system-first channel) is never pinned in `vcpm.lock`, even when vcpkg's
+  status file knows it from a past install. The lockfile writer now mirrors
+  the generated-manifest writer's system-first filter exactly — one channel,
+  two writers, never drift. The lock records the resolution history, and a
+  system-first dep resolved through the system channel, so pinning it would
+  claim a vcpkg provenance that never happened.
+
+## 0.15.64
 
 ### Added
 
