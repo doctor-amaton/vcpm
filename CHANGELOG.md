@@ -4,7 +4,20 @@ All notable changes to vcpm, documented for users. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
-## 0.15.65 — current
+## 0.15.66 — current
+
+### Added
+
+- **Per-dep provenance report (V2.2-R1)**: `vcpm doctor` now reports how
+  every declared dep resolves — `zlib: system 1.3.1` (the host's own
+  pkg-config version), `tinyxml2: vcpkg 11.0.0` (the lock's version), or
+  the `path`/`git`/`prebuilt`/`sdk`/`registry` channel names. The system
+  branch mirrors the system-first filter exactly (one channel, never
+  two); versions ride evidence (the host probe and the lock), and an
+  absent version degrades honestly (`(unpinned)`), never fabricated. The
+  install-time system-first note carries the version too.
+
+## 0.15.65
 
 ### Fixed
 
