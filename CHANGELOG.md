@@ -4,7 +4,19 @@ All notable changes to vcpm, documented for users. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
-## 0.15.62 — current
+## 0.15.63 — current
+
+### Added
+
+- **Per-target source-language override (`lang`)**: a target may declare
+  `"lang": "cxx"` to compile its `.c` sources through the C++ channel, so
+  they carry C++ linkage (mangled symbols, exception unwinding) — the
+  `set_source_files_properties(... LANGUAGE CXX)` equivalent. Routing stays
+  extension-based by default; the override is declared, never inferred.
+  Required to build projects that vendor a C library they deliberately
+  compile as C++ (aseprite's lua).
+
+## 0.15.62
 
 ### Added
 
