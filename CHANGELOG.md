@@ -4,7 +4,18 @@ All notable changes to vcpm, documented for users. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
-## 0.15.70 — current
+## 0.15.71 — current
+
+### Added
+
+- **The AppImage export (V2.4)**: `vcpm package --format appimage` stages a
+  self-contained AppDir — your app in `usr/bin`, your project's shared
+  libraries bundled in `usr/lib`, an `AppRun` launcher, a desktop entry, and
+  `.DirIcon` when the project ships one. The app runs from the AppDir without
+  the source tree. If `appimagetool` is installed, vcpm finalizes a
+  `.AppImage`; otherwise it keeps the plain AppDir and prints how to run it.
+
+## 0.15.70
 
 ### Changed
 
