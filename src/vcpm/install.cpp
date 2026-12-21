@@ -1266,6 +1266,18 @@ int cmd_install(int argc, char** argv) {
                 vcpm::lockfile::extract_from_status(ss.str());
             for (const auto& kv : merged.deps) {
                 if (!is_vcpkg_package_name(kv.first)) continue;
+                // THE LOCK-HYGIENE LAW (V2.2): a system-first dep rides the
+                // pkg-config channel — it NEVER rides the lock, even when
+                // vcpkg's status file knows it from a past install. The lock
+                // is the RESOLUTION history, and the resolution is the
+                // system channel now: pinning it would claim a vcpkg
+                // provenance that never happened. The exemptions mirror the
+                // generated-manifest writer EXACTLY (libs-form + features
+                // are vcpkg-channel concepts a host .pc cannot express):
+                // one channel, two writers, never drift.
+                if (kv.second.libs.empty() && kv.second.features.empty() &&
+                    host_pkg_config_resolves(kv.first))
+                    continue;
                 const auto it = resolved.find(kv.first);
                 if (it != resolved.end()) lock.deps[kv.first] = it->second;
             }

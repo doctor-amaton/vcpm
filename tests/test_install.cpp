@@ -159,7 +159,11 @@ done
 # not directory entries. The shim lies the same lie reality tells.
 mkdir -p "$PWD/vcpkg_installed/vcpkg"
 printf '{}\n' > "$PWD/vcpkg_installed/vcpkg/manifest-info.json"
-printf 'pending\n' > "$PWD/vcpkg_installed/vcpkg/status"
+if [ -n "${SHIM_STATUS:-}" ]; then
+  printf '%s' "$SHIM_STATUS" > "$PWD/vcpkg_installed/vcpkg/status"
+else
+  printf 'pending\n' > "$PWD/vcpkg_installed/vcpkg/status"
+fi
 exit "${SHIM_EXIT:-0}"
 )SHIM";
 
@@ -423,6 +427,58 @@ static void test_install_system_first_skips_host_resolvable() {
     // The honest note speaks in the name filter's voice.
     CHECK_MSG(r.out.find("pkg-config channel only") != std::string::npos,
               "the skip note must be honest: " + r.out);
+}
+
+// ---------------------------------------------------------------------------
+// 3c. LOCK HYGIENE (V2.2's second piece): the lock records ONLY vcpkg-channel
+// deps. A system-first dep (the host's pkg-config resolves it) must NEVER
+// ride the lock — even when vcpkg's status file knows it from a past
+// install. The lock is the RESOLUTION history, and the resolution is the
+// SYSTEM channel now: pinning it would claim a vcpkg provenance that never
+// happened. The two writers (the generated manifest, the lock) must see ONE
+// channel, never two that can drift.
+// ---------------------------------------------------------------------------
+
+static void test_install_lock_hygiene_system_deps_never_ride() {
+    std::string root = g_tmp + "/lock-hygiene";
+    std::string pcdir = g_tmp + "/lock-hygiene-pc";
+    fs::create_directories(pcdir);
+    // A fake host-provided .pc: sysdep is the host's, otherdep is not.
+    write_file(pcdir + "/sysdep.pc",
+               "prefix=/usr\nName: sysdep\nDescription: host-provided dep\n"
+               "Version: 1.0.0\nCflags:\nLibs:\n");
+    write_file(root + "/vcpm.json",
+               R"JSON({"name": "lockhy", "deps": {"sysdep": "*", "otherdep": "*"}})JSON");
+    // The status file knows BOTH deps (a past install's evidence). The lock
+    // must pin only otherdep — sysdep resolved via the system channel.
+    const std::string status =
+        "Package: sysdep\nVersion: 1.0.0\n\n"
+        "Package: otherdep\nVersion: 2.0.0\n";
+    std::string shim = make_shim(g_tmp + "/shim-lockhy");
+    std::string rec = g_tmp + "/rec-lockhy";
+    auto r = run("cd " + root + " && VCPKG_ROOT= " + shim_env(shim, rec) +
+                 " PKG_CONFIG_PATH=" + pcdir + " SHIM_STATUS='" + status +
+                 "' " + g_vcpm + " install");
+    CHECK_MSG(r.code == 0, "vcpm install must succeed: " + r.out);
+    // The lock: otherdep pinned, sysdep ABSENT.
+    auto lock = nlohmann::json::parse(read_file(root + "/vcpm.lock"),
+                                      nullptr, false);
+    CHECK_MSG(lock.is_object(), "the lock must be valid JSON");
+    if (lock.is_object()) {
+        CHECK_MSG(lock.contains("dependencies") &&
+                      lock["dependencies"].contains("otherdep"),
+                  "the lock must pin the vcpkg-channel dep: " + lock.dump());
+        CHECK_MSG(!lock.contains("dependencies") ||
+                      !lock["dependencies"].contains("sysdep"),
+                  "the lock must NOT pin the system-resolved dep: " +
+                      lock.dump());
+    }
+    // The generated manifest tells the same truth (one channel, never two).
+    std::vector<std::string> got = recorded_deps(rec);
+    std::vector<std::string> want = {"otherdep"};
+    CHECK_MSG(got == want,
+              "generated vcpkg.json must carry only otherdep: " +
+                  join_spaced(got));
 }
 
 // ---------------------------------------------------------------------------
@@ -722,6 +778,7 @@ int main(int argc, char** argv) {
     // 3. version-spec normalization
     test_install_normalizes_version_specs();
     test_install_system_first_skips_host_resolvable();
+    test_install_lock_hygiene_system_deps_never_ride();
 
     // 4. triplet policy
     test_install_triplet_symlink_is_idempotent();

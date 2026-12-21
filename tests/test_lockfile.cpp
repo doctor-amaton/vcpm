@@ -751,8 +751,24 @@ static void test_lockfile_tracks_manifest_evolution() {
     write_file(root + "/vcpm.json",
                R"JSON({"name": "f", "deps": { "fakelib": "*" }})JSON");
     std::string shim = make_shim(g_tmp + "/shim8");
-    auto r1 = run("cd " + root + " && " + shim_env(shim, g_tmp + "/rec8a") +
-                 " " + g_vcpm + " install");
+    // HERMETIC PROBE CONTROL (the V2.2 lock-hygiene law): the lock writer
+    // mirrors the system-first filter — a dep the host's pkg-config
+    // resolves rides the SYSTEM channel, never the lock. This test is about
+    // LOCK EVOLUTION, not about this box's .pc files (zlib IS host-
+    // resolvable on plenty of hosts): the probe must see a host that
+    // resolves NOTHING, so every declared dep rides vcpkg and the
+    // evolution story stays honest.
+    write_file(g_tmp + "/no-pc", "#!/bin/bash\nexit 1\n");
+    std::error_code pce;
+    fs::permissions(g_tmp + "/no-pc",
+                    fs::perms::owner_read | fs::perms::owner_exec |
+                        fs::perms::group_read | fs::perms::group_exec |
+                        fs::perms::others_read | fs::perms::others_exec,
+                    pce);
+    CHECK_MSG(!pce, "the no-pc probe must be executable: " + pce.message());
+    const std::string no_pc = "PKG_CONFIG=" + g_tmp + "/no-pc ";
+    auto r1 = run("cd " + root + " && " + no_pc +
+                 shim_env(shim, g_tmp + "/rec8a") + " " + g_vcpm + " install");
     CHECK_MSG(r1.code == 0, "first install must succeed: " + r1.out);
     auto lock1 = read_lock(root);
     CHECK(lock1["dependencies"].contains("fakelib"));
@@ -765,7 +781,8 @@ static void test_lockfile_tracks_manifest_evolution() {
     write_file(root + "/vcpm.json",
                R"JSON({"name": "f", "deps": { "fakelib": "*", "zlib": "*" }})JSON");
     std::string registry = make_git_repo(g_tmp + "/evolve-registry");
-    auto r2 = run("cd " + root + " && SHIM_EXTRA_STATUS=" + g_tmp +
+    auto r2 = run("cd " + root + " && " + no_pc +
+                  "SHIM_EXTRA_STATUS=" + g_tmp +
                   "/extra-status VCPKG_ROOT='" + registry + "' " +
                   shim_env(shim, g_tmp + "/rec8b") + " " +
                   g_vcpm + " install");
