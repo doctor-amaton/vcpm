@@ -4,7 +4,23 @@ All notable changes to vcpm, documented for users. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
-## 0.15.67 — current
+## 0.15.68 — current
+
+### Added
+
+- **The SONAME ABI check (V2.2)**: after a successful build, vcpm compares
+  what each consumer binary ACTUALLY links (its `NEEDED` entries, read from
+  the binary with `readelf -d`) against the SONAME each versioned library
+  ACTUALLY carries (read from the `.so`). A stale ABI link — a consumer whose
+  `NEEDED` soname disagrees with the library's current one (`NEEDED
+  libfoo.so.1`, but the lib now carries `libfoo.so.2`) — warns BY NAME,
+  naming both sonames. Evidence over declaration: both sides are read from
+  the binaries, so the `soname` override rides automatically. The check is a
+  diagnosis on top of the product — warnings only, never fatal; probe-gated
+  (no `readelf`, a non-ELF host, skips honestly); a project with no
+  versioned lib stays fast and silent.
+
+## 0.15.67
 
 ### Added
 
