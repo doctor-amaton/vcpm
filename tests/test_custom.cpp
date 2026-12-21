@@ -758,6 +758,65 @@ static void test_e2e_failing_custom_command_propagates() {
               "the failed command produced no output");
 }
 
+// THE GENERATED-SOURCE LAW: a compile target may name a custom target's
+// LITERAL output as a source. The file does not exist at generation time
+// (clean checkout — the zero-match glob law would die "no source files
+// match"); the emitter accepts the DECLARED output, and ninja wires a
+// regular input edge (ordering AND freshness, one edge — the depfile law
+// intact). The zero-match law stands for everything else: a src entry that
+// is neither an existing file nor a declared custom output still dies at
+// generation, naming the pattern.
+static void test_e2e_generated_source() {
+    std::string root = g_tmp + "/e2e-gen-src";
+    write_file(root + "/vcpm.json",
+               "{\n"
+               "  \"name\": \"gen-src-demo\",\n"
+               "  \"targets\": {\n"
+               "    \"codegen\": {\n"
+               "      \"type\": \"custom\",\n"
+               "      \"cmd\": \"sh -c 'echo \\\"int main(){return $(cat {{in}});}\\\" > {{out}}'\",\n"
+               "      \"inputs\": [\"magic.txt\"],\n"
+               "      \"outputs\": [\".build/gen/magic.cpp\"]\n"
+               "    },\n"
+               "    \"demo\": {\n"
+               "      \"type\": \"app\",\n"
+               "      \"src\": [\".build/gen/magic.cpp\"]\n"
+               "    }\n"
+               "  }\n"
+               "}\n");
+    write_file(root + "/magic.txt", "42");
+
+    // COLD build from a clean checkout: the generated source does not exist
+    // at generation time — and it still builds, and RUNS.
+    auto r = run("cd " + root + " && " + g_vcpm + " build");
+    CHECK_EQ(r.code, 0);
+    auto run_r = run("cd " + root + " && ./.build/bin/demo");
+    CHECK_EQ(run_r.code, 42);
+
+    // Freshness: the input changes → the generated source changes → the
+    // binary changes. The regular edge chain carries all of it.
+    write_file(root + "/magic.txt", "43");
+    auto r2 = run("cd " + root + " && " + g_vcpm + " build");
+    CHECK_EQ(r2.code, 0);
+    auto run_r2 = run("cd " + root + " && ./.build/bin/demo");
+    CHECK_EQ(run_r2.code, 43);
+
+    // The zero-match law stands for everything else.
+    std::string root2 = g_tmp + "/e2e-gen-src-zero";
+    write_file(root2 + "/vcpm.json",
+               "{\n"
+               "  \"name\": \"zero\",\n"
+               "  \"targets\": {\n"
+               "    \"demo\": { \"type\": \"app\", \"src\": [\"nope/missing.cpp\"] }\n"
+               "  }\n"
+               "}\n");
+    auto r3 = run("cd " + root2 + " && " + g_vcpm + " build");
+    CHECK(r3.code != 0);
+    CHECK_MSG(r3.out.find("no source files match") != std::string::npos,
+              "a src entry that is neither an existing file nor a declared "
+              "custom output still dies at generation, naming the pattern");
+}
+
 // ---------------------------------------------------------------------------
 
 int main(int argc, char** argv) {
@@ -790,6 +849,7 @@ int main(int argc, char** argv) {
     test_e2e_custom_pipeline();
     test_e2e_avif_chain_and_literal_input_wiring();
     test_e2e_failing_custom_command_propagates();
+    test_e2e_generated_source();
 
     return harness::summary("test_custom");
 }

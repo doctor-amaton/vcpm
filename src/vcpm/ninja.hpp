@@ -412,6 +412,23 @@ inline result emit(const manifest::model& m, const toolchain& tc,
     // or an expanded stem colliding with a target-named binary). Two claims is
     // a generation-time error, not a ninja mystery.
     std::map<std::string, std::vector<std::string>> output_claimants;
+    // THE GENERATED-SOURCE LAW — a compile target may name a custom
+    // target's LITERAL output as a source. The file does not exist at
+    // generation time (clean checkout); the DECLARED output is the
+    // contract, and ninja wires the regular input edge (ordering AND
+    // freshness, one edge — the depfile law intact). Collected BEFORE
+    // the main walk: a compile target may be declared before its codegen
+    // (declaration order is irrelevant, the law holds). Templated
+    // outputs ({{stem}}) are not concrete here — a generated source is
+    // always a literal path; the zero-match law stands for everything
+    // else.
+    std::set<std::string> declared_generated;
+    for (const auto& tgt : m.targets) {
+        if (tgt.type != "custom") continue;
+        for (const auto& o : tgt.outputs)
+            if (!detail::has_magic(o) && o.find("{{") == std::string::npos)
+                declared_generated.insert(o);
+    }
     for (const auto& tgt : m.targets) {
         plan p{&tgt, {}, {}, {}, {}, {}, {}, false, false};
         // Plugin-type targets take NO built-in planning path — the plan is
@@ -514,6 +531,16 @@ inline result emit(const manifest::model& m, const toolchain& tc,
             std::vector<std::string> found =
                 detail::glob_expand(root, pattern);
             if (found.empty()) {
+                // THE GENERATED-SOURCE LAW: a magic-free src entry naming
+                // a declared custom target's output is a generated source —
+                // the file exists by build time, and ninja wires the regular
+                // input edge (ordering AND freshness, one edge). The
+                // zero-match law stands for every other pattern.
+                if (!detail::has_magic(pattern) &&
+                    declared_generated.count(pattern)) {
+                    p.sources.push_back(pattern);
+                    continue;
+                }
                 errs.push_back("target \"" + tgt.name +
                                  "\": no source files match \"" + pattern + "\"");
                 continue;
