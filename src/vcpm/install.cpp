@@ -712,6 +712,63 @@ static int stage_project(const vcpm::manifest::model& m,
 }
 } // namespace
 
+// THE .pc -> PACKAGE BRIDGE (V2.2-R2): name the providing package of a
+// dep's .pc through the host PM's file-owner query. The .pc is discovered
+// through the host's own pkg-config (pcfiledir + <name>.pc — the same
+// channel the system-first filter rides). Elevation-free, total, honest:
+// "" on no answer (no PM, no file-owner query, unowned file, cold files
+// db, unprobeable pcfiledir) — the caller notes the absence, never a
+// fabricated provider. The per-PM parsing reads the PM's OWN words:
+//   pacman -Qo  -> "<file> is owned by <pkg> <ver>"
+//   dpkg -S     -> "<pkg>: <file>"
+//   rpm -qf     -> "<pkg>" (the --qf %{NAME} answer, bare)
+std::string pc_provider_package(const std::string& name) {
+    // Discover the .pc through the host's pkg-config (the same binary the
+    // system-first filter probes: PKG_CONFIG env wins, PATH fallback).
+    const char* pc_env = std::getenv("PKG_CONFIG");
+    const std::string pc =
+        (pc_env && *pc_env != '\0') ? pc_env : "pkg-config";
+    if (!have_command(pc)) return "";
+    std::string dir;
+    if (capture_cmd(pc + " --variable=pcfiledir '" + name + "'", dir) != 0)
+        return ""; // the .pc cannot be discovered
+    dir = trim(dir);
+    if (dir.empty()) return "";
+    const std::string pc_file = dir + "/" + name + ".pc";
+    // The PM's file-owner query, parsed out of the PM's own words.
+    const auto pm = vcpm::hostdeps::detect_package_manager();
+    const std::string cmd =
+        vcpm::hostdeps::pm_file_owner_command(pm, pc_file);
+    if (cmd.empty()) return ""; // no PM, or the PM has no file-owner query
+    std::string out;
+    if (capture_cmd(cmd, out) != 0) return ""; // unowned / cold files db
+    out = trim(out);
+    if (out.empty()) return "";
+    switch (pm) {
+    case vcpm::hostdeps::PkgManager::Pacman: {
+        // "<file> is owned by <pkg> <ver>"
+        const std::string marker = "is owned by ";
+        const size_t pos = out.find(marker);
+        if (pos == std::string::npos) return "";
+        std::string tok = out.substr(pos + marker.size());
+        const size_t sp = tok.find_first_of(" \t\r\n");
+        if (sp != std::string::npos) tok = tok.substr(0, sp);
+        return trim(tok);
+    }
+    case vcpm::hostdeps::PkgManager::Apt: {
+        // "dpkg -S" -> "<pkg>: <file>"; the name precedes the first ':'.
+        const size_t colon = out.find(':');
+        if (colon == std::string::npos) return "";
+        return trim(out.substr(0, colon));
+    }
+    case vcpm::hostdeps::PkgManager::Dnf:
+        // "rpm -qf --qf %{NAME}" -> the bare name.
+        return out;
+    default:
+        return "";
+    }
+}
+
 // THE PROVENANCE REPORT (V2.2-R1): the per-dep channel + version — the
 // elevation-free query lane made visible. ONE CHANNEL LAW: the system
 // branch mirrors the system-first filter EXACTLY (libs-form + features are
@@ -719,7 +776,8 @@ static int stage_project(const vcpm::manifest::model& m,
 // EVIDENCE: the system version from the host's own pkg-config
 // (--modversion), the vcpkg-channel version from the lock (the resolution
 // history). An absent version degrades honestly ("(unpinned)" / a bare
-// channel name) — never a fabricated one.
+// channel name) — never a fabricated one. The system line ALSO rides the
+// V2.2-R2 bridge: the providing package, or an honest "(provider unknown)".
 std::string dep_provenance(const std::string& name,
                            const vcpm::manifest::dep_spec& spec,
                            const vcpm::lockfile::model& lock) {
@@ -746,7 +804,14 @@ std::string dep_provenance(const std::string& name,
     if (spec.libs.empty() && spec.features.empty() &&
         host_pkg_config_resolves(name)) {
         const std::string ver = host_pkg_config_version(name);
-        return name + ": system" + (ver.empty() ? std::string() : " " + ver);
+        std::string line =
+            name + ": system" + (ver.empty() ? std::string() : " " + ver);
+        // THE BRIDGE (V2.2-R2): the providing package, or an honest
+        // "(provider unknown)" — never a silent empty, never fabricated.
+        const std::string provider = pc_provider_package(name);
+        line += provider.empty() ? " (provider unknown)"
+                                 : " (provided by " + provider + ")";
+        return line;
     }
     auto locked = lock.deps.find(name);
     if (locked != lock.deps.end())

@@ -444,6 +444,29 @@ inline std::string pm_installed_command(PkgManager pm, const std::string& pkg) {
     return "false";
 }
 
+// The file-owner query one-liner for one file, per manager: the
+// elevation-free "who provides this file" question (V2.2-R2's .pc bridge).
+// pacman -Qo / dpkg -S / rpm -qf answer it; rpm's query carries --qf
+// %{NAME} so the answer is the bare package name (no NEVRA parsing). brew
+// and winget have no file-owner query, and Unknown never probes — the
+// honest absence ("") is the degrade, never a fabrication.
+inline std::string pm_file_owner_command(PkgManager pm,
+                                         const std::string& file) {
+    switch (pm) {
+    case PkgManager::Apt:
+        return "dpkg -S '" + file + "' 2>/dev/null";
+    case PkgManager::Dnf:
+        return "rpm -qf --qf '%{NAME}' '" + file + "' 2>/dev/null";
+    case PkgManager::Pacman:
+        return "pacman -Qo '" + file + "' 2>/dev/null";
+    case PkgManager::Brew:
+    case PkgManager::Winget:
+    case PkgManager::Unknown:
+        break;
+    }
+    return "";
+}
+
 // Probe one object-form entry through the real host: the detected manager's
 // installed-query, observed through whatever PATH the process sees. Unknown PM
 // never probes — nothing is fabricated.

@@ -189,7 +189,76 @@ static void test_doctor_provenance_path_channel() {
 }
 
 // ---------------------------------------------------------------------------
-// 2. the install note carries the version (the same lane, install-time)
+// 2. THE .pc -> PACKAGE BRIDGE (V2.2-R2): the elevation-free file-owner
+// query names the providing package — or degrades with a note, never a
+// silent empty. The tests assume the host's detected PM is pacman (the
+// dogfood box: apt/dnf/dpkg/rpm absent, pacman present); the pacman shim
+// shadows `command -v pacman`, so detection lands on the shim and the
+// bridge's file-owner query rides it. Hermetic: no real package queried.
+// ---------------------------------------------------------------------------
+
+static const char* k_pacman_shim = R"SHIM(#!/bin/bash
+if [ "$1" = "-Qo" ]; then
+  if [ -n "${SHIM_PM_PROVIDER:-}" ]; then
+    echo "$2 is owned by ${SHIM_PM_PROVIDER} 1.0-1"
+    exit 0
+  fi
+  echo "error: No package owns $2" >&2
+  exit 1
+fi
+exit 1
+)SHIM";
+
+// Writes the pacman + vcpkg shim pair as one executable dir; returns it.
+static std::string make_bridge_shim(const std::string& dir) {
+    write_file(dir + "/pacman", k_pacman_shim);
+    write_file(dir + "/vcpkg", k_shim_script);
+    std::error_code ec;
+    for (const char* exe : {"pacman", "vcpkg"})
+        fs::permissions(dir + "/" + exe,
+                        fs::perms::owner_read | fs::perms::owner_exec |
+                            fs::perms::group_read | fs::perms::group_exec |
+                            fs::perms::others_read | fs::perms::others_exec,
+                        ec);
+    CHECK_MSG(!ec, "bridge shim must be executable: " + ec.message());
+    return dir;
+}
+
+static void test_bridge_names_the_provider() {
+    std::string root = write_host_fixture(g_tmp + "/bridge-prov");
+    std::string shim = make_bridge_shim(g_tmp + "/shim-bridgeprov");
+    std::string rec = g_tmp + "/rec-bridgeprov";
+    // SHIM_PM_PROVIDER=fakepkg: the pacman shim answers the file-owner
+    // query with "is owned by fakepkg".
+    auto r = run("cd " + root + " && VCPKG_ROOT= SHIM_PM_PROVIDER=fakepkg " +
+                 "SHIM_RECORD=" + rec + " PATH=" + shim + ":$PATH " +
+                 "PKG_CONFIG_PATH=" + root + "/pcdir " + g_vcpm + " doctor");
+    CHECK_MSG(r.code == 0, "doctor must succeed: " + r.out);
+    CHECK_MSG(r.out.find("sysdep: system 1.3.1 (provided by fakepkg)") !=
+                  std::string::npos,
+              "the bridge must name the providing package: " + r.out);
+}
+
+static void test_bridge_degrades_with_a_note() {
+    std::string root = write_host_fixture(g_tmp + "/bridge-degrade");
+    std::string shim = make_bridge_shim(g_tmp + "/shim-bridgedeg");
+    std::string rec = g_tmp + "/rec-bridgedeg";
+    // SHIM_PM_PROVIDER unset: the pacman shim says "No package owns"
+    // (exit 1) — the cold-files-db / unowned case. The report must note
+    // the absence, never go silently empty, never fabricate a provider.
+    auto r = run("cd " + root + " && VCPKG_ROOT= " +
+                 "SHIM_RECORD=" + rec + " PATH=" + shim + ":$PATH " +
+                 "PKG_CONFIG_PATH=" + root + "/pcdir " + g_vcpm + " doctor");
+    CHECK_MSG(r.code == 0, "doctor must succeed: " + r.out);
+    CHECK_MSG(r.out.find("sysdep: system 1.3.1 (provider unknown)") !=
+                  std::string::npos,
+              "an unowned .pc must degrade with a note, never a silent "
+              "empty: " +
+                  r.out);
+}
+
+// ---------------------------------------------------------------------------
+// 3. the install note carries the version (the same lane, install-time)
 // ---------------------------------------------------------------------------
 
 static void test_install_note_carries_system_version() {
@@ -224,6 +293,8 @@ int main(int argc, char** argv) {
     test_doctor_reports_provenance_per_dep();
     test_doctor_provenance_unpinned_degrades_honestly();
     test_doctor_provenance_path_channel();
+    test_bridge_names_the_provider();
+    test_bridge_degrades_with_a_note();
     test_install_note_carries_system_version();
 
     return harness::summary("test_system_first");
