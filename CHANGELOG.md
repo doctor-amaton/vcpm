@@ -4,7 +4,20 @@ All notable changes to vcpm, documented for users. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
-## 0.15.66 — current
+## 0.15.67 — current
+
+### Added
+
+- **The `.pc` → package bridge (V2.2-R2)**: the system channel's provenance
+  line names the PROVIDING package — the dep's `.pc` is discovered through
+  the host's own pkg-config (`pcfiledir`), and the host package manager's
+  file-owner query (`pacman -Qo` / `dpkg -S` / `rpm -qf --qf %{NAME}`) names
+  the provider: `zlib: system 1.3.1.zlib-ng (provided by zlib-ng-compat)`.
+  Elevation-free and total: an unowned file, a cold files db, or a manager
+  without a file-owner query degrades to an honest `(provider unknown)` —
+  never a silent empty, never a fabricated provider.
+
+## 0.15.66
 
 ### Added
 
