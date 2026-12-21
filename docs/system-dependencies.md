@@ -76,6 +76,13 @@ pkg-config (the `PKG_CONFIG` env var names the binary, else PATH's), with
 no triplet scan and no `.dependencies/` demand. An unresolvable dep fails
 and names the dep, using the host's own pkg-config.
 
+Its counterpart is `--use-vcpkg` — the opposite pole that forces the vcpkg
+channel for every string-spec dep (bypassing the system-first filter, so a
+host-resolvable dep still rides vcpkg) with zero prompts: the CI/docker
+escape hatch. The two are mutually exclusive. Between them sits the
+per-dep channel policy (the `.vcpmrc` `resolution` section — `system`,
+`vcpkg`, or `ask`); see [Dependencies](dependencies.md).
+
 ## Environment respect: `--respect-env`
 
 `--respect-env` (or `VCPM_DISTRO_MODE=1`) makes the build honor the

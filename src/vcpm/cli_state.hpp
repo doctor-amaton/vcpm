@@ -17,6 +17,9 @@ inline vcpm::toolchains::profile g_target;
 
 // Per-invocation switches and lanes.
 inline bool g_system_deps = false; // --system-deps: host pkg-config, no vcpkg
+inline bool g_use_vcpkg = false;   // --use-vcpkg: force the vcpkg channel,
+                                   // zero prompts (the CI/docker escape hatch;
+                                   // mutually exclusive with --system-deps)
 inline bool g_respect_env = false; // --respect-env / VCPM_DISTRO_MODE=1
 inline bool g_offline = false;     // --offline: resolve from vendor dirs
 inline std::string g_vendor_dir;   // the --offline vendor directory

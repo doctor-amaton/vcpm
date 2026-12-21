@@ -159,6 +159,11 @@ inline result resolve(
     // Missing file: honest degrade — the answer book simply has no answers.
     // Malformed file: fatal, named, positioned.
     std::map<std::string, std::string> rc;
+    // THE FULL ORIGINAL DOCUMENT — captured for the persistence write. The
+    // flat-string map below DROPS the reserved "resolution" section (it is not
+    // a config entry), so persistence merges into THIS instead: the answer
+    // book never loses a section it was handed (merge, never clobber).
+    nlohmann::json original_rc = nlohmann::json::object();
     {
         std::error_code ec;
         if (fs::exists(rc_path, ec) && !ec) {
@@ -183,7 +188,14 @@ inline result resolve(
                             rc_path + ": expected a JSON object of {key: value}"});
                     return r;
                 }
+                original_rc = pr.value; // capture the WHOLE document
                 for (auto& [k, v] : pr.value.items()) {
+                    // THE RESERVED "resolution" SECTION (V2.3): it is NOT a
+                    // config entry — channel_policy.hpp owns it. Skip it here;
+                    // the flat-string contract holds for every OTHER key (the
+                    // V24 non-string-is-fatal law is unchanged — only this one
+                    // reserved object-valued section is exempted).
+                    if (k == "resolution") continue;
                     if (!v.is_string()) {
                         r.errors.push_back(json::error{
                                 0, 0, rc_path + ": config key \"" + k +
@@ -254,13 +266,23 @@ inline result resolve(
 
     if (!r.errors.empty()) return r; // !ok — no partial truth, no persistence
     if (prompted_any) {
-        // Persist the prompted answers: merge into the rc (never clobber),
-        // then gitignore .vcpmrc append-once (the hygiene law rides the
-        // persistence — a hand-written rc is never silently gitignored).
-        auto merged = rc;
+        // Persist the prompted answers: merge into the ORIGINAL rc document
+        // (never clobber), then gitignore .vcpmrc append-once (the hygiene
+        // law rides the persistence — a hand-written rc is never silently
+        // gitignored). THE MERGE TARGET IS original_rc, NOT the flat-string
+        // map: the reserved "resolution" section (and any key the map drops)
+        // survives the write — a channel policy must never vanish because the
+        // user ran `vcpm config`. Deterministic: sorted keys, 2-space indent,
+        // trailing newline (nlohmann's object is a sorted map; same bytes as
+        // the old write_rc produced).
+        nlohmann::json obj = original_rc;
         for (const auto& v : values)
-            if (v.source == "prompt") merged[v.key] = v.value;
-        detail::write_rc(rc_path, merged);
+            if (v.source == "prompt") obj[v.key] = v.value;
+        std::ofstream out(rc_path, std::ios::binary | std::ios::trunc);
+        if (out) {
+            out << obj.dump(2) << "\n";
+            out.flush();
+        }
         fs::path p(rc_path);
         ensure_gitignored((p.parent_path() / ".gitignore").string(),
                           p.filename().string());

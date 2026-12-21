@@ -69,7 +69,8 @@ vcpm test         # run the test suite
 - [CLI reference](docs/cli.md) — every command, grouped by what you're
   trying to do.
 - [Dependencies](docs/dependencies.md) — the five sources in depth, the
-  lockfile, the caches, offline builds.
+  channel policy (system-first, the ask, `--use-vcpkg`), the lockfile, the
+  caches, offline builds.
 - [SDKs](docs/sdks.md) — vendor SDKs the package manager will never carry.
 - [System dependencies](docs/system-dependencies.md) — host probing,
   install suggestions, distro mode.

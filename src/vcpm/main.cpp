@@ -66,6 +66,10 @@ int main(int argc, char** argv) {
             g_system_deps = true;
             continue;
         }
+        if (a == "--use-vcpkg") {
+            g_use_vcpkg = true;
+            continue;
+        }
         if (a == "--respect-env") {
             g_respect_env = true;
             continue;
@@ -158,6 +162,16 @@ int main(int argc, char** argv) {
             continue;
         }
         owned.push_back(std::move(a));
+    }
+    // THE CHANNEL PAIRING LAW — --use-vcpkg and --system-deps are opposites
+    // (force the vcpkg channel vs force the host channel). Both at once is a
+    // contradiction; the death names BOTH (a silent pick is a lie).
+    if (g_use_vcpkg && g_system_deps) {
+        std::fputs("vcpm: error: flags '--use-vcpkg' and '--system-deps'"
+                   " are contradictory (force the vcpkg channel vs force the"
+                   " host channel)\n",
+                   stderr);
+        return 1;
     }
     // The pairing law — a vendor dir means NOTHING online (the
     // online channel ignores it, and a silent ignore is a lie). --offline

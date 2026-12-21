@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "vcpm/cli_state.hpp"
 #include "vcpm/cli_util.hpp"
 #include "vcpm/config.hpp"
 #include "vcpm/hostdeps.hpp"
@@ -105,6 +106,29 @@ int cmd_doctor(int argc, char** argv) {
         }
     }
 
+    // THE CHANNEL DECISION (V2.3): the SAME decision the install rides
+    // (channel_policy::decide, driven by the .vcpmrc resolution section), but
+    // doctor NEVER prompts (no accessor, tty=false) — an "ask" dep falls back
+    // per config. The set feeds the generated-manifest writer below (ONE
+    // CHANNEL LAW, never two that drift); the provenance report mirrors it.
+    auto pol_result =
+        vcpm::channel_policy::load((fs::path(root_s) / ".vcpmrc").string());
+    if (!pol_result.ok) {
+        for (const auto& e : pol_result.errors)
+            std::fprintf(stderr, "vcpm: error: %s\n", e.message.c_str());
+        return 1;
+    }
+    std::set<std::string> system_channel;
+    for (const auto& kv : merged.deps) {
+        if (!kv.second.source_kind.empty()) continue; // own channel
+        if (!kv.second.libs.empty() || !kv.second.features.empty()) continue;
+        std::string err;
+        const std::string ch = vcpm::channel_policy::decide(
+            pol_result.r, kv.first, host_pkg_config_resolves(kv.first),
+            g_use_vcpkg, /*stdin_is_tty=*/false, /*ci=*/false, {}, err);
+        if (ch == "system") system_channel.insert(kv.first);
+    }
+
     // THE PROVENANCE REPORT (V2.2-R1): the per-dep channel + version — the
     // DECLARED set (the manifest's own deps; std::map order — deterministic),
     // each dep's channel resolved the SAME WAY the install path resolves it
@@ -113,12 +137,14 @@ int cmd_doctor(int argc, char** argv) {
         std::printf("vcpm: dep provenance:\n");
         for (const auto& kv : vr.manifest.deps)
             std::printf("  %s\n",
-                        dep_provenance(kv.first, kv.second, lock_model)
+                        dep_provenance(kv.first, kv.second, lock_model,
+                                       pol_result.r)
                             .c_str());
     }
 
     fs::create_directories(deps_dir, ec);
-    if (!write_generated_vcpkg_manifest(merged, deps_dir, lock_model.deps)) {
+    if (!write_generated_vcpkg_manifest(merged, deps_dir, lock_model.deps,
+                                        system_channel)) {
         std::fprintf(stderr, "vcpm: error: cannot write %s\n",
                       (deps_dir / "vcpkg.json").string().c_str());
         return 1;

@@ -4,32 +4,44 @@
 
 #include <filesystem>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
+#include "vcpm/channel_policy.hpp"
 #include "vcpm/hostdeps.hpp"
 #include "vcpm/lockfile.hpp"
 #include "vcpm/manifest.hpp"
 
 namespace vcpm::cli {
 
+// THE SYSTEM-FIRST PROBE: does the host's OWN pkg-config resolve this dep?
+// The ONE probe the channel decision rides (install + doctor consult the
+// same binary — PKG_CONFIG env wins, PATH fallback). A missing pkg-config
+// degrades to "not resolvable" (the vcpkg channel), never a fabricated skip.
+bool host_pkg_config_resolves(const std::string& name);
+
 // Author the generated .dependencies/vcpkg.json — the ONE file vcpm writes
 // for vcpkg. Shared by install and doctor so the dry-run oracle sees one
-// channel, never two that can drift.
+// channel, never two that can drift. `system_channel` is the set of deps the
+// CHANNEL DECISION (channel_policy::decide) sent to the pkg-config channel —
+// the writer is TOLD, never re-probes (ONE CHANNEL LAW).
 bool write_generated_vcpkg_manifest(
     const vcpm::manifest::model& m, const std::filesystem::path& deps_dir,
-    const std::map<std::string, std::string>& lock_deps);
+    const std::map<std::string, std::string>& lock_deps,
+    const std::set<std::string>& system_channel);
 
 // THE PROVENANCE REPORT (V2.2-R1): the per-dep channel + version — the
-// elevation-free query lane made visible. ONE CHANNEL LAW: the system
-// branch mirrors the system-first filter EXACTLY (libs-form + features are
-// vcpkg-channel concepts a host .pc cannot express). The version probes the
-// host's own pkg-config (the same binary the filter probes); the vcpkg-
-// channel version rides the lock (the resolution history). Never fetches,
-// never installs — a report, not a resolver.
+// elevation-free query lane made visible. ONE CHANNEL LAW (V2.3): the
+// channel rides the SAME decision the install rides (channel_policy::decide,
+// driven by `pol`); doctor never prompts, so an "ask" dep falls back per
+// config. The version probes the host's own pkg-config; the vcpkg-channel
+// version rides the lock (the resolution history). Never fetches, never
+// installs — a report, not a resolver.
 std::string dep_provenance(const std::string& name,
                            const vcpm::manifest::dep_spec& spec,
-                           const vcpm::lockfile::model& lock);
+                           const vcpm::lockfile::model& lock,
+                           const vcpm::channel_policy::rules& pol);
 
 // Render the preflight verdict. Install wants a terse fail-fast; doctor wants
 // the full picture (verbose adds the satisfied line + the detected manager).

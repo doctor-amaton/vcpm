@@ -97,6 +97,47 @@ A `vcpm-git` registry composes `url + "/" + package` and rides the git channel u
 
 The URL template substitutes `{{os}}`, `{{arch}}`, `{{triple}}`, and `{{version}}`. The digest: `sha256` is either a single string or a map keyed `<os>-<arch>` (falling back to `<triple>`). It is required unless you opt out with `"insecureAllowUnverified": true`, which records nothing in the lock. If a digest contradicts the lock, vcpm fails before any fetch. If an archive fails verification, it is deleted, and the error names both the expected and actual digests. Extraction understands `.tar.gz`, `.tar.xz`, `.tar.zst`, and `.zip`; zip-slip entries (paths that would escape the extraction directory) are rejected before anything is written. A cache hit skips the download but still verifies. `"envOverride": "<VAR>"` bypasses the whole lane when the variable is set, in which case you provide your own copy.
 
+## Channel policy: which channel resolves a dep
+
+A string-spec dep (`"fmt": "^10.0.0"`) can ride two channels: the **vcpkg
+channel** (vcpkg builds it into `.dependencies/`) or the **system channel**
+(the host's pkg-config already provides it). By default vcpm resolves each
+one against the host first — a dep the host can provide rides the system
+channel (vcpm never asks vcpkg for a port the host already has), and the
+rest ride vcpkg. `vcpm doctor` reports the channel and version of every dep
+(the provenance report) without fetching anything.
+
+The policy is yours to set. The reserved `resolution` section in `.vcpmrc`
+(the machine-local answer book — see [Configuration](config.md)) decides
+per-dep and globally which channel wins:
+
+```json
+{
+  "resolution": {
+    "default": "system",
+    "deps": { "zlib": "vcpkg", "fmt": "ask" }
+  }
+}
+```
+
+| Policy   | Meaning                                                                     |
+|----------|-----------------------------------------------------------------------------|
+| `system` | the host's pkg-config resolves it; if the host cannot, vcpm fails naming the dep — the policy is explicit, the reality is not, and a silent fall-through would be a lie |
+| `vcpkg`  | the vcpkg channel; skips the system-first filter even when the host resolves it |
+| `ask`    | prompts on a TTY (system or vcpkg?); on a non-TTY (CI) falls back to the global default, then to system-first — never blocks |
+
+The per-dep entry wins over the global `default`; with neither declared, the
+system-first default applies. The section is validated at load: an unknown
+policy value, a non-object section, or an unknown member each fail naming the
+offender (the closed set is `ask`, `vcpkg`, `system`). The policy governs
+string-spec deps only — path, git, registry, prebuilt, and sdk deps ride
+their own channels regardless.
+
+`--use-vcpkg` overrides all of it: it forces the vcpkg channel for every
+string-spec dep and suppresses every prompt — the CI/docker guarantee that
+nothing silently rides the host. It is mutually exclusive with
+`--system-deps`.
+
 ## The lockfile
 
 `vcpm.lock` records what resolution actually chose:

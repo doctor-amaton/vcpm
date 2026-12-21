@@ -99,6 +99,7 @@ Saves machine-local settings to `.vcpmrc`. Environment variables take precedence
 |------|---------|
 | `--target <triple\|path>` | the platform identity for `when` blocks: a builtin triple (`x86_64-w64-mingw32`, `aarch64-linux-gnu`, `wasm32-emscripten`, `aarch64-apple-darwin`) or a toolchain JSON. Env: `VCPM_TARGET`. Cross builds land under `.build/<triple>/`. |
 | `--system-deps` | resolve string-spec dependencies against the host's pkg-config instead of vcpkg. `systemDependencies` are probed, and missing ones are reported with install suggestions. vcpm never runs the package manager itself. |
+| `--use-vcpkg` | force the vcpkg channel for every string-spec dep: the system-first filter is bypassed (a host-resolvable dep still rides vcpkg) and no prompt fires — the CI/docker escape hatch. Mutually exclusive with `--system-deps`. The per-dep channel policy lives in the `.vcpmrc` `resolution` section (see [Dependencies](dependencies.md)). |
 | `--offline` | git and prebuilt dependencies fail without the network. `--vendor-dir <dir>` uses vendored dependencies in place. |
 | `--respect-env` | `CC`/`CXX`/`AR` override the tool names, and `CXXFLAGS`/`LDFLAGS` are appended after vcpm's own flags. `VCPM_DISTRO_MODE=1` does the same thing through the environment. |
 | `--sanitize <list>` | enable sanitizers. The closed set is `asan`, `ubsan`, `tsan` (comma-separated). |

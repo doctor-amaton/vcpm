@@ -4,12 +4,16 @@
 
 #include <nlohmann/json.hpp>
 
+#include <unistd.h>
+
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <set>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -268,20 +272,6 @@ bool is_vcpkg_package_name(const std::string& s) {
         if (!ok) return false;
     }
     return true;
-}
-
-// THE SYSTEM-FIRST PROBE (V2.2's first piece): does the host's OWN
-// pkg-config resolve this dep? The environment rides as-is — no
-// PKG_CONFIG_PATH injection (the vcpkg lane owns that; the host means the
-// host). A missing pkg-config binary degrades to "not resolvable" — the
-// vcpkg channel, the honest default, never a fabricated skip.
-bool host_pkg_config_resolves(const std::string& name) {
-    const char* pc_env = std::getenv("PKG_CONFIG");
-    const std::string pc =
-        (pc_env && *pc_env != '\0') ? pc_env : "pkg-config";
-    if (!have_command(pc)) return false;
-    std::string captured;
-    return capture_cmd(pc + " --exists '" + name + "'", captured) == 0;
 }
 
 // The system channel's VERSION probe (V2.2-R1): the host's own pkg-config,
@@ -712,6 +702,22 @@ static int stage_project(const vcpm::manifest::model& m,
 }
 } // namespace
 
+// THE SYSTEM-FIRST PROBE (V2.2's first piece; V2.3 exported for the channel
+// decision pass): does the host's OWN pkg-config resolve this dep? The
+// environment rides as-is — no PKG_CONFIG_PATH injection (the vcpkg lane
+// owns that; the host means the host). A missing pkg-config binary degrades
+// to "not resolvable" — the vcpkg channel, the honest default, never a
+// fabricated skip. The ONE probe the channel decision (and the provenance
+// mirror) rides — install and doctor consult the same binary, never two.
+bool host_pkg_config_resolves(const std::string& name) {
+    const char* pc_env = std::getenv("PKG_CONFIG");
+    const std::string pc =
+        (pc_env && *pc_env != '\0') ? pc_env : "pkg-config";
+    if (!have_command(pc)) return false;
+    std::string captured;
+    return capture_cmd(pc + " --exists '" + name + "'", captured) == 0;
+}
+
 // THE .pc -> PACKAGE BRIDGE (V2.2-R2): name the providing package of a
 // dep's .pc through the host PM's file-owner query. The .pc is discovered
 // through the host's own pkg-config (pcfiledir + <name>.pc — the same
@@ -780,7 +786,8 @@ std::string pc_provider_package(const std::string& name) {
 // V2.2-R2 bridge: the providing package, or an honest "(provider unknown)".
 std::string dep_provenance(const std::string& name,
                            const vcpm::manifest::dep_spec& spec,
-                           const vcpm::lockfile::model& lock) {
+                           const vcpm::lockfile::model& lock,
+                           const vcpm::channel_policy::rules& pol) {
     const std::string& kind = spec.source_kind;
     if (kind == "path") return name + ": path";
     if (kind == "git") {
@@ -799,19 +806,29 @@ std::string dep_provenance(const std::string& name,
     }
     if (kind == "sdk") return name + ": sdk";
     if (kind == "registry") return name + ": registry";
-    // The vcpkg-channel world. THE SYSTEM-FIRST MIRROR: the exemptions
-    // match the generated-manifest writer EXACTLY.
-    if (spec.libs.empty() && spec.features.empty() &&
-        host_pkg_config_resolves(name)) {
-        const std::string ver = host_pkg_config_version(name);
-        std::string line =
-            name + ": system" + (ver.empty() ? std::string() : " " + ver);
-        // THE BRIDGE (V2.2-R2): the providing package, or an honest
-        // "(provider unknown)" — never a silent empty, never fabricated.
-        const std::string provider = pc_provider_package(name);
-        line += provider.empty() ? " (provider unknown)"
-                                 : " (provided by " + provider + ")";
-        return line;
+    // The vcpkg-channel world. THE CHANNEL DECISION (V2.3): the channel
+    // rides the SAME decision the install rides (channel_policy::decide),
+    // driven by the resolution policy. doctor never prompts (empty accessor,
+    // tty=false, ci=true), so an "ask" dep falls back per config. The
+    // exemptions match the generated-manifest writer EXACTLY (libs-form +
+    // features are vcpkg-channel concepts a host .pc cannot express).
+    if (spec.libs.empty() && spec.features.empty()) {
+        std::string err;
+        const std::string ch = vcpm::channel_policy::decide(
+            pol, name, host_pkg_config_resolves(name), g_use_vcpkg,
+            /*stdin_is_tty=*/false, /*ci=*/true, {}, err);
+        if (ch == "system") {
+            const std::string ver = host_pkg_config_version(name);
+            std::string line =
+                name + ": system" +
+                (ver.empty() ? std::string() : " " + ver);
+            // THE BRIDGE (V2.2-R2): the providing package, or an honest
+            // "(provider unknown)" — never a silent empty, never fabricated.
+            const std::string provider = pc_provider_package(name);
+            line += provider.empty() ? " (provider unknown)"
+                                     : " (provided by " + provider + ")";
+            return line;
+        }
     }
     auto locked = lock.deps.find(name);
     if (locked != lock.deps.end())
@@ -898,7 +915,8 @@ vcpm::hostdeps::PreflightReport run_preflight_cached(
 // the manifest is intent, the lock is history.
 bool write_generated_vcpkg_manifest(
     const vcpm::manifest::model& m, const fs::path& deps_dir,
-    const std::map<std::string, std::string>& lock_deps) {
+    const std::map<std::string, std::string>& lock_deps,
+    const std::set<std::string>& system_channel) {
     const std::string baseline = probe_registry_baseline();
     const bool db_ok = version_db_probeable(baseline);
     nlohmann::json gen;
@@ -917,16 +935,20 @@ bool write_generated_vcpkg_manifest(
                          kv.first.c_str());
             continue;
         }
-        // THE SYSTEM-FIRST SLICE (V2.2's first piece): a BARE string dep
-        // the host's pkg-config resolves rides the pkg-config channel ONLY
-        // — vcpm never asks vcpkg for a port the host already provides (the
-        // curl case: the port is `curl`, the module is `libcurl`, and the
-        // host has it). Two exemptions, both vcpkg-channel concepts the
-        // host cannot express: libs-form deps (they ARE the vcpkg channel,
-        // resolution.cpp's libs law) and features deps (features say what
-        // VCPKG BUILDS; a host .pc carries no features).
+        // THE CHANNEL SLICE (V2.3): a dep the CHANNEL DECISION sent to the
+        // system channel rides the pkg-config channel ONLY — vcpm never asks
+        // vcpkg for a port the host already provides (the curl case: the port
+        // is `curl`, the module is `libcurl`, and the host has it). The
+        // decision (channel_policy::decide) already weighed --use-vcpkg, the
+        // resolution policy, and the host probe; the writer is TOLD, never
+        // re-probes (ONE CHANNEL LAW, never two that drift). Two exemptions,
+        // both vcpkg-channel concepts a host .pc cannot express: libs-form
+        // deps (they ARE the vcpkg channel, resolution.cpp's libs law) and
+        // features deps (features say what VCPKG BUILDS; a host .pc carries
+        // no features) — the decision pass never admits them to the set, so
+        // the guard stands as defense in depth.
         if (kv.second.libs.empty() && kv.second.features.empty() &&
-            host_pkg_config_resolves(kv.first)) {
+            system_channel.count(kv.first)) {
             // THE PROVENANCE (V2.2-R1): the system channel's version rides
             // the note — the elevation-free query lane made visible. An
             // unprobeable version degrades to the bare channel fact.
@@ -1019,6 +1041,27 @@ bool write_generated_vcpkg_manifest(
                       std::ios::binary | std::ios::trunc);
     out << gen.dump(2) << "\n";
     return static_cast<bool>(out);
+}
+
+// THE CHANNEL PROMPT (V2.3): the question rides stdout (flushed), the answer
+// reads stdin. EOF = decline (the fallback stands — never a block). The answer
+// is trimmed + lowercased (lenient: "S", " v " all ride). This is the real
+// stdin face of channel_policy::decide's injected prompt accessor.
+static std::string channel_stdin_prompt(const std::string& dep) {
+    std::printf("vcpm: dep \"%s\": use system or vcpkg channel? [s/v] ",
+                dep.c_str());
+    std::fflush(stdout);
+    char buf[4096];
+    if (!std::fgets(buf, sizeof buf, stdin)) return ""; // EOF = decline
+    std::string ans = buf;
+    while (!ans.empty() && (ans.back() == '\r' || ans.back() == '\n' ||
+                            ans.back() == ' ' || ans.back() == '\t'))
+        ans.pop_back();
+    const size_t b = ans.find_first_not_of(" \t");
+    if (b != std::string::npos) ans = ans.substr(b);
+    for (auto& c : ans)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return ans;
 }
 
 int cmd_install(int argc, char** argv) {
@@ -1284,6 +1327,38 @@ int cmd_install(int argc, char** argv) {
         return 1;
     }
 
+    // THE CHANNEL DECISION PASS (V2.3): per eligible dep (a bare string spec
+    // — libs-form + features are vcpkg-channel concepts the decision never
+    // touches, and non-vcpkg kinds rode their own channels above), decide
+    // system vs vcpkg via channel_policy::decide. THE ASK FLOWS ride HERE
+    // (TTY prompt / non-TTY fallback — a non-interactive run never hangs).
+    // The decisions feed the generated-manifest writer (the skip set) + the
+    // lock hygiene below (ONE CHANNEL LAW, never two that drift).
+    auto pol_result =
+        vcpm::channel_policy::load((root / ".vcpmrc").string());
+    if (!pol_result.ok) {
+        for (const auto& e : pol_result.errors)
+            std::fprintf(stderr, "vcpm: error: %s\n", e.message.c_str());
+        return 1;
+    }
+    const bool stdin_tty = ::isatty(::fileno(stdin)) != 0;
+    const char* ci_env = std::getenv("CI");
+    const bool ci = ci_env != nullptr && *ci_env != '\0';
+    std::set<std::string> system_channel;
+    for (const auto& kv : merged.deps) {
+        if (!kv.second.source_kind.empty()) continue; // own channel
+        if (!kv.second.libs.empty() || !kv.second.features.empty()) continue;
+        std::string err;
+        const std::string ch = vcpm::channel_policy::decide(
+            pol_result.r, kv.first, host_pkg_config_resolves(kv.first),
+            g_use_vcpkg, stdin_tty, ci, channel_stdin_prompt, err);
+        if (ch.empty()) {
+            std::fprintf(stderr, "vcpm: error: %s\n", err.c_str());
+            return 1;
+        }
+        if (ch == "system") system_channel.insert(kv.first);
+    }
+
     // 1. The generated manifest: the only file vcpm authors for vcpkg.
     fs::create_directories(deps_dir, ec);
     if (ec) {
@@ -1291,7 +1366,8 @@ int cmd_install(int argc, char** argv) {
                      deps_dir.string().c_str(), ec.message().c_str());
         return 1;
     }
-    if (!write_generated_vcpkg_manifest(merged, deps_dir, lock_model.deps)) {
+    if (!write_generated_vcpkg_manifest(merged, deps_dir, lock_model.deps,
+                                        system_channel)) {
         std::fprintf(stderr, "vcpm: error: cannot write %s\n",
                       (deps_dir / "vcpkg.json").string().c_str());
         return 1;
@@ -1395,17 +1471,20 @@ int cmd_install(int argc, char** argv) {
                 vcpm::lockfile::extract_from_status(ss.str());
             for (const auto& kv : merged.deps) {
                 if (!is_vcpkg_package_name(kv.first)) continue;
-                // THE LOCK-HYGIENE LAW (V2.2): a system-first dep rides the
-                // pkg-config channel — it NEVER rides the lock, even when
-                // vcpkg's status file knows it from a past install. The lock
-                // is the RESOLUTION history, and the resolution is the
-                // system channel now: pinning it would claim a vcpkg
-                // provenance that never happened. The exemptions mirror the
-                // generated-manifest writer EXACTLY (libs-form + features
-                // are vcpkg-channel concepts a host .pc cannot express):
+                // THE LOCK-HYGIENE LAW (V2.2, V2.3): a dep the CHANNEL
+                // DECISION sent to the system channel rides the pkg-config
+                // channel — it NEVER rides the lock, even when vcpkg's status
+                // file knows it from a past install. The lock is the
+                // RESOLUTION history, and the resolution is the system channel
+                // now: pinning it would claim a vcpkg provenance that never
+                // happened. THE SET IS THE DECISION PASS'S (ONE CHANNEL LAW):
+                // the lock mirrors the generated-manifest writer EXACTLY —
+                // both read `system_channel`, never re-probe. The exemptions
+                // (libs-form + features) are vcpkg-channel concepts a host
+                // .pc cannot express; the decision pass never admits them:
                 // one channel, two writers, never drift.
                 if (kv.second.libs.empty() && kv.second.features.empty() &&
-                    host_pkg_config_resolves(kv.first))
+                    system_channel.count(kv.first))
                     continue;
                 const auto it = resolved.find(kv.first);
                 if (it != resolved.end()) lock.deps[kv.first] = it->second;

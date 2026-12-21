@@ -62,7 +62,19 @@ to `.gitignore` once (a pre-existing `.gitignore` keeps its contents; the
 validated before saving: a prompt that names a missing directory fails and
 names it, rather than writing an invalid path to disk.
 
+## The reserved `resolution` section
+
+`.vcpmrc` also carries a reserved `resolution` section — the channel policy
+that decides which channel (system or vcpkg) resolves each string-spec
+dependency. It is **not** a config entry: the loader above skips it (the
+flat-string contract is unchanged for every other key), but the persistence
+law preserves it — a prompted `vcpm config` run merges into the original
+document and never clobbers your channel policy. The full story (the
+`ask`/`vcpkg`/`system` domain, the per-dep + global precedence, and the
+`--use-vcpkg` escape hatch) lives in [Dependencies](dependencies.md).
+
 ## Next steps
 
 - [The manifest](the-manifest.md) — the `config` block in context.
 - [SDKs](sdks.md) — the SDK channel this block often feeds.
+- [Dependencies](dependencies.md) — the channel policy this section feeds.
