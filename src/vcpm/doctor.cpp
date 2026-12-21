@@ -105,6 +105,18 @@ int cmd_doctor(int argc, char** argv) {
         }
     }
 
+    // THE PROVENANCE REPORT (V2.2-R1): the per-dep channel + version — the
+    // DECLARED set (the manifest's own deps; std::map order — deterministic),
+    // each dep's channel resolved the SAME WAY the install path resolves it
+    // (one channel, never two). A report, not a resolver: nothing fetched.
+    if (!vr.manifest.deps.empty()) {
+        std::printf("vcpm: dep provenance:\n");
+        for (const auto& kv : vr.manifest.deps)
+            std::printf("  %s\n",
+                        dep_provenance(kv.first, kv.second, lock_model)
+                            .c_str());
+    }
+
     fs::create_directories(deps_dir, ec);
     if (!write_generated_vcpkg_manifest(merged, deps_dir, lock_model.deps)) {
         std::fprintf(stderr, "vcpm: error: cannot write %s\n",

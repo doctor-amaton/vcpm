@@ -284,6 +284,21 @@ bool host_pkg_config_resolves(const std::string& name) {
     return capture_cmd(pc + " --exists '" + name + "'", captured) == 0;
 }
 
+// The system channel's VERSION probe (V2.2-R1): the host's own pkg-config,
+// the SAME binary the system-first filter probes (PKG_CONFIG env wins, PATH
+// fallback). An unprobeable version degrades to "" (the honest absence —
+// the channel fact stands on its own without the version).
+std::string host_pkg_config_version(const std::string& name) {
+    const char* pc_env = std::getenv("PKG_CONFIG");
+    const std::string pc =
+        (pc_env && *pc_env != '\0') ? pc_env : "pkg-config";
+    if (!have_command(pc)) return "";
+    std::string captured;
+    if (capture_cmd(pc + " --modversion '" + name + "'", captured) != 0)
+        return "";
+    return trim(captured);
+}
+
 // --- Install — the vcpkg channel ---------------------------------------
 //
 // Writes the generated .dependencies/vcpkg.json, runs `vcpkg install` with cwd
@@ -696,6 +711,49 @@ static int stage_project(const vcpm::manifest::model& m,
     return 0;
 }
 } // namespace
+
+// THE PROVENANCE REPORT (V2.2-R1): the per-dep channel + version — the
+// elevation-free query lane made visible. ONE CHANNEL LAW: the system
+// branch mirrors the system-first filter EXACTLY (libs-form + features are
+// vcpkg-channel concepts a host .pc cannot express). The versions ride
+// EVIDENCE: the system version from the host's own pkg-config
+// (--modversion), the vcpkg-channel version from the lock (the resolution
+// history). An absent version degrades honestly ("(unpinned)" / a bare
+// channel name) — never a fabricated one.
+std::string dep_provenance(const std::string& name,
+                           const vcpm::manifest::dep_spec& spec,
+                           const vcpm::lockfile::model& lock) {
+    const std::string& kind = spec.source_kind;
+    if (kind == "path") return name + ": path";
+    if (kind == "git") {
+        auto it = lock.git.find(name);
+        if (it != lock.git.end() && !it->second.rev.empty())
+            return name + ": git@" + it->second.rev;
+        return name + ": git";
+    }
+    if (kind == "prebuilt") {
+        auto it = lock.prebuilt.find(name);
+        if (it != lock.prebuilt.end() && !it->second.version.empty())
+            return name + ": prebuilt " + it->second.version;
+        if (!spec.prebuilt_version.empty())
+            return name + ": prebuilt " + spec.prebuilt_version;
+        return name + ": prebuilt";
+    }
+    if (kind == "sdk") return name + ": sdk";
+    if (kind == "registry") return name + ": registry";
+    // The vcpkg-channel world. THE SYSTEM-FIRST MIRROR: the exemptions
+    // match the generated-manifest writer EXACTLY.
+    if (spec.libs.empty() && spec.features.empty() &&
+        host_pkg_config_resolves(name)) {
+        const std::string ver = host_pkg_config_version(name);
+        return name + ": system" + (ver.empty() ? std::string() : " " + ver);
+    }
+    auto locked = lock.deps.find(name);
+    if (locked != lock.deps.end())
+        return name + ": vcpkg " + locked->second;
+    return name + ": vcpkg (unpinned)";
+}
+
 // Render the preflight verdict. Install wants a terse fail-fast; doctor wants the
 // full picture (verbose adds the satisfied line + the detected manager). Returns
 // true when something is missing — the caller turns that into its exit code.
@@ -804,11 +862,17 @@ bool write_generated_vcpkg_manifest(
         // VCPKG BUILDS; a host .pc carries no features).
         if (kv.second.libs.empty() && kv.second.features.empty() &&
             host_pkg_config_resolves(kv.first)) {
+            // THE PROVENANCE (V2.2-R1): the system channel's version rides
+            // the note — the elevation-free query lane made visible. An
+            // unprobeable version degrades to the bare channel fact.
+            const std::string ver = host_pkg_config_version(kv.first);
+            std::string ver_note;
+            if (!ver.empty()) ver_note = " (system " + ver + ")";
             std::fprintf(stderr,
                          "vcpm: note: dep \"%s\" resolves via the host "
-                         "pkg-config; pkg-config channel only (no vcpkg "
+                         "pkg-config%s; pkg-config channel only (no vcpkg "
                          "install)\n",
-                         kv.first.c_str());
+                         kv.first.c_str(), ver_note.c_str());
             continue;
         }
         if (!kv.second.features.empty()) {
