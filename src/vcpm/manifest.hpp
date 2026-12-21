@@ -120,6 +120,14 @@ struct target {
     std::vector<std::string> include_dirs;     // private to this target
     std::vector<std::string> public_include_dirs; // this target + consumers (CMake PUBLIC semantics)
     std::string linkage;                       // lib only: "static" (default) | "shared"
+    // THE SOURCE LANGUAGE OVERRIDE — the CMake `set_source_files_properties
+    // (... LANGUAGE CXX)` equivalent. Empty (default) = extension-based
+    // routing (.c -> the C channel, everything else -> C++). "cxx" forces the
+    // target's .c sources through the C++ channel (tc.cxx), so they compile
+    // with C++ linkage (mangled symbols, exception unwinding) — aseprite
+    // compiles its vendored lua this way. "c" is the explicit default. The
+    // domain is closed but extensible (a future "c++20"-style value widens it).
+    std::string lang;
     // The PCH channel — a project-root-relative header this target's
     // TUs get injected via -include (the emitter stages a copy + compiles
     // the .gch beside it: the probed deterministic discovery flow). Empty =
@@ -481,6 +489,13 @@ inline bool is_linkage_value(std::string_view linkage) {
     return linkage == "static" || linkage == "shared";
 }
 
+// The source-language override domain. Closed today ("c" | "cxx"); the
+// shape is extensible — a future versioned value ("c++20"-style) widens the
+// set without reshaping the field.
+inline bool is_lang_value(std::string_view lang) {
+    return lang == "c" || lang == "cxx";
+}
+
 inline bool is_profile_value(std::string_view profile) {
     return profile == "debug" || profile == "release" ||
            profile == "relwithdebinfo" || profile == "size";
@@ -503,7 +518,7 @@ inline bool is_known_top_level(std::string_view key) {
 inline bool is_known_target_field(std::string_view key) {
     return key == "type" || key == "src" || key == "deps" ||
            key == "includeDirs" || key == "publicIncludeDirs" ||
-           key == "linkage" || key == "pch" || key == "unity" ||
+           key == "linkage" || key == "lang" || key == "pch" || key == "unity" ||
            key == "modules" || key == "asmFlags" || key == "nasmFormat" ||
            key == "optimize" || key == "exports" ||
            key == "cmd" || key == "inputs" ||
@@ -1863,7 +1878,7 @@ inline validation_result validate(std::string_view text, std::string_view origin
                             diagnose(fit.value(),
                                      "unknown field \"" + std::string(fit.key()) +
                                          "\" in target \"" + tname +
-                                         "\" (target fields: type, src, deps, defines, when, includeDirs, publicIncludeDirs, linkage, pch, unity, modules, asmFlags, nasmFormat, optimize, exports, cmd, inputs, outputs, after)");
+                                         "\" (target fields: type, src, deps, defines, when, includeDirs, publicIncludeDirs, linkage, lang, pch, unity, modules, asmFlags, nasmFormat, optimize, exports, cmd, inputs, outputs, after)");
                         }
                     }
                 }
@@ -2111,6 +2126,26 @@ inline validation_result validate(std::string_view text, std::string_view origin
                                          linkage + "\" (allowed: static, shared)");
                         } else {
                             tgt.linkage = linkage;
+                        }
+                    }
+                }
+
+                // lang: the source-language override (the LANGUAGE CXX
+                // equivalent). Built-in types only — a custom target never
+                // compiles, so its lang is config passthrough (the
+                // compile-channel exclusion, the asmFlags precedent).
+                if (builtin_type && tv.contains("lang")) {
+                    if (!tv["lang"].is_string()) {
+                        diagnose(tv["lang"],
+                                 "target field \"lang\" must be a string");
+                    } else {
+                        const std::string lang = tv["lang"].get<std::string>();
+                        if (!detail::is_lang_value(lang)) {
+                            diagnose(tv["lang"],
+                                     "target \"" + tname + "\": invalid lang \"" +
+                                         lang + "\" (allowed: c, cxx)");
+                        } else {
+                            tgt.lang = lang;
                         }
                     }
                 }

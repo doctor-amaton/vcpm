@@ -1315,14 +1315,20 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                 // asmFlags), .asm -> the nasm channel. Everything
                 // else rides the C++ channel (the depfile law intact).
                 const std::string ext = fs::path(source).extension().string();
-                if (ext == ".c") {
-                    // THE C CHANNEL — .c rides rule cc (tc.cc) on the
-                    // pre-pch base: the -I/-D world WITHOUT the pch -include
-                    // (a C++ artifact) and WITHOUT the module machinery
-                    // (modules are C++20's). The extension picks the
-                    // compiler — not a hope. (Unity
-                    // batches still ride cxx — a later failing test
-                    // demands .c-inside-unity, if it ever does.)
+                // THE C CHANNEL — .c rides rule cc (tc.cc) on the pre-pch
+                // base: the -I/-D world WITHOUT the pch -include (a C++
+                // artifact) and WITHOUT the module machinery (modules are
+                // C++20's). The extension picks the compiler — not a hope.
+                // (Unity batches still ride cxx — a later failing test demands
+                // .c-inside-unity, if it ever does.)
+                //
+                // THE lang OVERRIDE — a target's "lang":"cxx" pulls its .c
+                // sources OUT of this channel and down into the C++ channel
+                // (the default branch below): tc.cxx (g++) compiles .c as C++,
+                // yielding mangled linkage + exception unwinding (aseprite's
+                // vendored lua). Absent lang (or "c") keeps the extension's
+                // vote. The override is per-target, declared, never inferred.
+                if (ext == ".c" && tgt.lang != "cxx") {
                     text += "build " + obj + ": cc " + source + oo_str + "\n";
                     if (!cppflags_pre_pch.empty())
                         text += "  cppflags =" + cppflags_pre_pch + "\n";

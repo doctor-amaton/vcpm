@@ -803,6 +803,87 @@ static void test_cli_help_documents_v2_verbs() {
 }
 
 // ---------------------------------------------------------------------------
+// lang: the source-language override — the CMake `set_source_files_properties
+// (... LANGUAGE CXX)` equivalent. Aseprite compiles its vendored lua as C++ so
+// longjmp errors unwind as exceptions; those .c sources must ride the C++
+// channel (tc.cxx), not the C channel. Default (absent) stays extension-based:
+// .c -> cc, everything else -> cxx.
+// ---------------------------------------------------------------------------
+
+static void test_schema_lang_domain() {
+    auto ok_cxx = vcpm::manifest::validate(R"JSON({
+  "name": "f",
+  "targets": { "clib": { "type": "lib", "lang": "cxx", "src": ["x.c"] } }
+})JSON", "vcpm.json");
+    CHECK_MSG(ok_cxx.ok, "lang:\"cxx\" must be accepted");
+
+    auto ok_c = vcpm::manifest::validate(R"JSON({
+  "name": "f",
+  "targets": { "clib": { "type": "lib", "lang": "c", "src": ["x.c"] } }
+})JSON", "vcpm.json");
+    CHECK_MSG(ok_c.ok, "lang:\"c\" must be accepted");
+
+    auto bad = vcpm::manifest::validate(R"JSON({
+  "name": "f",
+  "targets": { "clib": { "type": "lib", "lang": "rust", "src": ["x.c"] } }
+})JSON", "vcpm.json");
+    CHECK_MSG(!bad.ok, "lang:\"rust\" is outside the domain");
+    CHECK_MSG(message_contains(bad.errors, "lang"),
+              "diagnostic must name the lang field");
+
+    auto not_string = vcpm::manifest::validate(R"JSON({
+  "name": "f",
+  "targets": { "clib": { "type": "lib", "lang": 7, "src": ["x.c"] } }
+})JSON", "vcpm.json");
+    CHECK_MSG(!not_string.ok, "lang must be a string");
+}
+
+static void test_emit_c_rides_cc_by_default() {
+    // Baseline regression: no lang -> .c rides the C channel (cc). The
+    // extension picks the compiler, not a hope.
+    std::string root = g_tmp + "/lang-default";
+    std::string manifest = R"JSON({
+  "name": "fixture",
+  "std": "c++20",
+  "targets": {
+    "clib": { "type": "lib", "src": ["src/clib/*.c"] },
+    "demo": { "type": "app", "src": ["app/*.cpp"], "deps": ["clib"] }
+  }
+})JSON";
+    write_file(root + "/src/clib/thing.c", "int thing(int x) { return x; }\n");
+    write_file(root + "/app/main.cpp", "int main() { return 0; }\n");
+    write_file(root + "/vcpm.json", manifest);
+    auto r = emit_fixture(manifest, root, gcc_toolchain());
+    CHECK_MSG(r.ok, "baseline manifest must emit");
+    CHECK_MSG(r.text.find(": cc src/clib/thing.c") != std::string::npos,
+              "without lang, .c sources ride the cc rule");
+}
+
+static void test_emit_lang_cxx_routes_c_to_cxx_channel() {
+    // lang:"cxx" -> the .c source rides the C++ channel (cxx rule), so it is
+    // compiled by tc.cxx (g++) with C++ linkage — mangled symbols, exception
+    // unwinding. This is the LANGUAGE CXX equivalent.
+    std::string root = g_tmp + "/lang-cxx";
+    std::string manifest = R"JSON({
+  "name": "fixture",
+  "std": "c++20",
+  "targets": {
+    "clib": { "type": "lib", "lang": "cxx", "src": ["src/clib/*.c"] },
+    "demo": { "type": "app", "src": ["app/*.cpp"], "deps": ["clib"] }
+  }
+})JSON";
+    write_file(root + "/src/clib/thing.c", "int thing(int x) { return x; }\n");
+    write_file(root + "/app/main.cpp", "int main() { return 0; }\n");
+    write_file(root + "/vcpm.json", manifest);
+    auto r = emit_fixture(manifest, root, gcc_toolchain());
+    CHECK_MSG(r.ok, "lang:cxx manifest must emit");
+    CHECK_MSG(r.text.find(": cxx src/clib/thing.c") != std::string::npos,
+              "lang:cxx must route .c sources through the cxx rule");
+    CHECK_MSG(r.text.find(": cc src/clib/thing.c") == std::string::npos,
+              "lang:cxx must NOT route .c sources through the cc rule");
+}
+
+// ---------------------------------------------------------------------------
 
 int main(int argc, char** argv) {
     if (argc > 1) {
@@ -825,6 +906,7 @@ int main(int argc, char** argv) {
     test_schema_std_domain();
     test_schema_optimize_range();
     test_schema_still_rejects_unknown_fields();
+    test_schema_lang_domain();
 
     // 2. emitter (pure)
     test_emit_deterministic();
@@ -839,6 +921,8 @@ int main(int argc, char** argv) {
     test_emit_zero_match_glob_is_an_error();
     test_emit_lib_with_deps_propagates();
     test_emit_lib_dep_cycle_is_rejected();
+    test_emit_c_rides_cc_by_default();
+    test_emit_lang_cxx_routes_c_to_cxx_channel();
 
     // 3. end-to-end
     test_e2e_build_and_run_static();
