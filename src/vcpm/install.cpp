@@ -415,14 +415,28 @@ static int stage_project(const vcpm::manifest::model& m,
                 [&](const vcpm::manifest::target& t) { return t.name == name; });
             if (tgt == m.targets.end()) continue; // parse-time schema guarantees existence
             const std::string ext =
-                tgt->type == "app" ? ""
-                : (tgt->linkage == "shared" ? ".so" : ".a");
+                tgt->type == "app"
+                    ? ""
+                    : (tgt->linkage == "shared"
+                           ? (tgt->shared_version.empty()
+                                  ? ".so"
+                                  : ".so." + tgt->shared_version)
+                           : ".a");
             const std::string rel =
                 tgt->type == "app"
                     ? "bin/" + name
                     : "lib/lib" + name + ext;
             std::printf("  %s  (%s target)\n", rel.c_str(),
                         tgt->type.c_str());
+            // The symlink chain rides the dry-run too: the plan is the
+            // truth, links included.
+            if (tgt->type == "lib" && tgt->linkage == "shared" &&
+                !tgt->shared_version.empty()) {
+                std::printf("  lib/%s  (symlink)\n",
+                            vcpm::manifest::detail::shared_soname(*tgt)
+                                .c_str());
+                std::printf("  lib/lib%s.so  (symlink)\n", name.c_str());
+            }
             if (tgt->type == "lib") {
                 for (const auto& inc : tgt->public_include_dirs)
                     std::printf("  include/%s/  <- %s  (public headers)\n",
@@ -480,7 +494,11 @@ static int stage_project(const vcpm::manifest::model& m,
         const std::string ext =
             tgt->type == "app"
                 ? ""
-                : (tgt->linkage == "shared" ? ".so" : ".a");
+                : (tgt->linkage == "shared"
+                       ? (tgt->shared_version.empty()
+                              ? ".so"
+                              : ".so." + tgt->shared_version)
+                       : ".a");
         const std::string rel =
             tgt->type == "app" ? "bin/" + name : "lib/lib" + name + ext;
         const fs::path src = fs::path(root_s) / g_build_prefix / "bin" /
@@ -495,6 +513,19 @@ static int stage_project(const vcpm::manifest::model& m,
         }
         planned[rel] = src;
         is_app[rel] = tgt->type == "app";
+        // THE SYMLINK CHAIN — staged as links, byte-for-byte: the same
+        // relative target strings carry over, so the chain resolves
+        // inside lib/ exactly as it does inside bin/.
+        if (tgt->type == "lib" && tgt->linkage == "shared" &&
+            !tgt->shared_version.empty()) {
+            const std::string soname =
+                vcpm::manifest::detail::shared_soname(*tgt);
+            const fs::path bin = fs::path(root_s) / g_build_prefix / "bin";
+            planned["lib/" + soname] = bin / soname;
+            is_app["lib/" + soname] = false;
+            planned["lib/lib" + name + ".so"] = bin / ("lib" + name + ".so");
+            is_app["lib/lib" + name + ".so"] = false;
+        }
     }
     // Lib public headers: each installed lib carries its own consumable
     // include namespace under <prefix>/include/<name>/ (CMake PUBLIC
@@ -542,18 +573,33 @@ static int stage_project(const vcpm::manifest::model& m,
         }
     }
 
-    // Copy every planned file into place; hash the bytes actually staged.
-    nlohmann::json files = nlohmann::json::object();
+    // Copy every planned file into place. Symlinks stage AS LINKS — the
+    // same relative target string carries over verbatim (the
+    // byte-for-byte law); copy_file would flatten it to a regular file.
     for (const auto& [rel, src] : planned) {
         const fs::path dst = staging_root / rel;
         std::error_code ec;
         fs::create_directories(dst.parent_path(), ec);
-        fs::copy_file(src, dst, fs::copy_options::overwrite_existing, ec);
-        if (ec) {
-            std::fprintf(stderr, "vcpm: error: cannot stage %s -> %s: %s\n",
-                         src.string().c_str(), dst.string().c_str(),
-                         ec.message().c_str());
-            return 1;
+        if (fs::is_symlink(src, ec)) {
+            std::error_code rem;
+            fs::remove(dst, rem); // a stale link (or file), if any
+            std::error_code sec;
+            fs::create_symlink(fs::read_symlink(src, ec), dst, sec);
+            if (sec) {
+                std::fprintf(stderr,
+                             "vcpm: error: cannot stage symlink %s -> %s: %s\n",
+                             dst.string().c_str(), src.string().c_str(),
+                             sec.message().c_str());
+                return 1;
+            }
+        } else {
+            fs::copy_file(src, dst, fs::copy_options::overwrite_existing, ec);
+            if (ec) {
+                std::fprintf(stderr, "vcpm: error: cannot stage %s -> %s: %s\n",
+                             src.string().c_str(), dst.string().c_str(),
+                             ec.message().c_str());
+                return 1;
+            }
         }
         if (is_app.count(rel) && is_app.at(rel)) {
             // 0755: the execute bit IS the contract for bin/.
@@ -567,8 +613,15 @@ static int stage_project(const vcpm::manifest::model& m,
                 return 1;
             }
         }
-        // Hash what is actually on disk: the receipt's truth is the product's
-        // truth, not the source's claim about it.
+    }
+    // THEN hash — every file is in place first. A staged symlink resolves
+    // THROUGH its chain, and the sorted plan order lays links before their
+    // targets; hashing mid-copy would hash air. The receipt's truth is the
+    // product's truth, not the source's claim about it (and the hash
+    // follows the link exactly as uninstall's verification will).
+    nlohmann::json files = nlohmann::json::object();
+    for (const auto& [rel, src] : planned) {
+        const fs::path dst = staging_root / rel;
         std::ifstream in(dst, std::ios::binary);
         std::ostringstream bytes;
         bytes << in.rdbuf();

@@ -633,12 +633,31 @@ inline result emit(const manifest::model& m, const toolchain& tc,
             target_outputs[tgt.name] = std::move(outs);
             continue;
         }
-        if (tgt.type == "lib")
-            p.output = build_dir + "/bin/lib" + tgt.name +
-                      (tgt.linkage == "shared" ? ".so" : ".a");
-        else
+        if (tgt.type == "lib") {
+            // THE VERSIONED SHARED LIB — a declared sharedVersion names the
+            // REAL file (lib<name>.so.X.Y.Z); the symlink chain (.so.N +
+            // .so) rides as separate edges below (the distro law: no distro
+            // accepts an unversioned .so). Unversioned: the historic .so
+            // law stands, byte for byte.
+            std::string ext = ".a";
+            if (tgt.linkage == "shared")
+                ext = tgt.shared_version.empty()
+                          ? ".so"
+                          : ".so." + tgt.shared_version;
+            p.output = build_dir + "/bin/lib" + tgt.name + ext;
+        } else
             p.output = build_dir + "/bin/" + tgt.name;
         target_outputs[tgt.name] = {p.output};
+        if (tgt.type == "lib" && tgt.linkage == "shared" &&
+            !tgt.shared_version.empty()) {
+            // The symlink chain is part of the product: `all` (built from
+            // target_outputs) must pull it, or a versioned lib with no
+            // consumer would stage links that were never laid.
+            target_outputs[tgt.name].push_back(
+                build_dir + "/bin/" + vcpm::manifest::detail::shared_soname(tgt));
+            target_outputs[tgt.name].push_back(
+                build_dir + "/bin/lib" + tgt.name + ".so");
+        }
         output_claimants[p.output].push_back(tgt.name);
         if (tgt.type == "test") r.test_outputs.push_back(p.output);
         plans.push_back(std::move(p));
@@ -960,6 +979,22 @@ inline result emit(const manifest::model& m, const toolchain& tc,
             "\n";
     text += link_depfile_var;
     text += "  description = SOLINK $out\n\n";
+
+    // THE SYMLINK RULE — emitted only when a versioned shared lib exists
+    // (no dead rules). The law: RELATIVE targets (the relocatability law —
+    // the whole bin/ tree moves without breaking); the per-edge `linkrel`
+    // variable carries the basename (ninja expands $in as a full path, but
+    // a symlink's target resolves relative to the LINK's directory).
+    bool any_versioned_shared = false;
+    for (const auto& t : m.targets)
+        if (t.type == "lib" && t.linkage == "shared" &&
+            !t.shared_version.empty())
+            any_versioned_shared = true;
+    if (any_versioned_shared) {
+        text += "rule symlink\n";
+        text += "  command = ln -sfn $linkrel $out\n";
+        text += "  description = SYMLINK $out\n\n";
+    }
 
     // Plugin rules — provenance comments name the plugin and the target.
     // Defined BEFORE any edge that uses them: ninja is single-pass, rules must
@@ -1458,6 +1493,19 @@ inline result emit(const manifest::model& m, const toolchain& tc,
             // then external libs, then the target's own systemLibs
             // (outermost).
             std::string solink_ldflags = solink_dep_ldflags;
+            // THE SONAME — the versioned lib's ABI identity, translated
+            // from the declared MEANING (semantics in, flags out). Rides
+            // FIRST: the lib's own identity precedes everything it links.
+            // msvc has no soname concept — the structural branch skips the
+            // flag (no msvc toolchain exists to pin it; the versioned FILE
+            // NAME still rides, platform-neutral).
+            const std::string soname_name =
+                vcpm::manifest::detail::shared_soname(tgt);
+            if (!soname_name.empty() && !msvc)
+                solink_ldflags =
+                    "-Wl,-soname," + soname_name +
+                    (solink_ldflags.empty() ? std::string()
+                                            : " " + solink_ldflags);
             if (!ext_libs.empty())
                 solink_ldflags = solink_ldflags.empty()
                                     ? ext_libs
@@ -1478,6 +1526,23 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                     detail::export_map_flag(tc, triple, export_map);
             if (!solink_ldflags.empty())
                 text += "  ldflags =" + solink_ldflags + "\n";
+            // THE SYMLINK CHAIN — the distro law's second half: .so.N ->
+            // the real file, .so -> .so.N. RELATIVE targets (the basename
+            // rides the per-edge linkrel variable): the whole bin/ tree
+            // relocates without breaking. msvc: no ln, no soname — the
+            // structural branch skips the chain (the versioned file name
+            // still rides).
+            if (!tgt.shared_version.empty() && !msvc) {
+                const std::string so_n = build_dir + "/bin/" + soname_name;
+                const std::string so_dev =
+                    build_dir + "/bin/lib" + tgt.name + ".so";
+                text += "build " + so_n + ": symlink " + p.output + "\n";
+                text += "  linkrel = " +
+                        p.output.substr(p.output.find_last_of('/') + 1) +
+                        "\n";
+                text += "build " + so_dev + ": symlink " + so_n + "\n";
+                text += "  linkrel = " + soname_name + "\n";
+            }
         } else {
             // App/test link edge. Static deps ride $in as real file arguments
             // (order is semantic). Shared deps MUST NOT ride $in: a NEEDED

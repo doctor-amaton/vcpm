@@ -170,6 +170,21 @@ struct target {
     // structurally inert unless linkage is shared (no solink edge exists).
     // app/test/custom die at parse: no dynamic symbol table to steer.
     std::vector<std::string> exports;
+    // THE SHARED-VERSION CHANNEL — the versioned shared lib's version and
+    // ABI soname, declared as MEANING (semantics in, flags out). Empty
+    // shared_version = the historic unversioned .so law (no soname flag,
+    // no symlinks — backcompat pinned in tests/test_soname.cpp).
+    // shared_version "X.Y.Z" (the domain: three dot-separated non-negative
+    // integers, pinned at parse) emits the REAL lib<name>.so.X.Y.Z, sets
+    // the SONAME lib<name>.so.N via -Wl,-soname (N = the soname override,
+    // else the major), and lays the lib<name>.so.N + lib<name>.so symlinks
+    // — the distro law: no distro accepts an unversioned .so. soname: the
+    // ABI number (digits only); requires shared_version (an orphan soname
+    // names nothing — it dies at parse). Structurally inert unless linkage
+    // is shared (the exports precedent); app/test/custom die at parse (the
+    // exports jurisdiction).
+    std::string shared_version;
+    std::string soname;
     // Custom channels (custom-only; enforced at parse time):
     std::string cmd;                           // command template: {{in}}/{{out}}/{{stem}}
     std::vector<std::string> inputs;             // globs or literal paths, project-root relative
@@ -496,6 +511,47 @@ inline bool is_lang_value(std::string_view lang) {
     return lang == "c" || lang == "cxx";
 }
 
+// The shared-version domain: exactly three dot-separated non-negative
+// integer components (X.Y.Z — the VERSION shape; the file name is the
+// version). "1..3" dies (an empty component is not a number); "1.2.3.4"
+// dies (the shape is closed).
+inline bool is_shared_version(std::string_view v) {
+    if (v.empty()) return false;
+    size_t parts = 0, pos = 0;
+    while (true) {
+        const size_t dot = v.find('.', pos);
+        const std::string_view comp =
+            v.substr(pos, dot == std::string_view::npos
+                              ? std::string_view::npos
+                              : dot - pos);
+        if (comp.empty()) return false;
+        for (const char c : comp)
+            if (c < '0' || c > '9') return false;
+        if (++parts > 3) return false; // early out: "1.2.3.4" and beyond
+        if (dot == std::string_view::npos) break;
+        pos = dot + 1;
+    }
+    return parts == 3;
+}
+
+// The soname domain: the ABI number — digits only, non-empty.
+inline bool is_soname_number(std::string_view s) {
+    if (s.empty()) return false;
+    for (const char c : s)
+        if (c < '0' || c > '9') return false;
+    return true;
+}
+
+// The SONAME derivation — the one law the emitter and the stager share:
+// the declared soname override wins; else the major of shared_version.
+// Empty result = unversioned (there is no soname to declare).
+inline std::string shared_soname(const target& t) {
+    if (t.shared_version.empty()) return {};
+    if (!t.soname.empty()) return "lib" + t.name + ".so." + t.soname;
+    const size_t dot = t.shared_version.find('.');
+    return "lib" + t.name + ".so." + t.shared_version.substr(0, dot);
+}
+
 inline bool is_profile_value(std::string_view profile) {
     return profile == "debug" || profile == "release" ||
            profile == "relwithdebinfo" || profile == "size";
@@ -521,6 +577,7 @@ inline bool is_known_target_field(std::string_view key) {
            key == "linkage" || key == "lang" || key == "pch" || key == "unity" ||
            key == "modules" || key == "asmFlags" || key == "nasmFormat" ||
            key == "optimize" || key == "exports" ||
+           key == "sharedVersion" || key == "soname" ||
            key == "cmd" || key == "inputs" ||
            key == "outputs" || key == "after" || key == "defines" ||
            key == "when";
@@ -1878,7 +1935,7 @@ inline validation_result validate(std::string_view text, std::string_view origin
                             diagnose(fit.value(),
                                      "unknown field \"" + std::string(fit.key()) +
                                          "\" in target \"" + tname +
-                                         "\" (target fields: type, src, deps, defines, when, includeDirs, publicIncludeDirs, linkage, lang, pch, unity, modules, asmFlags, nasmFormat, optimize, exports, cmd, inputs, outputs, after)");
+                                         "\" (target fields: type, src, deps, defines, when, includeDirs, publicIncludeDirs, linkage, lang, pch, unity, modules, asmFlags, nasmFormat, optimize, exports, sharedVersion, soname, cmd, inputs, outputs, after)");
                         }
                     }
                 }
@@ -2188,6 +2245,57 @@ inline validation_result validate(std::string_view text, std::string_view origin
                     }
                 }
 
+                // sharedVersion — the versioned shared lib's version
+                // (X.Y.Z; the domain is pinned by is_shared_version).
+                // Built-in types only; the type jurisdiction rides below
+                // (app/test/custom die — the exports precedent).
+                if (builtin_type && tv.contains("sharedVersion")) {
+                    if (!tv["sharedVersion"].is_string()) {
+                        diagnose(tv["sharedVersion"],
+                                 "target field \"sharedVersion\" must be a"
+                                 " string");
+                    } else {
+                        const std::string sv =
+                            tv["sharedVersion"].get<std::string>();
+                        if (!detail::is_shared_version(sv)) {
+                            diagnose(tv["sharedVersion"],
+                                     "target \"" + tname +
+                                         "\": invalid sharedVersion \"" + sv +
+                                         "\" (expected X.Y.Z — three dot-"
+                                         "separated non-negative integers)");
+                        } else {
+                            tgt.shared_version = sv;
+                        }
+                    }
+                }
+
+                // soname — the ABI number override (digits only). Requires
+                // sharedVersion: an orphan soname names nothing, and it
+                // dies HERE, not in the emitter.
+                if (builtin_type && tv.contains("soname")) {
+                    if (!tv["soname"].is_string()) {
+                        diagnose(tv["soname"],
+                                 "target field \"soname\" must be a string");
+                    } else {
+                        const std::string sn = tv["soname"].get<std::string>();
+                        if (!detail::is_soname_number(sn)) {
+                            diagnose(tv["soname"],
+                                     "target \"" + tname +
+                                         "\": invalid soname \"" + sn +
+                                         "\" (expected the ABI number —"
+                                         " digits only)");
+                        } else {
+                            tgt.soname = sn;
+                        }
+                    }
+                }
+                if (builtin_type && !tgt.soname.empty() &&
+                    tgt.shared_version.empty()) {
+                    diagnose(tv, "target \"" + tname +
+                                     "\": soname requires sharedVersion (the"
+                                     " soname numbers the versioned ABI)");
+                }
+
                 // Pch — the PCH channel's header path (a string).
                 // Built-in types only; a plugin target's pch is config
                 // passthrough. The emitter owns the mechanism; the schema
@@ -2265,7 +2373,8 @@ inline validation_result validate(std::string_view text, std::string_view origin
                     for (const char* compile_field :
                          {"src", "deps", "linkage", "pch", "unity", "modules",
                           "asmFlags", "nasmFormat", "includeDirs",
-                          "publicIncludeDirs", "optimize", "exports"}) {
+                          "publicIncludeDirs", "optimize", "exports",
+                          "sharedVersion", "soname"}) {
                         if (tv.contains(compile_field)) {
                             diagnose(tv, "target field \"" +
                                               std::string(compile_field) +
@@ -2311,6 +2420,22 @@ inline validation_result validate(std::string_view text, std::string_view origin
                                          tgt.type +
                                          "\" target (exports steer a shared"
                                          " lib's dynamic symbol table)");
+                    }
+                    // THE SHARED-VERSION JURISDICTION — app/test have no
+                    // SONAME to steer: the members die here (the exports
+                    // jurisdiction law, extended).
+                    for (const char* versioned_field :
+                         {"sharedVersion", "soname"}) {
+                        if ((tgt.type == "app" || tgt.type == "test") &&
+                            tv.contains(versioned_field)) {
+                            diagnose(tv, "target field \"" +
+                                             std::string(versioned_field) +
+                                             "\" has no meaning on a \"" +
+                                             tgt.type +
+                                             "\" target (it steers a"
+                                             " versioned shared lib's"
+                                             " SONAME + symlinks)");
+                        }
                     }
                 }
 

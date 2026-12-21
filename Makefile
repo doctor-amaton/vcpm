@@ -19,7 +19,7 @@ HEADERS := src/vcpm/json.hpp src/vcpm/glob.hpp src/vcpm/lockfile.hpp src/vcpm/co
 
 PREFIX ?= /usr/local
 
-all: $(BUILD)/vcpm $(BUILD)/vcpm-plugin-glsl $(BUILD)/test_manifest $(BUILD)/test_ninja $(BUILD)/test_install $(BUILD)/test_custom $(BUILD)/test_dogfood $(BUILD)/test_sysdeps $(BUILD)/test_globs $(BUILD)/test_plugins $(BUILD)/test_glsl_plugin $(BUILD)/test_plugin_sysdeps $(BUILD)/test_selfhost $(BUILD)/test_dist $(BUILD)/test_lockfile $(BUILD)/test_compdb $(BUILD)/test_prefix_install $(BUILD)/test_uninstall $(BUILD)/test_registries $(BUILD)/test_path_deps $(BUILD)/test_git_deps $(BUILD)/test_cross $(BUILD)/test_library_interop $(BUILD)/test_distro_packaging $(BUILD)/test_modern_cpp $(BUILD)/test_adoption $(BUILD)/test_assembly $(BUILD)/test_export $(BUILD)/test_transitive_graph $(BUILD)/test_when_fold $(BUILD)/test_topological $(BUILD)/test_lockfile_v2 $(BUILD)/test_env $(BUILD)/test_cchannel $(BUILD)/test_optchannel $(BUILD)/test_exports $(BUILD)/test_sbom_and_add $(BUILD)/test_evidence $(BUILD)/test_sbom $(BUILD)/test_config $(BUILD)/test_cli $(BUILD)/test_prebuilt $(BUILD)/test_favorite_color $(BUILD)/test_structure
+all: $(BUILD)/vcpm $(BUILD)/vcpm-plugin-glsl $(BUILD)/test_manifest $(BUILD)/test_ninja $(BUILD)/test_install $(BUILD)/test_custom $(BUILD)/test_dogfood $(BUILD)/test_sysdeps $(BUILD)/test_globs $(BUILD)/test_plugins $(BUILD)/test_glsl_plugin $(BUILD)/test_plugin_sysdeps $(BUILD)/test_selfhost $(BUILD)/test_dist $(BUILD)/test_lockfile $(BUILD)/test_compdb $(BUILD)/test_prefix_install $(BUILD)/test_uninstall $(BUILD)/test_registries $(BUILD)/test_path_deps $(BUILD)/test_git_deps $(BUILD)/test_cross $(BUILD)/test_library_interop $(BUILD)/test_distro_packaging $(BUILD)/test_modern_cpp $(BUILD)/test_adoption $(BUILD)/test_assembly $(BUILD)/test_export $(BUILD)/test_transitive_graph $(BUILD)/test_when_fold $(BUILD)/test_topological $(BUILD)/test_lockfile_v2 $(BUILD)/test_env $(BUILD)/test_cchannel $(BUILD)/test_optchannel $(BUILD)/test_exports $(BUILD)/test_sbom_and_add $(BUILD)/test_evidence $(BUILD)/test_sbom $(BUILD)/test_config $(BUILD)/test_cli $(BUILD)/test_prebuilt $(BUILD)/test_favorite_color $(BUILD)/test_structure $(BUILD)/test_soname
 
 # The CLI is several translation units: main.cpp (the dispatch shell)
 # links with the organs (cli_util, resolution, install, build, export,
@@ -174,10 +174,13 @@ $(BUILD)/test_favorite_color: tests/test_favorite_color.cpp $(HEADERS) | $(BUILD
 $(BUILD)/test_structure: tests/test_structure.cpp $(HEADERS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ tests/test_structure.cpp
 
+$(BUILD)/test_soname: tests/test_soname.cpp $(HEADERS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ tests/test_soname.cpp
+
 $(BUILD):
 	mkdir -p $(BUILD)
 
-check: $(BUILD)/test_manifest $(BUILD)/test_ninja $(BUILD)/test_install $(BUILD)/test_custom $(BUILD)/test_dogfood $(BUILD)/test_sysdeps $(BUILD)/test_globs $(BUILD)/test_plugins $(BUILD)/test_glsl_plugin $(BUILD)/test_plugin_sysdeps $(BUILD)/test_selfhost $(BUILD)/test_dist $(BUILD)/test_lockfile $(BUILD)/test_compdb $(BUILD)/test_prefix_install $(BUILD)/test_uninstall $(BUILD)/test_registries $(BUILD)/test_path_deps $(BUILD)/test_git_deps $(BUILD)/test_cross $(BUILD)/test_library_interop $(BUILD)/test_distro_packaging $(BUILD)/test_modern_cpp $(BUILD)/test_adoption $(BUILD)/test_assembly $(BUILD)/test_export $(BUILD)/test_transitive_graph $(BUILD)/test_when_fold $(BUILD)/test_topological $(BUILD)/test_lockfile_v2 $(BUILD)/test_env $(BUILD)/test_cchannel $(BUILD)/test_optchannel $(BUILD)/test_exports $(BUILD)/test_sbom_and_add $(BUILD)/test_evidence $(BUILD)/test_sbom $(BUILD)/test_config $(BUILD)/test_cli $(BUILD)/test_prebuilt $(BUILD)/test_favorite_color $(BUILD)/test_structure $(BUILD)/vcpm
+check: $(BUILD)/test_manifest $(BUILD)/test_ninja $(BUILD)/test_install $(BUILD)/test_custom $(BUILD)/test_dogfood $(BUILD)/test_sysdeps $(BUILD)/test_globs $(BUILD)/test_plugins $(BUILD)/test_glsl_plugin $(BUILD)/test_plugin_sysdeps $(BUILD)/test_selfhost $(BUILD)/test_dist $(BUILD)/test_lockfile $(BUILD)/test_compdb $(BUILD)/test_prefix_install $(BUILD)/test_uninstall $(BUILD)/test_registries $(BUILD)/test_path_deps $(BUILD)/test_git_deps $(BUILD)/test_cross $(BUILD)/test_library_interop $(BUILD)/test_distro_packaging $(BUILD)/test_modern_cpp $(BUILD)/test_adoption $(BUILD)/test_assembly $(BUILD)/test_export $(BUILD)/test_transitive_graph $(BUILD)/test_when_fold $(BUILD)/test_topological $(BUILD)/test_lockfile_v2 $(BUILD)/test_env $(BUILD)/test_cchannel $(BUILD)/test_optchannel $(BUILD)/test_exports $(BUILD)/test_sbom_and_add $(BUILD)/test_evidence $(BUILD)/test_sbom $(BUILD)/test_config $(BUILD)/test_cli $(BUILD)/test_prebuilt $(BUILD)/test_favorite_color $(BUILD)/test_structure $(BUILD)/test_soname $(BUILD)/vcpm
 	./$(BUILD)/test_manifest ./$(BUILD)/vcpm
 	./$(BUILD)/test_ninja ./$(BUILD)/vcpm
 	./$(BUILD)/test_install ./$(BUILD)/vcpm
@@ -220,6 +223,7 @@ check: $(BUILD)/test_manifest $(BUILD)/test_ninja $(BUILD)/test_install $(BUILD)
 	./$(BUILD)/test_prebuilt ./$(BUILD)/vcpm
 	./$(BUILD)/test_favorite_color ./$(BUILD)/vcpm
 	./$(BUILD)/test_structure ./$(BUILD)/vcpm
+	./$(BUILD)/test_soname ./$(BUILD)/vcpm
 
 # The examples suite: every documented example, built by the real vcpm
 # binary, with its observable result asserted. Skips are honest — a case
