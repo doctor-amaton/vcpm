@@ -98,8 +98,9 @@ Cross builds land under \fI.build/\fRtriple/\fR.
 .B \-\-system-deps
 Distro mode: resolve string-spec dependencies against the host's
 pkg-config instead of vcpkg. systemDependencies are probed and reported
-with install suggestions for the detected package manager (vcpm never
-runs the package manager itself).
+with the exact install command for the detected package manager (vcpm runs
+the elevation-free query side but only SUGGESTS the install side — it never
+runs it).
 .TP
 .B \-\-use\-vcpkg
 Force the vcpkg channel for every string-spec dependency: the system-first

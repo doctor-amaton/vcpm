@@ -858,8 +858,16 @@ bool print_preflight(const vcpm::hostdeps::PreflightReport& report,
                  report.missing.size());
     for (const auto& m : report.missing) {
         std::fprintf(stderr, "vcpm:   - %s", m.capability.c_str());
-        if (!m.suggestion.empty())
-            std::fprintf(stderr, "  (install: %s)", m.suggestion.c_str());
+        // V2.3-R2: THE EXACT COMMAND, SUGGEST-ONLY — pm_install_command builds
+        // the copy-pasteable command for the detected manager (the PM law: the
+        // query side is elevation-free and vcpm runs it; the install side needs
+        // root, so vcpm only prints this). An empty command (unknown manager,
+        // empty package list) prints nothing — the honest absence; the note
+        // below covers the unknown-manager case.
+        const std::string cmd =
+            vcpm::hostdeps::pm_install_command(report.pm, m.suggestion);
+        if (!cmd.empty())
+            std::fprintf(stderr, "  (install: %s)", cmd.c_str());
         std::fputs("\n", stderr);
     }
     if (report.pm == vcpm::hostdeps::PkgManager::Unknown)

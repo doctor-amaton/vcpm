@@ -37,6 +37,7 @@
 
 #include "vcpm/channel_policy.hpp"
 #include "vcpm/config.hpp"
+#include "vcpm/hostdeps.hpp"
 #include "vcpm/manifest.hpp"
 #include "harness.hpp"
 
@@ -791,6 +792,34 @@ static void test_resolution_section_survives_config_persistence() {
 }
 
 // ---------------------------------------------------------------------------
+// 7. the install suggestion (V2.3-R2): the exact command, suggest-only
+// ---------------------------------------------------------------------------
+//
+// THE PM LAW, suggest-only: the QUERY side is elevation-free and vcpm runs it
+// freely (the probes already do); the INSTALL side needs root, so vcpm NEVER
+// runs it — it prints the exact, copy-pasteable command and leaves execution
+// to the user. pm_install_command builds that command per manager; an Unknown
+// manager degrades to "" (the honest absence, never a fabricated command).
+
+static void test_pm_install_command_exact() {
+    using vcpm::hostdeps::PkgManager;
+    CHECK_EQ(vcpm::hostdeps::pm_install_command(
+                 PkgManager::Pacman, "autoconf automake libtool"),
+             std::string("sudo pacman -S autoconf automake libtool"));
+    CHECK_EQ(vcpm::hostdeps::pm_install_command(
+                 PkgManager::Apt, "libx11-dev libgl1-mesa-dev"),
+             std::string("sudo apt install libx11-dev libgl1-mesa-dev"));
+    CHECK_EQ(vcpm::hostdeps::pm_install_command(
+                 PkgManager::Dnf, "mesa-libGL-devel"),
+             std::string("sudo dnf install mesa-libGL-devel"));
+    CHECK_EQ(vcpm::hostdeps::pm_install_command(
+                 PkgManager::Brew, "pkg-config sdl2"),
+             std::string("brew install pkg-config sdl2"));
+    CHECK_EQ(vcpm::hostdeps::pm_install_command(PkgManager::Unknown, "foo"),
+             std::string(""));
+}
+
+// ---------------------------------------------------------------------------
 // main
 // ---------------------------------------------------------------------------
 
@@ -847,6 +876,9 @@ int main(int argc, char** argv) {
     // 6. config loader tolerance
     test_resolution_section_is_not_a_config_entry();
     test_resolution_section_survives_config_persistence();
+
+    // 7. the install suggestion (V2.3-R2): the exact command, suggest-only
+    test_pm_install_command_exact();
 
     std::error_code ec;
     fs::remove_all(g_tmp, ec);

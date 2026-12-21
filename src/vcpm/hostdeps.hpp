@@ -467,6 +467,33 @@ inline std::string pm_file_owner_command(PkgManager pm,
     return "";
 }
 
+// The install command one-liner for a package list, per manager (V2.3-R2):
+// the exact, copy-pasteable command the user runs to install them. THE PM LAW,
+// suggest-only — the QUERY side is elevation-free and vcpm runs it freely (the
+// probes already do); the INSTALL side needs root, so vcpm NEVER runs it, it
+// only prints this and leaves execution to the user. System managers carry
+// sudo; user-level ones (brew) do not. An empty package list or an Unknown
+// manager degrades to "" — the honest absence, never a fabricated command.
+inline std::string pm_install_command(PkgManager pm,
+                                      const std::string& packages) {
+    if (packages.empty()) return "";
+    switch (pm) {
+    case PkgManager::Apt:
+        return "sudo apt install " + packages;
+    case PkgManager::Dnf:
+        return "sudo dnf install " + packages;
+    case PkgManager::Pacman:
+        return "sudo pacman -S " + packages;
+    case PkgManager::Brew:
+        return "brew install " + packages;
+    case PkgManager::Winget:
+        return "winget install " + packages;
+    case PkgManager::Unknown:
+        break;
+    }
+    return "";
+}
+
 // Probe one object-form entry through the real host: the detected manager's
 // installed-query, observed through whatever PATH the process sees. Unknown PM
 // never probes — nothing is fabricated.

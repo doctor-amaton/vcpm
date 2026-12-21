@@ -43,18 +43,20 @@ capability is missing.
 
 ## The report
 
-When something is missing, vcpm prints the install suggestion for your
+When something is missing, vcpm prints the exact install command for your
 detected manager:
 
 ```
 vcpm: error: 1 host prerequisite(s) missing:
-vcpm:   - autotools  (install: autoconf automake libtool autoconf-archive)
+vcpm:   - autotools  (install: sudo pacman -S autoconf automake libtool autoconf-archive)
 ```
 
-The suggestion is the package list for your detected manager; you run it
-with that manager's install command (e.g. `sudo pacman -S` followed by the
-listed packages). `vcpm doctor` reports the same result on demand, and
-exits nonzero when a prerequisite is missing, so CI can gate on it.
+The suggestion is the exact, copy-pasteable command for your detected
+manager — you run it yourself. vcpm never runs the install side itself (the
+PM law: querying is elevation-free and vcpm runs it freely; installing needs
+root, so vcpm only suggests, never executes). `vcpm doctor` reports the same
+result on demand, and exits nonzero when a prerequisite is missing, so CI can
+gate on it.
 
 `vcpm install` runs this check as a preflight before vcpkg builds
 anything, so a missing prerequisite is caught in seconds rather than after
