@@ -49,7 +49,7 @@ using vcpm::cli::cmd_validate;
 
 // The version stamp — the single source of truth every build path compiles
 // from. Semver, because `--version` is the first command a user runs.
-static constexpr const char* k_version = "0.15.68";
+static constexpr const char* k_version = "0.15.69";
 
 } // namespace
 

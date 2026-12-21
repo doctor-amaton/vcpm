@@ -4,7 +4,25 @@ All notable changes to vcpm, documented for users. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
-## 0.15.68 — current
+## 0.15.69 — current
+
+### Added
+
+- **The channel policy (V2.3-R1)**: which channel resolves each string-spec
+  dependency — the vcpkg channel, or the host's system channel. The reserved
+  `resolution` section in `.vcpmrc` holds the per-dep and global policy
+  (closed domain: `ask`, `vcpkg`, `system`); the per-dep entry wins over the
+  global default, and with neither declared the system-first default applies.
+  The `ask` policy prompts on a TTY (system or vcpkg?) and falls back per
+  config on a non-TTY — it never blocks in CI. `--use-vcpkg` forces the vcpkg
+  channel for every string-spec dep, bypassing the system-first filter with
+  zero prompts: the CI/docker escape hatch, mutually exclusive with
+  `--system-deps`. Install, the doctor provenance report, and the lock
+  hygiene all consult the one decision. The config loader skips the reserved
+  `resolution` key yet preserves it on persistence — a prompted `vcpm config`
+  run never clobbers your channel policy.
+
+## 0.15.68
 
 ### Added
 
