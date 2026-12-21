@@ -4,7 +4,20 @@ All notable changes to vcpm, documented for users. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
-## 0.15.69 — current
+## 0.15.70 — current
+
+### Changed
+
+- **The exact PM install suggestion (V2.3-R2)**: when a system prerequisite
+  is missing, vcpm now prints the EXACT, copy-pasteable install command for
+  the detected package manager — `sudo pacman -S …`, `sudo apt install …`,
+  `sudo dnf install …`, `brew install …`, `winget install …` — instead of a
+  bare package list. Suggest-only, per the PM law: the query side is
+  elevation-free and vcpm runs it freely; the install side needs root, so
+  vcpm only suggests, never executes. An unrecognized manager degrades to an
+  honest empty string — never a fabricated command.
+
+## 0.15.69
 
 ### Added
 
