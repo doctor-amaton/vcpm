@@ -553,6 +553,56 @@ static void test_e2e_uninstall_removes_symlinks() {
 }
 
 // ---------------------------------------------------------------------------
+// 4. THE SONAME ABI CHECK (V2.2): after a build, a STALE ABI link — a
+// consumer whose NEEDED SONAME disagrees with the library's CURRENT SONAME —
+// warns by name. A consistent build is silent. The check rides the build
+// (it is a diagnosis on top of the product, never fatal) and skips itself
+// when no versioned lib exists (the common case stays fast).
+// ---------------------------------------------------------------------------
+
+static void test_abi_check_silent_on_consistent_build() {
+    std::string root = g_tmp + "/abi-ok";
+    make_fixture(root, k_manifest_versioned);
+    auto r = run("cd " + root + " && " + g_vcpm + " build");
+    CHECK_MSG(r.code == 0, "build must succeed: " + r.out);
+    CHECK_MSG(r.out.find("ABI mismatch") == std::string::npos,
+              "a consistent build must be ABI-silent: " + r.out);
+}
+
+static void test_abi_check_catches_stale_link() {
+    std::string root = g_tmp + "/abi-stale";
+    make_fixture(root, k_manifest_versioned);
+    auto r = run("cd " + root + " && " + g_vcpm + " build");
+    CHECK_MSG(r.code == 0, "first build must succeed: " + r.out);
+    // Overwrite the real file with a v2 library (SONAME libmathlib.so.2).
+    auto swap = run("cd " + root +
+                    " && g++ -shared -fPIC -Wl,-soname,libmathlib.so.2"
+                    " -o .build/bin/libmathlib.so.1.2.3 src/mathlib/add.cpp");
+    CHECK_MSG(swap.code == 0, "the v2 library must compile: " + swap.out);
+    // THE MTIME LAW (learned the honest way): the link rule births a
+    // -Wl,-t depfile that lists the .so as a REGULAR dep of the consumer,
+    // so a .so newer than the consumer binary would relink it — restoring
+    // consistency and hiding the stale link. Backdate the real file to
+    // add.o's mtime: it then sits BETWEEN add.o and the consumer binary,
+    // every edge stays clean, ninja is a no-op, and the consumer keeps its
+    // stale NEEDED (libmathlib.so.1) while the library carries .so.2. A
+    // real stale-ABI tree the check must find.
+    auto backdate = run("cd " + root +
+                        " && touch -r .build/obj/mathlib/src/mathlib/add.o"
+                        " .build/bin/libmathlib.so.1.2.3");
+    CHECK_MSG(backdate.code == 0, "the backdate must succeed: " + backdate.out);
+    // Re-run the build: ninja has no work, but the ABI check scans the tree
+    // and finds the stale link.
+    auto r2 = run("cd " + root + " && " + g_vcpm + " build");
+    CHECK_MSG(r2.code == 0, "the second build must succeed: " + r2.out);
+    CHECK_MSG(r2.out.find("ABI mismatch") != std::string::npos,
+              "the ABI check must warn on the stale link: " + r2.out);
+    CHECK_MSG(r2.out.find("libmathlib.so.1") != std::string::npos &&
+                  r2.out.find("libmathlib.so.2") != std::string::npos,
+              "the warning must name BOTH ABI versions: " + r2.out);
+}
+
+// ---------------------------------------------------------------------------
 
 int main(int argc, char** argv) {
     if (argc > 1) {
@@ -582,6 +632,10 @@ int main(int argc, char** argv) {
     test_e2e_versioned_build_and_run();
     test_e2e_staging_carries_symlinks();
     test_e2e_uninstall_removes_symlinks();
+
+    // 4. the SONAME ABI check
+    test_abi_check_silent_on_consistent_build();
+    test_abi_check_catches_stale_link();
 
     return harness::summary("test_soname");
 }

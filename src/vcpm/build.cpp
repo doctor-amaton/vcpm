@@ -795,4 +795,92 @@ int run_lint_pass(const project_generation& g) {
     return 0;
 }
 
+// THE SONAME ABI CHECK (V2.2) — compare the ABI the project's binaries
+// ACTUALLY link (their NEEDED entries) against the SONAME the versioned
+// libs ACTUALLY carry (their embedded soname). Both sides are read from
+// the binaries with readelf -d — EVIDENCE OVER DECLARATION (the soname
+// override rides the evidence automatically, never a re-derivation). A
+// stale ABI link — a consumer whose NEEDED soname disagrees with the
+// library's current one (NEEDED libfoo.so.1, but the lib now carries
+// libfoo.so.2) — warns BY NAME. The check is a diagnosis on top of the
+// product: warnings only, never fatal. Probe-gated (no readelf — a
+// non-ELF host — skips honestly); no versioned lib means no scan (the
+// common case stays fast and silent).
+namespace {
+
+// readelf -d's dynamic entries for one tag: every bracketed name on the
+// (NEEDED) lines / the one (SONAME) name. Total: the empty set on no
+// answer (readelf fails, file missing, entry absent) — never a fabrication.
+std::vector<std::string> readelf_dynamic_entries(const std::string& file,
+                                                 const std::string& tag) {
+    std::vector<std::string> entries;
+    std::string text;
+    if (capture_cmd("readelf -d '" + file + "' 2>/dev/null", text) != 0)
+        return entries;
+    const std::string marker = "(" + tag + ")";
+    size_t pos = 0;
+    while ((pos = text.find(marker, pos)) != std::string::npos) {
+        pos += marker.size();
+        const size_t open = text.find('[', pos);
+        if (open == std::string::npos) break;
+        const size_t close = text.find(']', open);
+        if (close == std::string::npos) break;
+        entries.push_back(text.substr(open + 1, close - open - 1));
+    }
+    return entries;
+}
+
+} // namespace
+
+void check_abi_consistency(const project_generation& g) {
+    if (!have_command("readelf")) return; // probe gate: the non-ELF host
+    const auto& m = g.manifest;
+
+    // The versioned libraries: the family prefix (lib<name>.so) + the
+    // SONAME they ACTUALLY carry (read from the real .so). An unreadable
+    // or missing .so skips the lib honestly — never a false warning.
+    struct VersionedLib {
+        std::string family; // "lib<name>.so"
+        std::string name;   // the target name (the warning names it)
+        std::string soname; // the embedded SONAME, e.g. "libmathlib.so.2"
+    };
+    std::vector<VersionedLib> libs;
+    for (const auto& tgt : m.targets) {
+        if (tgt.type != "lib" || tgt.linkage != "shared" ||
+            tgt.shared_version.empty())
+            continue;
+        const std::string real = g_build_prefix + "/bin/lib" + tgt.name +
+                                 ".so." + tgt.shared_version;
+        const auto sons = readelf_dynamic_entries(real, "SONAME");
+        if (sons.empty()) continue;
+        libs.push_back(
+            VersionedLib{"lib" + tgt.name + ".so", tgt.name, sons.front()});
+    }
+    if (libs.empty()) return; // no versioned lib: the common case stays fast
+
+    // The consumers: every app/test binary. Each NEEDED entry is compared
+    // against every versioned family; a disagreement warns by name, naming
+    // BOTH sonames (the stale one the consumer carries, the current one
+    // the library provides).
+    for (const auto& tgt : m.targets) {
+        if (tgt.type != "app" && tgt.type != "test") continue;
+        const std::string bin = g_build_prefix + "/bin/" + tgt.name;
+        for (const auto& n : readelf_dynamic_entries(bin, "NEEDED")) {
+            for (const auto& lib : libs) {
+                const bool in_family =
+                    n == lib.family ||
+                    (n.size() > lib.family.size() &&
+                     n.compare(0, lib.family.size(), lib.family) == 0 &&
+                     n[lib.family.size()] == '.');
+                if (in_family && n != lib.soname)
+                    std::fprintf(stderr,
+                                 "vcpm: warning: ABI mismatch: %s links %s "
+                                 "but %s provides %s\n",
+                                 tgt.name.c_str(), n.c_str(),
+                                 lib.name.c_str(), lib.soname.c_str());
+            }
+        }
+    }
+}
+
 } // namespace vcpm::cli

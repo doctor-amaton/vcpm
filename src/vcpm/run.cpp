@@ -108,6 +108,11 @@ int execute(int argc, char** argv, const char* script_name, bool truncate_logs,
     const int rc = run_ninja(g.root_s);
     if (rc != 0) return rc;
 
+    // The SONAME ABI check rides AFTER the build (the build is the product;
+    // the check is the diagnosis on top). Warnings are reported, never
+    // fatal; no readelf (a non-ELF host) skips it honestly (the probe gate).
+    check_abi_consistency(g);
+
     // The lint pass rides AFTER the build (the build is the product;
     // lint is the analysis on top). Warnings are reported, not fatal; an
     // absent clang-tidy dies honestly (the probe gate).

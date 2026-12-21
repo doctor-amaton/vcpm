@@ -35,4 +35,10 @@ int run_ninja(const std::string& root);
 // (the probe law); warnings are reported, never fatal.
 int run_lint_pass(const project_generation& g);
 
+// The SONAME ABI check (V2.2): after a successful build, compare each
+// consumer's NEEDED entries against the SONAME the versioned libs actually
+// carry (readelf — evidence over declaration); a stale ABI link warns by
+// name. Warnings only, never fatal; probe-gated (no readelf skips).
+void check_abi_consistency(const project_generation& g);
+
 }  // namespace vcpm::cli
