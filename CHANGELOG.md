@@ -4,7 +4,21 @@ All notable changes to vcpm, documented for users. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
-## 0.15.63 — current
+## 0.15.64 — current
+
+### Added
+
+- **Versioned shared libraries (`sharedVersion`, `soname`)**: a lib target
+  may declare `"sharedVersion": "X.Y.Z"` (three dot-separated integers) and
+  an optional `"soname"` ABI-number override. The emitter then produces the
+  real `lib<name>.so.X.Y.Z`, sets the SONAME `lib<name>.so.N` via
+  `-Wl,-soname` (N = the override, else the major), and lays the
+  `lib<name>.so.N` + `lib<name>.so` symlinks with relative (relocatable)
+  targets. Prefix staging carries the symlinks byte-for-byte and the
+  receipt verifies them on uninstall. An undeclared `sharedVersion` leaves
+  the historic `.so` law untouched. New suite: `tests/test_soname.cpp`.
+
+## 0.15.63
 
 ### Added
 
