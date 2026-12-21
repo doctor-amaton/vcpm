@@ -30,6 +30,26 @@ Package bundles the staged tree into a distributable archive. The receipt is the
 
 The tar.zst format is byte-identical across runs: sorted members, fixed mtime, fixed ownership, deterministic compression. The same tree packages to the same bytes every time.
 
+## Shipping a Linux app: `vcpm package --format appimage`
+
+```sh
+vcpm package --format appimage --prefix /opt/hello
+```
+
+The appimage format stages a self-contained `AppDir` instead of an archive:
+
+```
+hello.AppDir/
+├── AppRun              ← launcher (sets LD_LIBRARY_PATH, execs the app)
+├── hello.desktop       ← desktop entry
+├── .DirIcon            ← icon (when the project ships one)
+└── usr/
+    ├── bin/hello       ← your app
+    └── lib/            ← your project's shared libs, bundled
+```
+
+Your app's shared libraries are bundled into `usr/lib`, so the AppDir runs from any directory without the source tree — no system-dependency roulette. If `appimagetool` is installed, vcpm finalizes a `hello.AppImage`; otherwise it keeps the plain AppDir and prints how to run it. Install `appimagetool` when you want the single-file `.AppImage`.
+
 ## Removing: `vcpm uninstall`
 
 ```sh

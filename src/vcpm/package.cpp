@@ -73,10 +73,10 @@ int cmd_package(int argc, char** argv) {
     }
     // THE CLOSED SET: an unknown format dies HERE, naming the members —
     // never a mystery archive at the end.
-    if (format != "tar.zst" && format != "zip") {
+    if (format != "tar.zst" && format != "zip" && format != "appimage") {
         std::fprintf(stderr,
                      "vcpm: error: unknown package format \"%s\" (the closed"
-                     " set: tar.zst, zip)\n",
+                     " set: tar.zst, zip, appimage)\n",
                      format.c_str());
         return 1;
     }
@@ -178,6 +178,137 @@ int cmd_package(int argc, char** argv) {
     files.push_back(
         "share/" + name + "/.vcpm-receipt.json");
     std::sort(files.begin(), files.end());
+
+    // THE APPIMAGE SHAPE (V2.4): stage an AppDir — usr/bin/<app>, usr/lib/
+    // (the project's shared libs, bundled self-contained), <name>.desktop,
+    // AppRun, .DirIcon (when the project ships one) — then finalize with
+    // appimagetool WHEN PRESENT; degrade to a plain AppDir with instructions
+    // when absent (the probe law — appimagetool decides). THE SELF-CONTAINED
+    // LAW: the AppDir's app runs from any cwd, without the source tree.
+    if (format == "appimage") {
+        const std::string appdir_name = name + ".AppDir";
+        const fs::path appdir = appdir_name;
+        std::error_code aec;
+        fs::remove_all(appdir, aec); // the fresh-root law (a stale AppDir is
+                                     // an idempotence lie)
+        fs::create_directories(appdir / "usr" / "bin", aec);
+        fs::create_directories(appdir / "usr" / "lib", aec);
+        if (aec) {
+            std::fprintf(stderr,
+                         "vcpm: error: cannot stage the AppDir: %s\n",
+                         aec.message().c_str());
+            return 1;
+        }
+
+        std::string app_bin; // the first app binary's basename (Exec/AppRun)
+        for (const auto& rel : files) {
+            const fs::path src = fs::path(prefix) / rel;
+            if (rel.rfind("bin/", 0) == 0) {
+                // The app binary -> usr/bin/<basename>, executable.
+                const std::string base = fs::path(rel).filename().string();
+                std::error_code cec;
+                fs::copy_file(src, appdir / "usr" / "bin" / base,
+                              fs::copy_options::overwrite_existing, cec);
+                if (cec) {
+                    std::fprintf(stderr,
+                                 "vcpm: error: cannot stage %s: %s\n",
+                                 rel.c_str(), cec.message().c_str());
+                    return 1;
+                }
+                fs::permissions(appdir / "usr" / "bin" / base,
+                                fs::perms::owner_exec | fs::perms::group_exec |
+                                    fs::perms::others_exec,
+                                fs::perm_options::add, cec);
+                if (app_bin.empty()) app_bin = base;
+            } else if (rel.rfind("lib/", 0) == 0 &&
+                       rel.find(".so") != std::string::npos) {
+                // The project's shared lib -> usr/lib/<basename>. copy_file
+                // FOLLOWS the staged symlink chain, so usr/lib carries the
+                // REAL bytes under the soname the app NEEDs.
+                const std::string base = fs::path(rel).filename().string();
+                std::error_code cec;
+                fs::copy_file(src, appdir / "usr" / "lib" / base,
+                              fs::copy_options::overwrite_existing, cec);
+                if (cec) {
+                    std::fprintf(stderr,
+                                 "vcpm: error: cannot bundle %s: %s\n",
+                                 rel.c_str(), cec.message().c_str());
+                    return 1;
+                }
+            } else if (rel.rfind("share/", 0) == 0 &&
+                       rel.size() > 4 &&
+                       (rel.compare(rel.size() - 4, 4, ".png") == 0 ||
+                        rel.compare(rel.size() - 4, 4, ".svg") == 0) &&
+                       !fs::exists(appdir / ".DirIcon", aec)) {
+                // The shipped icon becomes .DirIcon (the first one wins —
+                // the receipt is sorted, so the choice is deterministic).
+                fs::copy_file(src, appdir / ".DirIcon",
+                              fs::copy_options::overwrite_existing, aec);
+            }
+        }
+
+        if (app_bin.empty()) {
+            std::fprintf(stderr,
+                         "vcpm: error: the install tree stages no app binary"
+                         " — nothing to run in the AppDir\n");
+            return 1;
+        }
+
+        // The desktop entry (the freedesktop spec's required members).
+        {
+            std::ofstream d(appdir / (name + ".desktop"), std::ios::binary);
+            d << "[Desktop Entry]\n"
+              << "Type=Application\n"
+              << "Name=" << name << "\n"
+              << "Exec=" << app_bin << "\n"
+              << "Icon=" << name << "\n";
+        }
+
+        // AppRun: the launcher — LD_LIBRARY_PATH -> usr/lib (the bundled
+        // libs), then exec the app. readlink -f finds the AppDir from any
+        // cwd (the self-contained law).
+        {
+            std::ofstream r(appdir / "AppRun", std::ios::binary);
+            r << "#!/bin/sh\n"
+              << "HERE=\"$(dirname \"$(readlink -f \"$0\")\")\"\n"
+              << "export LD_LIBRARY_PATH=\"$HERE/usr/lib:$LD_LIBRARY_PATH\"\n"
+              << "exec \"$HERE/usr/bin/" << app_bin << "\" \"$@\"\n";
+            fs::permissions(appdir / "AppRun",
+                            fs::perms::owner_exec | fs::perms::group_exec |
+                                fs::perms::others_exec,
+                            fs::perm_options::add, aec);
+        }
+
+        // Finalize: appimagetool WHEN PRESENT; degrade to a plain AppDir
+        // with instructions when absent (the probe law).
+        const std::string image =
+            name + (vr.manifest.version.empty() ? std::string()
+                                                : "-" + vr.manifest.version) +
+            ".AppImage";
+        if (have_command("appimagetool")) {
+            std::string out;
+            const int rc = capture_cmd("appimagetool '" + appdir.string() +
+                                           "' '" + image + "'",
+                                       out);
+            if (rc == 0) {
+                std::printf("vcpm: packaged the AppImage %s\n",
+                            image.c_str());
+                return 0;
+            }
+            std::fprintf(stderr,
+                         "vcpm: warning: appimagetool failed (rc=%d); the"
+                         " plain AppDir is at %s\n%s\n",
+                         rc, appdir.string().c_str(), out.c_str());
+            return 1;
+        }
+        std::printf("vcpm: appimagetool not found — the plain AppDir is at"
+                    " %s\n",
+                    appdir.string().c_str());
+        std::printf("vcpm:   run it:  ./%s/AppRun\n", appdir_name.c_str());
+        std::printf("vcpm:   package: install appimagetool to produce %s\n",
+                    image.c_str());
+        return 0;
+    }
 
     // The archive name: <name>[-<version>].<ext> (the version when declared
     // — the manifest's own words).

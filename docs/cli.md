@@ -62,6 +62,7 @@ vcpm remove <name>            # remove a dependency from the manifest
 ```sh
 vcpm install --prefix /usr/local   # stage binaries, libs, headers
 vcpm package --format tar.zst      # release archive
+vcpm package --format appimage     # self-contained AppDir / AppImage
 vcpm uninstall --prefix /usr/local # remove staged files
 vcpm sbom                          # generate a bill of materials
 ```
@@ -69,6 +70,8 @@ vcpm sbom                          # generate a bill of materials
 `install --prefix` copies built artifacts into `<prefix>`: apps into `bin/`, libraries into `lib/`, headers into `include/`. Every file it places is recorded with a SHA-256 receipt, so `vcpm uninstall` removes exactly those files. Every library also gets a pkg-config file.
 
 `vcpm package` produces a release archive as `tar.zst` (byte-identical across runs) or `zip`. It checks the receipt before bundling.
+
+`vcpm package --format appimage` stages a self-contained `AppDir`: your app in `usr/bin`, your project's shared libraries bundled in `usr/lib`, an `AppRun` launcher, and a desktop entry. The app runs from the AppDir without the source tree. If `appimagetool` is installed, vcpm finalizes a `.AppImage`; otherwise it keeps the plain AppDir and tells you how to run it.
 
 `vcpm uninstall` removes only the files the receipt accounts for. If a file has changed since install, it's left alone.
 

@@ -71,10 +71,14 @@ template bundle. \fIide\fR: vs2022 | xcode. Templates resolve via
 \fI~/.local/share/vcpm/templates/\fR.
 .SS Shipping
 .TP
-.B vcpm package [\fB\-\-format tar.zst | zip\fR] [\fB\-\-prefix\fR \fIdir\fR]
+.B vcpm package [\fB\-\-format tar.zst | zip | appimage\fR] [\fB\-\-prefix\fR \fIdir\fR]
 Bundle a staged install tree into a release archive; every file verified
 against the receipt first. The tar.zst channel is byte-identical across
-runs.
+runs. \fB\-\-format appimage\fR stages a self-contained AppDir
+(\fIusr/bin\fR, \fIusr/lib\fR with the project's shared libs bundled,
+\fBAppRun\fR, a desktop entry, \fB.DirIcon\fR when the project ships one)
+and finalizes a \fB.AppImage\fR with \fBappimagetool\fR when present;
+without it, the plain AppDir is kept with instructions.
 .TP
 .B vcpm sbom [\fB\-\-format cyclonedx | spdx\fR] [\fB\-\-out\fR \fIfile\fR]
 Emit a software bill of materials. \fB\-\-check-licenses\fR runs the
