@@ -796,16 +796,17 @@ int run_lint_pass(const project_generation& g) {
 }
 
 // THE SONAME ABI CHECK (V2.2) — compare the ABI the project's binaries
-// ACTUALLY link (their NEEDED entries) against the SONAME the versioned
-// libs ACTUALLY carry (their embedded soname). Both sides are read from
-// the binaries with readelf -d — EVIDENCE OVER DECLARATION (the soname
-// override rides the evidence automatically, never a re-derivation). A
-// stale ABI link — a consumer whose NEEDED soname disagrees with the
-// library's current one (NEEDED libfoo.so.1, but the lib now carries
+// ACTUALLY link against the ABI identity the versioned libs ACTUALLY
+// carry. Both sides are read from the binaries — EVIDENCE OVER DECLARATION
+// (the soname override rides the evidence automatically, never a
+// re-derivation). The evidence tool is the platform's own: readelf -d on
+// ELF (NEEDED / SONAME), otool on Mach-O (LC_LOAD_DYLIB / install_name).
+// A stale ABI link — a consumer whose recorded dep disagrees with the
+// library's current identity (NEEDED libfoo.so.1, but the lib now carries
 // libfoo.so.2) — warns BY NAME. The check is a diagnosis on top of the
-// product: warnings only, never fatal. Probe-gated (no readelf — a
-// non-ELF host — skips honestly); no versioned lib means no scan (the
-// common case stays fast and silent).
+// product: warnings only, never fatal. Probe-gated (no readelf AND no
+// otool — a host with neither — skips honestly); no versioned lib means
+// no scan (the common case stays fast and silent).
 namespace {
 
 // readelf -d's dynamic entries for one tag: every bracketed name on the
@@ -830,19 +831,77 @@ std::vector<std::string> readelf_dynamic_entries(const std::string& file,
     return entries;
 }
 
+// The Mach-O channel — otool's answers to the same two questions.
+// otool -D <lib>: the install_name (the dylib's ABI identity), riding the
+// line after the "<file>:" header. Total: empty on no answer.
+std::vector<std::string> otool_install_names(const std::string& file) {
+    std::vector<std::string> entries;
+    std::string text;
+    if (capture_cmd("otool -D '" + file + "' 2>/dev/null", text) != 0)
+        return entries;
+    const size_t nl = text.find('\n');
+    if (nl == std::string::npos) return entries;
+    std::string name = text.substr(nl + 1);
+    const size_t eol = name.find('\n');
+    if (eol != std::string::npos) name = name.substr(0, eol);
+    if (!name.empty()) entries.push_back(name);
+    return entries;
+}
+
+// otool -l <bin>: every LC_LOAD_DYLIB's recorded name — the consumer's
+// NEEDED-equivalent. The "name X (offset N)" line rides inside the
+// command's own block; a name beyond the next "Load command" marker
+// belongs to someone else and is never claimed. Total: empty on no
+// answer — never a fabrication.
+std::vector<std::string> otool_load_dylibs(const std::string& file) {
+    std::vector<std::string> entries;
+    std::string text;
+    if (capture_cmd("otool -l '" + file + "' 2>/dev/null", text) != 0)
+        return entries;
+    size_t pos = 0;
+    const std::string cmd = "LC_LOAD_DYLIB";
+    while ((pos = text.find(cmd, pos)) != std::string::npos) {
+        pos += cmd.size();
+        const size_t name = text.find("name ", pos);
+        const size_t block_end = text.find("Load command", pos);
+        if (name == std::string::npos ||
+            (block_end != std::string::npos && name > block_end))
+            continue; // no name in this block — never a fabrication
+        const size_t start = name + 5;
+        size_t end = text.find(" (offset", start);
+        if (end == std::string::npos) end = text.find('\n', start);
+        if (end == std::string::npos) break;
+        entries.push_back(text.substr(start, end - start));
+    }
+    return entries;
+}
+
+// The family match rides the BASENAME: ELF entries are bare sonames;
+// Mach-O entries carry the @rpath/ (or @loader_path/, or an absolute
+// path) prefix — the ABI identity lives in the file name.
+std::string dylib_basename(const std::string& n) {
+    const size_t slash = n.find_last_of('/');
+    return slash == std::string::npos ? n : n.substr(slash + 1);
+}
+
 } // namespace
 
 void check_abi_consistency(const project_generation& g) {
-    if (!have_command("readelf")) return; // probe gate: the non-ELF host
+    // The probe gate: the ELF host rides readelf, the Mach-O host rides
+    // otool — same diagnosis, each platform's own evidence tool. A host
+    // with neither skips honestly.
+    const bool elf = have_command("readelf");
+    const bool macho = !elf && have_command("otool");
+    if (!elf && !macho) return;
     const auto& m = g.manifest;
 
-    // The versioned libraries: the family prefix (lib<name>.so) + the
-    // SONAME they ACTUALLY carry (read from the real .so). An unreadable
+    // The versioned libraries: the family prefix (lib<name>.so) + the ABI
+    // identity they ACTUALLY carry (read from the real .so). An unreadable
     // or missing .so skips the lib honestly — never a false warning.
     struct VersionedLib {
-        std::string family; // "lib<name>.so"
-        std::string name;   // the target name (the warning names it)
-        std::string soname; // the embedded SONAME, e.g. "libmathlib.so.2"
+        std::string family;   // "lib<name>.so"
+        std::string name;     // the target name (the warning names it)
+        std::string soname;   // the embedded identity, e.g. "libmathlib.so.2"
     };
     std::vector<VersionedLib> libs;
     for (const auto& tgt : m.targets) {
@@ -851,33 +910,39 @@ void check_abi_consistency(const project_generation& g) {
             continue;
         const std::string real = g_build_prefix + "/bin/lib" + tgt.name +
                                  ".so." + tgt.shared_version;
-        const auto sons = readelf_dynamic_entries(real, "SONAME");
+        const auto sons = elf ? readelf_dynamic_entries(real, "SONAME")
+                              : otool_install_names(real);
         if (sons.empty()) continue;
         libs.push_back(
             VersionedLib{"lib" + tgt.name + ".so", tgt.name, sons.front()});
     }
     if (libs.empty()) return; // no versioned lib: the common case stays fast
 
-    // The consumers: every app/test binary. Each NEEDED entry is compared
+    // The consumers: every app/test binary. Each recorded dep is compared
     // against every versioned family; a disagreement warns by name, naming
-    // BOTH sonames (the stale one the consumer carries, the current one
-    // the library provides).
+    // BOTH ABI identities (the stale one the consumer carries, the current
+    // one the library provides).
     for (const auto& tgt : m.targets) {
         if (tgt.type != "app" && tgt.type != "test") continue;
         const std::string bin = g_build_prefix + "/bin/" + tgt.name;
-        for (const auto& n : readelf_dynamic_entries(bin, "NEEDED")) {
+        const auto consumer_entries =
+            elf ? readelf_dynamic_entries(bin, "NEEDED")
+                : otool_load_dylibs(bin);
+        for (const auto& n : consumer_entries) {
+            const std::string nb = dylib_basename(n);
             for (const auto& lib : libs) {
+                const std::string lb = dylib_basename(lib.soname);
                 const bool in_family =
-                    n == lib.family ||
-                    (n.size() > lib.family.size() &&
-                     n.compare(0, lib.family.size(), lib.family) == 0 &&
-                     n[lib.family.size()] == '.');
-                if (in_family && n != lib.soname)
+                    nb == lib.family ||
+                    (nb.size() > lib.family.size() &&
+                     nb.compare(0, lib.family.size(), lib.family) == 0 &&
+                     nb[lib.family.size()] == '.');
+                if (in_family && nb != lb)
                     std::fprintf(stderr,
                                  "vcpm: warning: ABI mismatch: %s links %s "
                                  "but %s provides %s\n",
-                                 tgt.name.c_str(), n.c_str(),
-                                 lib.name.c_str(), lib.soname.c_str());
+                                 tgt.name.c_str(), nb.c_str(),
+                                 lib.name.c_str(), lb.c_str());
             }
         }
     }

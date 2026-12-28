@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -20,6 +21,83 @@
 namespace fs = std::filesystem;
 
 namespace vcpm::cli {
+
+namespace {
+
+// THE USTAR WRITER — one regular-file member: a 512-byte header, the
+// bytes, NUL padding to the block boundary. THE REPRODUCIBILITY LAW made
+// explicit: the caller hands over sorted members; mtime 0 and ownership
+// 0:0 are baked in here; the mode rides the file's own permission bits
+// (same tree, same bytes — the law). Written in-process because the old
+// invocation was a lie on hosts whose tar speaks another dialect: bsdtar
+// has no --sort/--mtime/--owner, and the tar|zstd pipeline laundered
+// tar's death behind zstd's zero (the exit-code-laundering class — dead
+// by construction). Names that outgrow the 100-byte field split into
+// ustar's prefix field at a '/' boundary — the format's own escape hatch,
+// never a truncation lie.
+bool write_ustar_member(std::ostream& out, const std::string& name,
+                        const std::string& data, const fs::path& src) {
+    std::string prefix, member = name;
+    if (member.size() > 99) {
+        for (size_t i = member.size(); i-- > 0;) {
+            if (member[i] != '/') continue;
+            if (i <= 155 && member.size() - i - 1 <= 99) {
+                prefix = member.substr(0, i);
+                member = member.substr(i + 1);
+                break;
+            }
+        }
+        if (member.size() > 99) return false; // unrepresentable — honest death
+    }
+    std::error_code ec;
+    const auto perms = fs::status(src, ec).permissions();
+    if (ec) return false;
+    unsigned mode = 0;
+    if ((perms & fs::perms::owner_read) != fs::perms::unknown) mode |= 0400;
+    if ((perms & fs::perms::owner_write) != fs::perms::unknown) mode |= 0200;
+    if ((perms & fs::perms::owner_exec) != fs::perms::unknown) mode |= 0100;
+    if ((perms & fs::perms::group_read) != fs::perms::unknown) mode |= 0040;
+    if ((perms & fs::perms::group_write) != fs::perms::unknown) mode |= 0020;
+    if ((perms & fs::perms::group_exec) != fs::perms::unknown) mode |= 0010;
+    if ((perms & fs::perms::others_read) != fs::perms::unknown) mode |= 0004;
+    if ((perms & fs::perms::others_write) != fs::perms::unknown) mode |= 0002;
+    if ((perms & fs::perms::others_exec) != fs::perms::unknown) mode |= 0001;
+
+    unsigned char hdr[512] = {0};
+    std::memcpy(hdr, member.data(), member.size());
+    if (!prefix.empty())
+        std::memcpy(hdr + 345, prefix.data(), prefix.size());
+    std::snprintf(reinterpret_cast<char*>(hdr + 100), 8, "%07o", mode);
+    std::snprintf(reinterpret_cast<char*>(hdr + 108), 8, "%07o", 0u); // uid
+    std::snprintf(reinterpret_cast<char*>(hdr + 116), 8, "%07o", 0u); // gid
+    std::snprintf(reinterpret_cast<char*>(hdr + 124), 12, "%011o",
+                  static_cast<unsigned long long>(data.size()));
+    std::snprintf(reinterpret_cast<char*>(hdr + 136), 12, "%011o", 0ull);
+    hdr[156] = '0'; // typeflag: regular file
+    std::memcpy(hdr + 257, "ustar", 5);
+    hdr[263] = '0';
+    hdr[264] = '0'; // version
+    std::memcpy(hdr + 265, "root", 4); // uname, fixed with uid 0
+    std::memcpy(hdr + 297, "root", 4); // gname
+    // The checksum: the field counts as eight spaces while summing.
+    std::memset(hdr + 148, ' ', 8);
+    unsigned long sum = 0;
+    for (int i = 0; i < 512; ++i) sum += hdr[i];
+    std::snprintf(reinterpret_cast<char*>(hdr + 148), 8, "%06o", sum);
+    hdr[154] = 0;
+    hdr[155] = ' ';
+
+    out.write(reinterpret_cast<const char*>(hdr), 512);
+    out.write(data.data(), static_cast<std::streamsize>(data.size()));
+    const size_t pad = (512 - data.size() % 512) % 512;
+    if (pad) {
+        const char zeros[512] = {0};
+        out.write(zeros, static_cast<std::streamsize>(pad));
+    }
+    return out.good();
+}
+
+} // namespace
 
 // --- Package — the release archive ------------------------------------
 //
@@ -318,34 +396,82 @@ int cmd_package(int argc, char** argv) {
                                             : "-" + vr.manifest.version) +
         "." + ext;
 
-    // THE TWO SHAPES. tar.zst: the reproducibility law baked into the
-    // invocation — sorted members (--sort=name), fixed mtime (--mtime=@0),
-    // fixed ownership (--owner=0 --group=0 --numeric-owner); zstd compresses
-    // deterministically. zip: -X (no extra fields), sorted member list.
-    std::string cmd;
+    // THE TWO SHAPES. tar.zst: the reproducibility law — sorted members,
+    // fixed mtime (0), fixed ownership (0:0) — written IN-PROCESS (the
+    // ustar writer IS the law, on every host's tar or none), then zstd as
+    // its own CHECKED command: no pipeline, no laundered deaths (a failed
+    // zstd dies by name; the old tar|zstd pipe hid tar's failure behind
+    // zstd's zero and announced a 13-byte "archive" as a success).
+    // zip: -X (no extra fields), sorted member list.
     if (format == "tar.zst") {
-        cmd = "tar --sort=name --mtime='@0' --owner=0 --group=0"
-              " --numeric-owner -C '" +
-              prefix + "' -cf -";
-        for (const auto& f : files) cmd += " '" + f + "'";
+        const std::string tmp = archive + ".tar.tmp";
+        std::ofstream tar_out(tmp, std::ios::binary | std::ios::trunc);
+        if (!tar_out) {
+            std::fprintf(stderr, "vcpm: error: cannot write %s\n",
+                         tmp.c_str());
+            return 1;
+        }
+        bool ok = true;
+        for (const auto& rel : files) {
+            const fs::path src = fs::path(prefix) / rel;
+            std::ifstream fin(src, std::ios::binary);
+            if (!fin) {
+                std::fprintf(stderr,
+                             "vcpm: error: cannot read %s for"
+                             " packaging\n",
+                             src.string().c_str());
+                ok = false;
+                break;
+            }
+            std::ostringstream data;
+            data << fin.rdbuf();
+            if (!write_ustar_member(tar_out, rel, data.str(), src)) {
+                std::fprintf(stderr,
+                             "vcpm: error: cannot write ustar member"
+                             " \"%s\"\n",
+                             rel.c_str());
+                ok = false;
+                break;
+            }
+        }
+        if (ok) {
+            // The terminator: two zero blocks (the format's own
+            // end-of-archive word).
+            const char zeros[1024] = {0};
+            tar_out.write(zeros, sizeof zeros);
+            ok = tar_out.good();
+        }
+        tar_out.close();
+        if (!ok) {
+            std::remove(tmp.c_str());
+            return 1;
+        }
         // zstd -f: re-packaging OVERWRITES (a release archive is a build
         // artifact — idempotent by law; zstd's default refuses, and the
         // refusal once made a reproducibility check pass by accident).
-        cmd += " | zstd -q -f -o '" + archive + "'";
+        std::string zout;
+        if (capture_cmd("zstd -q -f -o '" + archive + "' '" + tmp + "'",
+                        zout) != 0) {
+            std::fprintf(stderr, "vcpm: error: zstd failed:\n%s\n",
+                         zout.c_str());
+            std::remove(tmp.c_str());
+            return 1;
+        }
+        std::remove(tmp.c_str());
     } else {
         // zip against an existing archive UPDATES it (stale entries persist
         // — an idempotence lie): the fresh-archive law, rm -f first (a
         // release archive is a build artifact, like every ninja output).
-        cmd = "rm -f '" + fs::absolute(archive, ec).string() +
-              "' && cd '" + prefix + "' && zip -q -X '" +
-              fs::absolute(archive, ec).string() + "'";
+        std::string cmd = "rm -f '" + fs::absolute(archive, ec).string() +
+                          "' && cd '" + prefix + "' && zip -q -X '" +
+                          fs::absolute(archive, ec).string() + "'";
         for (const auto& f : files) cmd += " '" + f + "'";
-    }
-    std::string out;
-    if (capture_cmd(cmd, out) != 0) {
-        std::fprintf(stderr, "vcpm: error: packaging failed:\n%s\n",
-                     out.c_str());
-        return 1;
+        std::string out;
+        if (capture_cmd(cmd, out) != 0) {
+            std::fprintf(stderr, "vcpm: error: packaging failed:\n%s\n",
+                         out.c_str());
+            return 1;
+        }
     }
     std::printf("vcpm: packaged %zu files to %s\n", files.size(),
                 archive.c_str());

@@ -380,6 +380,10 @@ inline result emit(const manifest::model& m, const toolchain& tc,
     result r;
     std::vector<std::string> errs;
     const bool msvc = tc.family == "msvc";
+    // The Mach-O discriminator — the same honest word the export map rides
+    // (family alone cannot tell Linux clang from Apple clang; the triple is
+    // the platform's own answer).
+    const bool apple = triple.find("apple") != std::string::npos;
 
     // --- plan: expand every target's sources/inputs; fail loudly ------------
     // Compiled targets (app/lib/test) plan via src globs → sources → one output.
@@ -949,10 +953,25 @@ inline result emit(const manifest::model& m, const toolchain& tc,
     // synthesize a make depfile from the trace, and declare it, so a replaced
     // .dependencies archive forces a relink. msvc keeps its own command:
     // link.exe has no equivalent trace flag — divergence, documented not hidden.
-    const std::string trace_suffix = msvc ? std::string() : std::string(
-        " -Wl,-t 1>$out.trace"
-        " && { printf '%s: ' \"$out\"; tr '\\n' ' ' < $out.trace;"
-        " printf '\\n'; } > $out.link.d && rm -f $out.trace");
+    //
+    // THE ld64 DIALECT — -Wl,-t traces ARCHIVE MEMBERS (libfoo.a(bar.o)):
+    // hundreds per link, none of them real paths, and ninja holds every such
+    // edge dirty forever (the eternal-relink class: every build re-runs the
+    // whole link chain). The apple branch folds each member back to its
+    // archive — the swap law rides the archive itself — and dedupes: the
+    // depfile names real files only.
+    const std::string trace_suffix =
+        msvc ? std::string()
+             : apple ? std::string(
+                          " -Wl,-t 1>$out.trace"
+                          " && { printf '%s: ' \"$out\";"
+                          " sed 's/\\.a(\\([^)]*\\))/.a/g' $out.trace"
+                          " | sort -u | tr '\\n' ' ';"
+                          " printf '\\n'; } > $out.link.d && rm -f $out.trace")
+                     : std::string(
+                          " -Wl,-t 1>$out.trace"
+                          " && { printf '%s: ' \"$out\"; tr '\\n' ' ' < $out.trace;"
+                          " printf '\\n'; } > $out.link.d && rm -f $out.trace");
     const std::string link_depfile_var =
         msvc ? std::string() : std::string("  depfile = $out.link.d\n");
     // The profile's ldflags ride after $ldflags, before the trace
@@ -1454,9 +1473,16 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                         solink_dep_ldflags = "-L" + build_dir + "/bin";
                     solink_dep_ldflags += " -l" + found->name;
                     if (!msvc && !solink_rpath) {
-                        solink_dep_ldflags += " -Wl,-rpath,'$$ORIGIN'";
+                        // $ORIGIN is the ELF loader's word for "the binary's
+                        // own directory"; @loader_path is the Mach-O loader's
+                        // — same meaning, each platform's own vocabulary.
+                        solink_dep_ldflags +=
+                            apple ? " -Wl,-rpath,'@loader_path'"
+                                  : " -Wl,-rpath,'$$ORIGIN'";
                         if (ships_shared)
-                            solink_dep_ldflags += " -Wl,-rpath,'$$ORIGIN/../lib'";
+                            solink_dep_ldflags +=
+                                apple ? " -Wl,-rpath,'@loader_path/../lib'"
+                                      : " -Wl,-rpath,'$$ORIGIN/../lib'";
                         solink_rpath = true;
                     }
                     solink_dep_oo.push_back(
@@ -1493,17 +1519,29 @@ inline result emit(const manifest::model& m, const toolchain& tc,
             // then external libs, then the target's own systemLibs
             // (outermost).
             std::string solink_ldflags = solink_dep_ldflags;
-            // THE SONAME — the versioned lib's ABI identity, translated
-            // from the declared MEANING (semantics in, flags out). Rides
-            // FIRST: the lib's own identity precedes everything it links.
-            // msvc has no soname concept — the structural branch skips the
-            // flag (no msvc toolchain exists to pin it; the versioned FILE
-            // NAME still rides, platform-neutral).
+            // THE ABI IDENTITY — the versioned lib's declared MEANING
+            // (semantics in, flags out), translated into the platform's own
+            // vocabulary. Rides FIRST: the lib's own identity precedes
+            // everything it links. ELF: -soname. Mach-O: -install_name —
+            // and ALWAYS (ld64's default install_name is the -o path as
+            // given, a relative path dyld will never resolve): versioned
+            // carries the soname identity under @rpath, unversioned the bare
+            // family name. msvc has no soname concept — the structural branch
+            // skips the flag (no msvc toolchain exists to pin it; the
+            // versioned FILE NAME still rides, platform-neutral).
             const std::string soname_name =
                 vcpm::manifest::detail::shared_soname(tgt);
-            if (!soname_name.empty() && !msvc)
+            std::string abi_identity;
+            if (!msvc && apple) {
+                abi_identity = "-Wl,-install_name,@rpath/" +
+                               (soname_name.empty() ? "lib" + tgt.name + ".so"
+                                                    : soname_name);
+            } else if (!msvc && !soname_name.empty()) {
+                abi_identity = "-Wl,-soname," + soname_name;
+            }
+            if (!abi_identity.empty())
                 solink_ldflags =
-                    "-Wl,-soname," + soname_name +
+                    abi_identity +
                     (solink_ldflags.empty() ? std::string()
                                             : " " + solink_ldflags);
             if (!ext_libs.empty())
@@ -1569,9 +1607,15 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                     if (ldflags.empty()) ldflags = "-L" + build_dir + "/bin";
                     ldflags += " -l" + found->name;
                     if (!msvc && !rpath_added) {
-                        ldflags += " -Wl,-rpath,'$$ORIGIN'";
+                        // The loader's own word for the binary's home —
+                        // $ORIGIN on ELF, @loader_path on Mach-O (the solink
+                        // branch carries the same law).
+                        ldflags += apple ? " -Wl,-rpath,'@loader_path'"
+                                         : " -Wl,-rpath,'$$ORIGIN'";
                         if (ships_shared)
-                            ldflags += " -Wl,-rpath,'$$ORIGIN/../lib'";
+                            ldflags +=
+                                apple ? " -Wl,-rpath,'@loader_path/../lib'"
+                                      : " -Wl,-rpath,'$$ORIGIN/../lib'";
                         rpath_added = true;
                     }
                     order_only.push_back(build_dir + "/bin/lib" + found->name + ".so");
