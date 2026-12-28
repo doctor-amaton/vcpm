@@ -4,7 +4,42 @@ All notable changes to vcpm, documented for users. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
-## 0.15.71 — current
+## 0.15.72 — current
+
+### Added
+
+- **The Mach-O shared-lib channel (V2.5)**: vcpm builds, links, and
+  diagnoses native macOS shared libraries in ld64's own vocabulary. The ABI
+  identity rides `-Wl,-install_name,@rpath/<soname>` (ELF keeps
+  `-Wl,-soname`), rpath is `@loader_path` (ELF keeps `$ORIGIN`), and the
+  exports allowlist emits an exported-symbols list consumed by
+  `-Wl,-exported_symbols_list` (ELF keeps the version script). The SONAME
+  ABI check reads its evidence through otool on Mach-O hosts
+  (install_name / LC_LOAD_DYLIB) and through readelf on ELF. `.so` naming
+  stays on macOS — dyld ignores the extension, and the symlink chain stages
+  identically.
+
+### Fixed
+
+- **tar.zst packaging is honest on every host**: the archive is written
+  in-process — a ustar writer with the reproducibility law baked in (sorted
+  members, mtime 0, ownership 0:0) — and zstd runs as its own checked
+  command. The old `tar | zstd` pipeline hid tar's death behind zstd's zero
+  and announced a 13-byte empty archive as a success.
+- **The eternal relink on Apple toolchains**: ld64's `-Wl,-t` trace lists
+  archive MEMBERS (`libfoo.a(bar.o)`), not real paths, and ninja held every
+  link edge dirty forever. The apple trace dialect folds members back to
+  their archive and dedupes — the depfile names real files only, and
+  rebuilds converge to "no work to do".
+- **The test suite speaks the host's own words**: fixtures ride the host's
+  os word (uname's answer) instead of a hardcoded "linux"; tmp roots
+  canonicalize (/tmp vs /private/tmp); probe expectations (epoll, modules,
+  clang-tidy) are measured per platform and skip honestly when a capability
+  is absent; the pty oracle rides the BSD `script` dialect; the avif chain
+  rides hermetic stub tools — the suite never assumes a host tool git
+  cannot track.
+
+## 0.15.71
 
 ### Added
 
