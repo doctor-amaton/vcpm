@@ -35,7 +35,7 @@ one command to build.
 Build and install from source:
 
 ```sh
-git clone https://github.com/miguelamaton/vcpm.git
+git clone https://github.com/doctor-amaton/vcpm.git
 cd vcpm
 make
 sudo make install
