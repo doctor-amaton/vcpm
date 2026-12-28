@@ -316,10 +316,18 @@ int main() {
                "VCPM_DISTRO_MODE=1 is the ambient twin — got: " +
                    trim(r4.out));
 
-    // t5 THE TOOL OVERRIDES: CXX and AR are the packager's words.
+    // t5 THE TOOL OVERRIDES: CXX and AR are the packager's words. The
+    // LDFLAGS value is the HOST's own linker dialect: -z now is GNU ld's
+    // hardening word; ld64 answers it with "unknown options". The check
+    // pins that the override RIDES — the flag's meaning is incidental.
+#if defined(__APPLE__)
+    const std::string ld_flag = "-Wl,-w";
+#else
+    const std::string ld_flag = "-Wl,-z,now";
+#endif
     const auto b5 = run("cd '" + root + "' && " + pathenv +
                         "CXX='" + bindir + "/cxxrec' AR='" + bindir +
-                        "/arrec' LDFLAGS='-Wl,-z,now' '" + g_vcpm +
+                        "/arrec' LDFLAGS='" + ld_flag + "' '" + g_vcpm +
                         "' build --respect-env");
     CHECK_MSG(b5.code == 0 && fs::exists(cxxrec),
                "the CXX override runs the recording wrapper — got: " +
@@ -335,7 +343,7 @@ int main() {
     std::ifstream in(root + "/.build/build.ninja");
     const std::string ninja((std::istreambuf_iterator<char>(in)),
                             std::istreambuf_iterator<char>());
-    CHECK_MSG(contains(ninja, "-Wl,-z,now"),
+    CHECK_MSG(contains(ninja, ld_flag),
                "LDFLAGS ride the link rule — got: " + ninja);
 
     fs::remove_all(root);
@@ -411,7 +419,13 @@ int main() { std::printf("r3 says %d\n", r3_answer()); return 0; }
     std::ifstream pc_in(img + "/usr/lib/pkgconfig/r3lib.pc");
     const std::string pc((std::istreambuf_iterator<char>(pc_in)),
                          std::istreambuf_iterator<char>());
-    CHECK_MSG(contains(pc, "prefix=" + root + "/usr"),
+    // THE REALPATH LAW: the .pc prefix is born from getcwd()'s answer —
+    // the RESOLVED path (/private/tmp/... on a Mac, where /tmp is a
+    // symlink). Compare like resolves.
+    std::error_code pc_ec;
+    const auto pc_root = fs::canonical(root, pc_ec);
+    const std::string root_cmp = pc_ec ? root : pc_root.string();
+    CHECK_MSG(contains(pc, "prefix=" + root_cmp + "/usr"),
               "the .pc records the TARGET prefix — got: " + pc);
     CHECK_MSG(!contains(pc, img),
               "the .pc never leaks the staging root — got: " + pc);
@@ -439,7 +453,7 @@ int main() { std::printf("r3 says %d\n", r3_answer()); return 0; }
     std::ifstream pc2_in(root + "/usr2/lib/pkgconfig/r3lib.pc");
     const std::string pc2((std::istreambuf_iterator<char>(pc2_in)),
                           std::istreambuf_iterator<char>());
-    CHECK_MSG(contains(pc2, "prefix=" + root + "/usr2"),
+    CHECK_MSG(contains(pc2, "prefix=" + root_cmp + "/usr2"),
               "the flag-less .pc records its own prefix — got: " + pc2);
 
     // t6 THE AMBIENT TWIN (the spec): $DESTDIR defaults --destdir — the

@@ -294,8 +294,12 @@ const char* platform_banner() { return "plain"; }
 )CPP");
         write_file(root + "/src/win32_only.cpp",
                   "#include <windows.h>\nint win32_never_compiles_here() { return 0; }\n");
+        // The matching block rides the HOST's own os word (uname's own
+        // answer — vcpm's predicate axis); the windows bomb never matches
+        // either box. A hardcoded "linux" folds NOTHING on a Mac.
         const std::string when =
-            "[{\"os\": [\"linux\"], \"src\": [\"src/platform.cpp\"], "
+            "[{\"os\": [\"" + harness::host_os_word() +
+            "\"], \"src\": [\"src/platform.cpp\"], "
             "\"defines\": [\"VCPM_WHEN_MARKER=1\"]}, "
             "{\"os\": [\"windows\"], \"src\": [\"src/win32_only.cpp\"], "
             "\"defines\": [\"GHOST=1\"]}]";
@@ -1241,7 +1245,10 @@ exit 0
     setenv("PATH", (shim_dir + ":" + saved).c_str(), 1);
     setenv("VCPM_R6_RECORD", rec.c_str(), 1);
 
-    write_file(root + "/vcpm.json", R"JSON({
+    // The matching block rides the HOST's own os word (uname's own answer
+    // — vcpm's predicate axis); "linux" hardcoded folds NOTHING on a Mac.
+    write_file(root + "/vcpm.json",
+               std::string(R"JSON({
   "name": "when-deps",
   "std": "c++20",
   "targets": {
@@ -1249,7 +1256,8 @@ exit 0
       "type": "app",
       "src": ["app.cpp"],
       "when": [
-        { "os": ["linux"],   "deps": { "fakelib": "*" } },
+        { "os": [")JSON") + harness::host_os_word() +
+               R"JSON("],   "deps": { "fakelib": "*" } },
         { "os": ["windows"], "deps": { "winonly": "*" } }
       ]
     }
@@ -1348,7 +1356,10 @@ static void test_when_syslibs_merge() {
             fakelib_dir + "/fake.o' && rm -f '" + fakelib_dir + "/fake.o'");
     CHECK_EQ(fab.code, 0);
 
-    write_file(root + "/vcpm.json", R"JSON({
+    // The matching block rides the HOST's own os word (uname's own answer
+    // — vcpm's predicate axis); a hardcoded "linux" folds NOTHING on a Mac.
+    write_file(root + "/vcpm.json",
+               std::string(R"JSON({
   "name": "when-syslibs",
   "std": "c++20",
   "targets": {
@@ -1356,7 +1367,8 @@ static void test_when_syslibs_merge() {
       "type": "app",
       "src": ["app.cpp"],
       "when": [
-        { "os": ["linux"],   "systemLibs": ["fakelib"] },
+        { "os": [")JSON") + harness::host_os_word() +
+               R"JSON("],   "systemLibs": ["fakelib"] },
         { "os": ["windows"], "systemLibs": ["winonly"] }
       ]
     }
@@ -1369,9 +1381,9 @@ static void test_when_syslibs_merge() {
                "#include <cstdio>\n"
                "int main() { std::printf(\"%d\\n\", fakelib_answer()); return 0; }\n");
 
-    // 1. THE MERGE: native host (linux) — the linux block matches, its
-    //    systemLibs fold into the target; -lfakelib rides the link edge and
-    //    the link resolves through the fabricated archive.
+    // 1. THE MERGE: native host — the matching block's systemLibs fold into
+    //    the target; -lfakelib rides the link edge and the link resolves
+    //    through the fabricated archive.
     setenv("LIBRARY_PATH", fakelib_dir.c_str(), 1);
     const auto b1 = run("cd '" + root + "' && '" + g_vcpm + "' build");
     CHECK_MSG(b1.code == 0,

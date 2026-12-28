@@ -589,7 +589,37 @@ int main() { std::printf("profile says hi\n"); return 0; }
 // pch lesson). Single-level first cut: an interface importing another
 // interface is not yet supported.
 
+// THE CAPABILITY PROBE (the cmake bridge's own law): the module laws ride
+// a toolchain that can parse `export module`. Apple clang cannot (the
+// documented gap — "unknown type name 'module'"); the probe mirrors vcpm's
+// own toolchain order (g++ first, then clang++) AND vcpm's own invocation
+// (rule cxx_mod: no -fmodules — the compiler's own .cppm recognition):
+// the first compiler present decides, honestly. A toolchain without the
+// capability skips the suite's module laws — the same probe-and-skip law
+// the cmake bridge rides.
+static bool modules_supported() {
+    const std::string root = "/tmp/vcpm-v17-modprobe";
+    fs::remove_all(root);
+    write_file(root + "/probe.cppm",
+               "export module probe;\nexport int probe_val() { return 1; }\n");
+    for (const char* cxx : {"g++", "clang++"}) {
+        if (run("command -v " + std::string(cxx)).code != 0) continue;
+        const auto r =
+            run(std::string(cxx) + " -std=c++20 -c '" + root +
+                "/probe.cppm' -o '" + root + "/probe.o'");
+        fs::remove_all(root);
+        return r.code == 0; // vcpm's choice IS the first compiler present
+    }
+    fs::remove_all(root);
+    return false;
+}
+
 static void test_modules() {
+    if (!modules_supported()) {
+        std::printf("SKIP test_modules: the toolchain cannot compile "
+                    "`export module`\n");
+        return;
+    }
     const std::string root = "/tmp/vcpm-v17-r5-proj";
     fs::remove_all(root);
     unsetenv("VCPM_TARGET"); // hermetic
@@ -779,24 +809,30 @@ int main() { std::printf("flags say hi\n"); return 0; }
     CHECK_MSG(fs::exists(root + "/.build/obj/flag_app/src/main.gcda"),
               "running the binary produces the .gcda — got: " + trim(b2.out));
 
-    // t3 --lint: a null-deref source gets flagged by clang-tidy (the probe
-    // law: clang-tidy is present on this box); the build SUCCEEDS (lint
-    // warnings are reported, not fatal — clang-tidy's own exit law).
-    write_file(root + "/lint/vcpm.json", R"JSON({
+    // t3 --lint: a null-deref source gets flagged by clang-tidy; the build
+    // SUCCEEDS (lint warnings are reported, not fatal — clang-tidy's own
+    // exit law). THE PROBE IS THE LAW, NOW HONEST: clang-tidy may not ride
+    // this box (product refuses --lint without it — a box without it cannot
+    // pin this path; the cmake bridge's own probe-and-skip law).
+    if (run("command -v clang-tidy").code != 0) {
+        std::printf("SKIP test_lint: clang-tidy not on PATH\n");
+    } else {
+        write_file(root + "/lint/vcpm.json", R"JSON({
   "name": "velocity15",
   "std": "c++20",
   "targets": { "lint_app": { "type": "app", "src": ["src/nullderef.cpp"] } }
 })JSON");
-    write_file(root + "/lint/src/nullderef.cpp",
-               "int main(){ int* p = nullptr; *p = 5; return 0; }\n");
-    const auto b3 = run("cd '" + root + "/lint' && '" + g_vcpm +
-                        "' build --lint");
-    CHECK_MSG(b3.code == 0,
-              "the --lint build succeeds (warnings non-fatal) — got: " +
-                  trim(b3.out));
-    CHECK_MSG(contains(b3.out, "NullDereference") ||
-                  contains(b3.out, "Dereference of null pointer"),
-              "clang-tidy flags the null deref — got: " + trim(b3.out));
+        write_file(root + "/lint/src/nullderef.cpp",
+                   "int main(){ int* p = nullptr; *p = 5; return 0; }\n");
+        const auto b3 = run("cd '" + root + "/lint' && '" + g_vcpm +
+                            "' build --lint");
+        CHECK_MSG(b3.code == 0,
+                  "the --lint build succeeds (warnings non-fatal) — got: " +
+                      trim(b3.out));
+        CHECK_MSG(contains(b3.out, "NullDereference") ||
+                      contains(b3.out, "Dereference of null pointer"),
+                  "clang-tidy flags the null deref — got: " + trim(b3.out));
+    }
 
     fs::remove_all(root);
 }

@@ -221,8 +221,16 @@ static void test_victory_lap_tints_on_a_real_tty() {
     std::error_code ec;
     const std::string vcpm_abs = fs::canonical(g_vcpm, ec);
     CHECK_MSG(!ec, "the product path must canonicalize for the pty run");
+#if defined(__APPLE__)
+    // The BSD dialect: the command rides as positional words after the
+    // typescript file; -q keeps the session quiet. GNU's -qec has no BSD
+    // counterpart — the flag sets diverge, the pty oracle is the same.
+    const auto r = run("script -q /dev/null sh -c \"cd '" + root +
+                       "' && '" + vcpm_abs + "' test smoke\"");
+#else
     const auto r = run("script -qec \"cd '" + root + "' && '" + vcpm_abs +
                        "' test smoke\" /dev/null");
+#endif
     CHECK_MSG(r.code == 0, "the pty run must succeed: " + r.out);
     CHECK_MSG(r.out.find("\x1b[31m") != std::string::npos,
               "on a TTY the victory lap must wear the favorite color: " +

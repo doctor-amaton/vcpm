@@ -7,6 +7,12 @@
 // Every CHECK is evidence: failures print file:line so the ledger stays honest.
 #pragma once
 
+// unistd.h: mkdtemp's home on Apple's libc (glibc declares it in stdlib.h —
+// the host's own word, never assumed).
+#include <unistd.h>
+
+#include <sys/utsname.h>
+
 #include <cstdio>
 #include <string>
 
@@ -14,6 +20,20 @@ namespace harness {
 
 inline int checks = 0;
 inline int failures = 0;
+
+// The host's OWN os word — vcpm's when-block predicate axis IS uname -s,
+// lowered (cli_util's probe_platform: "the platform's OWN words... nothing
+// is hardcoded about WHERE vcpm runs"). A fixture pinning a MATCHING block
+// must ride the host's own word, never a hardcoded guess: the box answers
+// "darwin" on a Mac, and a "linux" block there folds NOTHING.
+inline std::string host_os_word() {
+    struct utsname buf {};
+    if (::uname(&buf) != 0) return std::string();
+    std::string s = buf.sysname;
+    for (char& c : s)
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + 32);
+    return s;
+}
 
 inline void check(bool ok, const char* file, int line, const std::string& what) {
     ++checks;

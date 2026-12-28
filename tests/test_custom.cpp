@@ -683,12 +683,42 @@ static void test_e2e_custom_pipeline() {
     }
 }
 
+// THE HERMETIC HOST — the avif chain pins vcpm's WIRING (custom→custom
+// literal-input edges, freshness propagation), not the codec. The tools
+// are fabricated here (the stubbed-host technique test_sysdeps rides):
+// the suite never assumes a host tool git cannot track. avifenc writes a
+// marker payload; avifdec writes a real PNG signature — the check's own
+// bytes, proof the chain ran end to end through vcpm's edges.
+static std::string g_avif_stub;
+
+static void make_avif_stubs() {
+    g_avif_stub = g_tmp + "/avif-stub-bin";
+    fs::create_directories(g_avif_stub);
+    {
+        std::ofstream enc(g_avif_stub + "/avifenc", std::ios::binary);
+        enc << "#!/bin/sh\nprintf 'STUB-AVIF' > \"$2\"\n";
+    }
+    {
+        std::ofstream dec(g_avif_stub + "/avifdec", std::ios::binary);
+        dec << "#!/bin/sh\nprintf '\\211PNG\\r\\n\\032\\n' > \"$2\"\n";
+    }
+    run("chmod 755 '" + g_avif_stub + "/avifenc' '" + g_avif_stub +
+        "/avifdec'");
+}
+
 static void test_e2e_avif_chain_and_literal_input_wiring() {
     // The custom→custom law: a generated file consumed by another custom
     // target is declared as a LITERAL input — ninja wires a regular dep edge
     // (ordering AND freshness from one edge). Globbing generated files would
     // expand to nothing at generation time: that is the honest failure mode,
     // not a vcpm surprise.
+    make_avif_stubs();
+    // Hermetic PATH: the fabricated tools shadow any host truth — the
+    // wiring law, observed through a controlled host (test_sysdeps' law).
+    const char* saved_path = std::getenv("PATH");
+    const std::string saved = saved_path ? saved_path : "";
+    setenv("PATH", (g_avif_stub + ":" + saved).c_str(), 1);
+
     std::string root = g_tmp + "/e2e-avif";
     write_file(root + "/vcpm.json",
                "{\n"
@@ -708,7 +738,8 @@ static void test_e2e_avif_chain_and_literal_input_wiring() {
                "    }\n"
                "  }\n"
                "}\n");
-    // A hand-crafted 2x2 I420 y4m: the smallest honest avif source.
+    // The y4m is the wiring's INPUT (the glob matches it; the freshness
+    // edit dirties the chain) — the fabricated tools never parse it.
     write_file(root + "/tex/tex1.y4m",
                "YUV4MPEG2 W2 H2 F1:1 I420 A1:1 C420mpeg2\nFRAME\n"
                "\x10\x10\x10\x10\x80\x80");
@@ -738,6 +769,7 @@ static void test_e2e_avif_chain_and_literal_input_wiring() {
         CHECK_MSG(file_exists(root + "/.build/assets/tex1.png"),
                   "the chain rebuilt after the source changed");
     }
+    setenv("PATH", saved.c_str(), 1); // restore the host's own word
 }
 
 static void test_e2e_failing_custom_command_propagates() {

@@ -91,7 +91,15 @@ static std::string make_tmpdir() {
     std::vector<char> buf(sizeof(tmpl));
     std::memcpy(buf.data(), tmpl, sizeof(tmpl));
     const char* d = mkdtemp(buf.data());
-    return d ? std::string(d) : std::string();
+    if (!d) return std::string();
+    // THE REALPATH LAW: mkdtemp hands back the template's word (/tmp/...),
+    // but getcwd() — what the recording shims capture — always answers the
+    // RESOLVED path (/private/tmp/... on a Mac, where /tmp is a symlink).
+    // Canonicalize once, here, so recorded paths and expected paths speak
+    // the same dialect.
+    std::error_code ec;
+    const auto canon = fs::canonical(d, ec);
+    return ec ? std::string(d) : canon.string();
 }
 
 static std::string trim(const std::string& s) {

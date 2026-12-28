@@ -195,7 +195,12 @@ static void test_static_lib_inert() {
 
 static void test_shared_graph_and_content_diff() {
     std::string root = make_tmpdir();
-    write_file(root + "/src/a.cpp", "int f() { return 1; }\n");
+    // The exported pair must be DEFINED and unmangled: ld64's
+    // exported_symbols_list dies on undefined entries ("initial-undefines"),
+    // and its names are C names — extern "C" is the honest fixture.
+    write_file(root + "/src/a.cpp",
+               "extern \"C\" int api_init(void) { return 1; }\n"
+               "extern \"C\" int api_run(void) { return 42; }\n");
     // declared UNSORTED and with a duplicate — the emitter must sort + dedup
     write_file(root + "/vcpm.json",
                R"JSON({
@@ -213,11 +218,22 @@ static void test_shared_graph_and_content_diff() {
     auto b = run("cd '" + root + "' && '" + g_vcpm + "' build");
     CHECK_MSG(b.code == 0, "the shared-lib manifest must build, got: " + b.out);
 
-    // the .ver: sorted global entries + local: *; (the exact bytes)
-    const std::string ver_path = root + "/.build/exports/shlib.ver";
-    CHECK_MSG(file_exists(ver_path), "the shared lib must emit <build>/exports/<target>.ver");
-    const std::string ver = read_file(ver_path);
-    const std::string expect_ver =
+    // The map: sorted + deduped, in the platform's own dialect (the
+    // extension IS the platform's word — export_map_ext's law).
+#if defined(__APPLE__)
+    const std::string map_path = root + "/.build/exports/shlib.exp";
+    CHECK_MSG(file_exists(map_path),
+              "the shared lib must emit <build>/exports/<target>.exp");
+    const std::string map = read_file(map_path);
+    const std::string expect_map = "_api_init\n_api_run\n";
+    CHECK_MSG(map == expect_map,
+              "the .exp must be sorted+deduped _sym lines — got:\n" + map);
+#else
+    const std::string map_path = root + "/.build/exports/shlib.ver";
+    CHECK_MSG(file_exists(map_path),
+              "the shared lib must emit <build>/exports/<target>.ver");
+    const std::string map = read_file(map_path);
+    const std::string expect_map =
         "{\n"
         "  global:\n"
         "    api_init;\n"
@@ -225,27 +241,37 @@ static void test_shared_graph_and_content_diff() {
         "  local:\n"
         "    *;\n"
         "};\n";
-    CHECK_MSG(ver == expect_ver,
-              "the .ver must be sorted+deduped global entries + local: *; — got:\n" + ver);
+    CHECK_MSG(map == expect_map,
+              "the .ver must be sorted+deduped global entries + local: *; — got:\n" + map);
+#endif
 
     // the ninja wiring: the flag on solink ldflags + the order-only edge
     std::string ninja_text = read_file(root + "/.build/build.ninja");
+#if defined(__APPLE__)
+    CHECK_MSG(contains(ninja_text, "-Wl,-exported_symbols_list,.build/exports/shlib.exp"),
+              "the solink edge must carry -Wl,-exported_symbols_list,<path>, got:\n" + ninja_text);
+    // order-only: the map rides "||" on the solink build line, NOT $in
+    // (the .gch law: ordering without input pollution)
+    CHECK_MSG(contains(ninja_text, "|| .build/exports/shlib.exp"),
+              "the solink edge must order-only depend on the map");
+#else
     CHECK_MSG(contains(ninja_text, "-Wl,--version-script,.build/exports/shlib.ver"),
               "the solink edge must carry -Wl,--version-script,<path>, got:\n" + ninja_text);
     // order-only: the .ver rides "||" on the solink build line, NOT $in
     // (the .gch law: ordering without input pollution)
     CHECK_MSG(contains(ninja_text, "|| .build/exports/shlib.ver"),
               "the solink edge must order-only depend on the .ver");
+#endif
 
-    // the 0ms law: a no-op rebuild preserves the .ver mtime (guarded: if
+    // the 0ms law: a no-op rebuild preserves the map's mtime (guarded: if
     // the build died, the file_exists CHECK above already recorded it —
     // a stat on a missing file would crash the suite, not fail it)
-    if (file_exists(ver_path)) {
-        const auto before = fs::last_write_time(ver_path);
+    if (file_exists(map_path)) {
+        const auto before = fs::last_write_time(map_path);
         auto b2 = run("cd '" + root + "' && '" + g_vcpm + "' build");
         CHECK_MSG(b2.code == 0, "the no-op rebuild must succeed, got: " + b2.out);
-        CHECK_MSG(fs::last_write_time(ver_path) == before,
-                  "the .ver mtime must survive a no-op rebuild (content-diff write)");
+        CHECK_MSG(fs::last_write_time(map_path) == before,
+                  "the map mtime must survive a no-op rebuild (content-diff write)");
     }
     fs::remove_all(root);
 }
@@ -308,8 +334,16 @@ static void test_dynamic_symbol_oracle() {
     const std::string so = root + "/.build/bin/libshlib.so";
     CHECK_MSG(file_exists(so), "the shared lib must exist");
 
-    auto nm = run("nm -D --defined-only '" + so + "'");
-    CHECK_MSG(nm.code == 0, "nm -D must run, got: " + nm.out);
+    // The oracle's word rides the platform: Mach-O has no dynamic symbol
+    // table for `nm -D` to read — `nm -gU` (defined externals) is its own
+    // dialect of the same claim.
+#if defined(__APPLE__)
+    const std::string nm_cmd = "nm -gU";
+#else
+    const std::string nm_cmd = "nm -D --defined-only";
+#endif
+    auto nm = run(nm_cmd + " '" + so + "'");
+    CHECK_MSG(nm.code == 0, "the symbol oracle must run, got: " + nm.out);
     CHECK_MSG(contains(nm.out, "exported_fn"),
               "the declared symbol MUST be exported, got:\n" + nm.out);
     CHECK_MSG(!contains(nm.out, "hidden_fn"),
@@ -334,7 +368,7 @@ static void test_dynamic_symbol_oracle() {
 })JSON");
     auto b2 = run("cd '" + root + "' && '" + g_vcpm + "' build");
     CHECK_MSG(b2.code == 0, "the control manifest must build, got: " + b2.out);
-    auto nm2 = run("nm -D --defined-only '" + so + "'");
+    auto nm2 = run(nm_cmd + " '" + so + "'");
     CHECK_MSG(contains(nm2.out, "exported_fn") &&
                   contains(nm2.out, "hidden_fn") &&
                   contains(nm2.out, "leaked_stub"),
@@ -348,9 +382,15 @@ static void test_dynamic_symbol_oracle() {
 
 static void test_when_merge() {
     std::string root = make_tmpdir();
-    write_file(root + "/src/a.cpp", "int f() { return 1; }\n");
+    // The merged pair must be DEFINED and unmangled — ld64's
+    // exported_symbols_list dies on undefined entries.
+    write_file(root + "/src/a.cpp",
+               "extern \"C\" int base_sym(void) { return 1; }\n"
+               "extern \"C\" int extra_sym(void) { return 2; }\n");
+    // The matching block rides the HOST's own os word (uname's own answer
+    // — vcpm's predicate axis); a hardcoded "linux" folds NOTHING on a Mac.
     write_file(root + "/vcpm.json",
-               R"JSON({
+               std::string(R"JSON({
   "name": "exportfixture",
   "std": "c++20",
   "targets": {
@@ -360,7 +400,8 @@ static void test_when_merge() {
       "src": ["src/a.cpp"],
       "exports": ["base_sym"],
       "when": [
-        { "os": ["linux"],  "exports": ["extra_sym"] },
+        { "os": [")JSON") + harness::host_os_word() +
+               R"JSON("],  "exports": ["extra_sym"] },
         { "os": ["plan9"],  "exports": ["never_sym"] }
       ]
     }
@@ -368,12 +409,21 @@ static void test_when_merge() {
 })JSON");
     auto b = run("cd '" + root + "' && '" + g_vcpm + "' build");
     CHECK_MSG(b.code == 0, "the when-merge manifest must build, got: " + b.out);
+#if defined(__APPLE__)
+    const std::string ver = read_file(root + "/.build/exports/shlib.exp");
+    CHECK_MSG(contains(ver, "_base_sym"), "the target's own exports must ride");
+    CHECK_MSG(contains(ver, "_extra_sym"),
+              "a matching when block's exports must fold in, got:\n" + ver);
+    CHECK_MSG(!contains(ver, "never_sym"),
+              "a non-matching when block's exports must NOT fold in, got:\n" + ver);
+#else
     const std::string ver = read_file(root + "/.build/exports/shlib.ver");
     CHECK_MSG(contains(ver, "base_sym;"), "the target's own exports must ride");
     CHECK_MSG(contains(ver, "extra_sym;"),
               "a matching when block's exports must fold in, got:\n" + ver);
     CHECK_MSG(!contains(ver, "never_sym"),
               "a non-matching when block's exports must NOT fold in, got:\n" + ver);
+#endif
     fs::remove_all(root);
 }
 

@@ -460,6 +460,26 @@ static void test_e2e_versioned_build_and_run() {
     CHECK_EQ(fs::read_symlink(root + "/.build/bin/libmathlib.so", ec).string(),
              std::string("libmathlib.so.1"));
 
+#if defined(__APPLE__)
+    // The Mach-O ground truth: otool -D reads the install_name (the ABI
+    // identity baked into the real file); otool -l reads the consumer's
+    // recorded dep (LC_LOAD_DYLIB).
+    auto dyn = run("otool -D " + root + "/.build/bin/libmathlib.so.1.2.3");
+    CHECK_MSG(dyn.code == 0, "otool -D must exit 0: " + dyn.out);
+    CHECK_MSG(dyn.out.find("@rpath/libmathlib.so.1") != std::string::npos,
+              "the real file must carry install_name @rpath/libmathlib.so.1, "
+              "got: " +
+                  dyn.out);
+
+    // The consumer records the install_name and RUNS without env hacks:
+    // rpath @loader_path finds libmathlib.so.1 in the build tree.
+    auto demo_dyn = run("otool -l " + root + "/.build/bin/demo");
+    CHECK_MSG(demo_dyn.out.find("@rpath/libmathlib.so.1") !=
+                  std::string::npos,
+              "the app must record @rpath/libmathlib.so.1 (the install_name), "
+              "got: " +
+                  demo_dyn.out);
+#else
     // The SONAME is baked into the real file (readelf is the ground truth).
     auto dyn = run("readelf -d " + root + "/.build/bin/libmathlib.so.1.2.3");
     CHECK_MSG(dyn.code == 0, "readelf must exit 0: " + dyn.out);
@@ -475,6 +495,7 @@ static void test_e2e_versioned_build_and_run() {
     CHECK_MSG(demo_dyn.out.find("libmathlib.so.1") != std::string::npos,
               "the app must NEED libmathlib.so.1 (the SONAME), got: " +
                   demo_dyn.out);
+#endif
     auto demo = run(root + "/.build/bin/demo");
     CHECK_MSG(demo.code == 0, "the app must run via rpath, got: " + demo.out);
     CHECK_MSG(demo.out.find("demo: add(2,3)=5") != std::string::npos,
@@ -574,9 +595,13 @@ static void test_abi_check_catches_stale_link() {
     make_fixture(root, k_manifest_versioned);
     auto r = run("cd " + root + " && " + g_vcpm + " build");
     CHECK_MSG(r.code == 0, "first build must succeed: " + r.out);
-    // Overwrite the real file with a v2 library (SONAME libmathlib.so.2).
-    auto swap = run("cd " + root +
-                    " && g++ -shared -fPIC -Wl,-soname,libmathlib.so.2"
+    // Overwrite the real file with a v2 library (ABI identity libmathlib.so.2).
+#if defined(__APPLE__)
+    const std::string id_flag = "-Wl,-install_name,@rpath/libmathlib.so.2";
+#else
+    const std::string id_flag = "-Wl,-soname,libmathlib.so.2";
+#endif
+    auto swap = run("cd " + root + " && g++ -shared -fPIC " + id_flag +
                     " -o .build/bin/libmathlib.so.1.2.3 src/mathlib/add.cpp");
     CHECK_MSG(swap.code == 0, "the v2 library must compile: " + swap.out);
     // THE MTIME LAW (learned the honest way): the link rule births a

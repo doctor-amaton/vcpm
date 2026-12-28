@@ -355,10 +355,20 @@ static void test_rpath_makes_staged_app_run() {
     CHECK(inst.code == 0);
 
     // readelf -d: the staged app carries $ORIGIN/../lib (and $ORIGIN).
+#if defined(__APPLE__)
+    // The Mach-O evidence word: otool -l lists the rpath load commands —
+    // @loader_path/../lib (the install layout) and @loader_path (the
+    // build-tree home): the same meaning $ORIGIN carries on ELF.
+    auto dyn = run("otool -l " + pfx + "/bin/myapp");
+    CHECK_MSG(dyn.code == 0, "otool exits 0: " + dyn.out);
+    CHECK(dyn.out.find("@loader_path/../lib") != std::string::npos);
+    CHECK(dyn.out.find("@loader_path") != std::string::npos);
+#else
     auto dyn = run("readelf -d " + pfx + "/bin/myapp");
     CHECK_MSG(dyn.code == 0, "readelf exits 0: " + dyn.out);
     CHECK(dyn.out.find("$ORIGIN/../lib") != std::string::npos);
     CHECK(dyn.out.find("$ORIGIN") != std::string::npos);
+#endif
 
     // The ultimate proof: run the STAGED app with LD_LIBRARY_PATH stripped.
     // The symbol resolves through RPATH → <pfx>/lib/libsharedlib.so.
@@ -385,10 +395,19 @@ static void test_no_install_block_means_origin_only() {
 
     auto build = run(g_vcpm + " build " + root + "/vcpm.json");
     CHECK_MSG(build.code == 0, "build exits 0: " + build.out);
+#if defined(__APPLE__)
+    // The Mach-O evidence word: otool -l lists the rpath load commands —
+    // @loader_path (the build-tree home); no install block, no ../lib.
+    auto dyn = run("otool -l " + root + "/.build/bin/myapp");
+    CHECK(dyn.out.find("@loader_path") != std::string::npos);
+    CHECK_MSG(dyn.out.find("@loader_path/../lib") == std::string::npos,
+              "no install block → no ../lib rpath: " + dyn.out);
+#else
     auto dyn = run("readelf -d " + root + "/.build/bin/myapp");
     CHECK(dyn.out.find("$ORIGIN") != std::string::npos);
     CHECK_MSG(dyn.out.find("$ORIGIN/../lib") == std::string::npos,
               "no install block → no ../lib rpath: " + dyn.out);
+#endif
 }
 
 // ---------------------------------------------------------------------------

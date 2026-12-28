@@ -182,8 +182,17 @@ int main() {
     CHECK_MSG(b1.code == 0, "the probe build succeeds — got: " + trim(b1.out));
     const auto r1 = run("'" + root + "/.build/bin/app'");
     const std::string hdr = read_file(root + "/.build/generated/vcpm_config.h");
+    // epoll's header is Linux's own — the verdict is MEASURED, and the
+    // measurement depends on the box: macOS has no sys/epoll.h, and
+    // "off" is its honest answer. The deterministic claims are pinned per
+    // platform; never assumed.
+#if defined(__linux__)
     CHECK_MSG(r1.code == 0 && contains(r1.out, "epoll:on"),
               "the measured macro rides the app — got: " + trim(r1.out));
+#else
+    CHECK_MSG(r1.code == 0 && contains(r1.out, "epoll:off"),
+              "the measured macro rides the app — got: " + trim(r1.out));
+#endif
     CHECK_MSG(contains(r1.out, "missing:off"),
               "the nonexistent header measures off — got: " + trim(r1.out));
     // getpid: declared by unistd.h on every POSIX system and linked by
@@ -203,9 +212,15 @@ int main() {
     //    compile-DB law extends: the generated dir rides the compile DB's
     //    include path.
     CHECK_MSG(!hdr.empty(), "the generated header exists");
+#if defined(__linux__)
     CHECK_MSG(contains(hdr, "#define HAVE_SYS_EPOLL_H 1") &&
                   contains(hdr, "/* #undef HAVE_NO_SUCH_HEADER_V15 */"),
               "the header records both verdicts — got: " + trim(hdr));
+#else
+    CHECK_MSG(contains(hdr, "/* #undef HAVE_SYS_EPOLL_H */") &&
+                  contains(hdr, "/* #undef HAVE_NO_SUCH_HEADER_V15 */"),
+              "the header records both verdicts — got: " + trim(hdr));
+#endif
     const std::string db = read_file(root + "/.build/compile_commands.json");
     CHECK_MSG(contains(db, "generated"),
               "the generated dir rides the compile DB — got: " + trim(db));
@@ -834,9 +849,10 @@ int main() {
 // The stated purpose for the independent "sdks" block: when-
 // instances selectively bind a given SDK. The association channel exists
 // (merge_when_blocks records sdk-kind deps onto the OWNING target); this
-// test PROVES it end to end: a matching block (os:["linux"] on this host)
-// binds the SDK on its target's edges; a non-matching block (os:["windows"])
-// binds NOTHING. Same build.ninja block oracle as the selectivity suite.
+// test PROVES it end to end: a matching block (the host's own os word,
+// uname's answer) binds the SDK on its target's edges; a non-matching
+// block (os:["windows"]) binds NOTHING. Same build.ninja block oracle as
+// the selectivity suite.
 // SECOND CLAIM — THE INSTALL CONSUMPTION LAW (the channel-independence
 // law, on every entry point): `vcpm install` on an SDK project must NEVER
 // touch vcpkg — the vendor channel is not vcpkg's jurisdiction. Oracle: a
@@ -878,7 +894,10 @@ int fakesdk_answer(void);
 
     // Two targets, one SDK, opposite platform blocks: linux binds, windows
     // never does (this box's own words say so).
-    write_file(root + "/vcpm.json", R"JSON({
+    // The linbound block rides the HOST's own os word (uname's answer —
+    // vcpm's predicate axis); the winbound block never matches either box.
+    write_file(root + "/vcpm.json",
+               std::string(R"JSON({
   "name": "sdkwhen",
   "sdks": {
     "fakesdk": {
@@ -893,7 +912,8 @@ int fakesdk_answer(void);
       "type": "app",
       "src": ["src/linbound.cpp"],
       "when": [
-        { "os": ["linux"], "deps": { "fakesdk": "sdk" } }
+        { "os": [")JSON") + harness::host_os_word() +
+               R"JSON("], "deps": { "fakesdk": "sdk" } }
       ]
     },
     "winbound": {

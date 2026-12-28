@@ -116,14 +116,20 @@ static fixture make_fixture() {
     f.root = f.tmp + "/root";
 
     // --- the dep: the when-block carrier -----------------------------------
-    write_file(f.tmp + "/dep/vcpm.json", R"JSON({
+    // The matching block rides the HOST's own os word (uname's own answer
+    // — vcpm's predicate axis); "linux" hardcoded folds NOTHING on a Mac.
+    // The linux/ DIRECTORY name is a path, not a predicate — it rides
+    // unchanged.
+    write_file(f.tmp + "/dep/vcpm.json",
+               std::string(R"JSON({
   "name": "dep-math",
   "std": "c++20",
   "targets": {
     "dep_math": {"type": "lib", "src": ["src/*.cpp"],
                  "publicIncludeDirs": ["include"],
                  "when": [
-                   {"os": ["linux"],
+                   {"os": [")JSON") + harness::host_os_word() +
+               R"JSON("],
                     "src": ["linux/linux_extra.cpp"],
                     "defines": ["DEP_LINUX=1"]},
                    {"os": ["windows"],
