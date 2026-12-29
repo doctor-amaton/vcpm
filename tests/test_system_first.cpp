@@ -209,12 +209,44 @@ fi
 exit 1
 )SHIM";
 
-// Writes the pacman + vcpkg shim pair as one executable dir; returns it.
+// dpkg -S '<file>' -> "<pkg>: <file>" (the name rides before the first
+// ':'). No SHIM_PM_PROVIDER: the unowned-file case — exit 1, no words.
+static const char* k_dpkg_shim = R"SHIM(#!/bin/bash
+if [ "$1" = "-S" ]; then
+  if [ -n "${SHIM_PM_PROVIDER:-}" ]; then
+    echo "${SHIM_PM_PROVIDER}: $2"
+    exit 0
+  fi
+  exit 1
+fi
+exit 1
+)SHIM";
+
+// rpm -qf --qf '%{NAME}' '<file>' -> the bare name. No SHIM_PM_PROVIDER:
+// the unowned case — exit 1, no words.
+static const char* k_rpm_shim = R"SHIM(#!/bin/bash
+if [ "$1" = "-qf" ]; then
+  if [ -n "${SHIM_PM_PROVIDER:-}" ]; then
+    echo "${SHIM_PM_PROVIDER}"
+    exit 0
+  fi
+  exit 1
+fi
+exit 1
+)SHIM";
+
+// Writes the owner-query shim set (pacman + dpkg + rpm — EVERY native
+// manager's file-owner query, so the bridge is pinnable on ANY host:
+// detect_package_manager probes apt/dnf/pacman before brew, and the shim
+// set answers whichever the host detects) + the vcpkg shim, as one
+// executable dir; returns it.
 static std::string make_bridge_shim(const std::string& dir) {
     write_file(dir + "/pacman", k_pacman_shim);
+    write_file(dir + "/dpkg", k_dpkg_shim);
+    write_file(dir + "/rpm", k_rpm_shim);
     write_file(dir + "/vcpkg", k_shim_script);
     std::error_code ec;
-    for (const char* exe : {"pacman", "vcpkg"})
+    for (const char* exe : {"pacman", "dpkg", "rpm", "vcpkg"})
         fs::permissions(dir + "/" + exe,
                         fs::perms::owner_read | fs::perms::owner_exec |
                             fs::perms::group_read | fs::perms::group_exec |
@@ -228,8 +260,8 @@ static void test_bridge_names_the_provider() {
     std::string root = write_host_fixture(g_tmp + "/bridge-prov");
     std::string shim = make_bridge_shim(g_tmp + "/shim-bridgeprov");
     std::string rec = g_tmp + "/rec-bridgeprov";
-    // SHIM_PM_PROVIDER=fakepkg: the pacman shim answers the file-owner
-    // query with "is owned by fakepkg".
+    // SHIM_PM_PROVIDER=fakepkg: the owner-query shim set (whichever
+    // manager the host detects) answers with "fakepkg" in its own dialect.
     auto r = run("cd " + root + " && VCPKG_ROOT= SHIM_PM_PROVIDER=fakepkg " +
                  "SHIM_RECORD=" + rec + " PATH=" + shim + ":$PATH " +
                  "PKG_CONFIG_PATH=" + root + "/pcdir " + g_vcpm + " doctor");
@@ -243,8 +275,8 @@ static void test_bridge_degrades_with_a_note() {
     std::string root = write_host_fixture(g_tmp + "/bridge-degrade");
     std::string shim = make_bridge_shim(g_tmp + "/shim-bridgedeg");
     std::string rec = g_tmp + "/rec-bridgedeg";
-    // SHIM_PM_PROVIDER unset: the pacman shim says "No package owns"
-    // (exit 1) — the cold-files-db / unowned case. The report must note
+    // SHIM_PM_PROVIDER unset: every owner-query shim refuses (exit 1) —
+    // the cold-files-db / unowned case. The report must note
     // the absence, never go silently empty, never fabricate a provider.
     auto r = run("cd " + root + " && VCPKG_ROOT= " +
                  "SHIM_RECORD=" + rec + " PATH=" + shim + ":$PATH " +
