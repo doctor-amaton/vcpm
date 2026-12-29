@@ -590,13 +590,15 @@ int main() { std::printf("profile says hi\n"); return 0; }
 // interface is not yet supported.
 
 // THE CAPABILITY PROBE (the cmake bridge's own law): the module laws ride
-// a toolchain that can parse `export module`. Apple clang cannot (the
-// documented gap — "unknown type name 'module'"); the probe mirrors vcpm's
-// own toolchain order (g++ first, then clang++) AND vcpm's own invocation
-// (rule cxx_mod: no -fmodules — the compiler's own .cppm recognition):
-// the first compiler present decides, honestly. A toolchain without the
-// capability skips the suite's module laws — the same probe-and-skip law
-// the cmake bridge rides.
+// a toolchain that can parse `export module` AND accept the flag vcpm
+// itself emits — -fmodules rides EVERY compile edge of a modules target
+// (the cppflags law, ninja.hpp). Apple clang knows -fmodules but rejects
+// `export module`; GCC 13 accepts `export module` bare but NOT -fmodules;
+// only a toolchain that rides BOTH (GCC ≥14-era, clang ≥16-era) can run
+// the channel — and vcpm's toolchain order (g++ first) decides WHO rides.
+// The probe mirrors that invocation exactly; a toolchain that fails it
+// skips the suite's module laws — the same probe-and-skip law the cmake
+// bridge rides.
 static bool modules_supported() {
     const std::string root = "/tmp/vcpm-v17-modprobe";
     fs::remove_all(root);
@@ -604,9 +606,8 @@ static bool modules_supported() {
                "export module probe;\nexport int probe_val() { return 1; }\n");
     for (const char* cxx : {"g++", "clang++"}) {
         if (run("command -v " + std::string(cxx)).code != 0) continue;
-        const auto r =
-            run(std::string(cxx) + " -std=c++20 -c '" + root +
-                "/probe.cppm' -o '" + root + "/probe.o'");
+        const auto r = run(std::string(cxx) + " -fmodules -std=c++20 -c '" +
+                           root + "/probe.cppm' -o '" + root + "/probe.o'");
         fs::remove_all(root);
         return r.code == 0; // vcpm's choice IS the first compiler present
     }
