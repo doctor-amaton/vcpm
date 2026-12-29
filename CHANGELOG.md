@@ -4,7 +4,19 @@ All notable changes to vcpm, documented for users. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
-## 0.15.72 — current
+## 0.16.0 — current
+
+### Changed
+
+- **Plugins live in their own repos**: the bundled GLSL plugin is gone —
+  `vcpm-plugin-glsl`, and every plugin, is an independent repository you
+  install onto your `PATH` (a bare `"glsl"` entry resolves there; the
+  ecosystem law: each plugin owns its constraints — its build, its CI,
+  its releases). vcpm keeps the MECHANISM — the wire protocol, the
+  `plugins` declaration, the discovery laws — and the mechanism is
+  untouched. `make install` now ships exactly one binary: `vcpm`.
+
+## 0.15.72
 
 ### Added
 
