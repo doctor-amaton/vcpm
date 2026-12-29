@@ -895,14 +895,16 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         // one rule, per-edge vocabulary. The depfile is nasm's OWN (-MD:
         // Makefile format — but it names the MAIN FILE ALONE; %include is
         // NOT tracked (probed, nasm 2.16.01): the .inc freshness rides the
-        // edge's DECLARED order-only inputs, not the depfile), parsed by
+        // edge's DECLARED regular inputs, and the command assembles
+        // $nasm_src (the per-edge main source) so those inputs never ride
+        // nasm's command line), parsed by
         // ninja's gcc deps law. Same msvc exclusion as the GAS rules (no
         // GAS, no nasm under cl.exe; the text law: no gcc depfile flags
         // there).
         text += "rule nasm\n";
         {
             std::string cmd =
-                "nasm -f $nasm_format $nasm_includes -MD $out.d $in -o $out";
+                "nasm -f $nasm_format $nasm_includes -MD $out.d $nasm_src -o $out";
             text += "  command = " + cmd + "\n";
             text += "  description = NASM $out\n";
             text += "  depfile = $out.d\n";
@@ -1426,14 +1428,17 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                     // %include (probed: nasm 2.16.01's depfile names the
                     // MAIN FILE ALONE), so the depfile cannot carry the
                     // include's freshness. The emitter declares the
-                    // source's sibling .inc files as ORDER-ONLY inputs:
-                    // ninja's $in excludes order-only deps (probed), so
-                    // nasm's command line keeps exactly ONE input file —
-                    // while an edit to a .inc still dirties the edge,
-                    // nasm re-runs, the new value flows. The over-dep (a
-                    // sibling .inc this source never includes) is the
-                    // honest cost of nasm's gap — a missed .inc edit is
-                    // a stale binary, a bug factory.
+                    // source's sibling .inc files as REGULAR inputs: an
+                    // edit dirties the edge, nasm re-runs, the new value
+                    // flows. (Order-only was the first idea — PROVEN WRONG:
+                    // ninja's order-only deps enforce ORDER, not FRESHNESS;
+                    // a changed ||-input never dirties the edge.) The
+                    // regular inputs ride $in, so the rule's command takes
+                    // the source from the per-edge $nasm_src instead —
+                    // nasm's command line keeps exactly ONE input file.
+                    // The over-dep (a sibling .inc this source never
+                    // includes) is the honest cost of nasm's gap — a
+                    // missed .inc edit is a stale binary, a bug factory.
                     const fs::path sp(source);
                     std::string inc_inputs;
                     if (!sp.parent_path().empty()) {
@@ -1446,11 +1451,9 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                         std::sort(incs.begin(), incs.end()); // determinism
                         for (const auto& i : incs) inc_inputs += " " + i;
                     }
-                    std::string nasm_oo = oo_str;
-                    if (!inc_inputs.empty())
-                        nasm_oo += (nasm_oo.empty() ? " ||" : "") + inc_inputs;
-                    text += "build " + obj + ": nasm " + source + nasm_oo +
-                            "\n";
+                    text += "build " + obj + ": nasm " + source + inc_inputs +
+                            oo_str + "\n";
+                    text += "  nasm_src = " + source + "\n";
                     text += "  nasm_format = " + fmt + "\n";
                     // THE INCLUDE-SEARCH LAW (probed): nasm resolves %include
                     // relative to CWD — unlike gcc's quoted includes, which
