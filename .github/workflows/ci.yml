@@ -16,7 +16,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build clang glslang-tools nasm cmake
+          sudo apt-get install -y ninja-build clang glslang-tools nasm cmake pkg-config
 
       - name: Build
         run: make CXX=${{ matrix.compiler }} -j"$(nproc)"
@@ -31,3 +31,35 @@ jobs:
         run: |
           man --warnings -E UTF-8 -l -Tutf8 man/vcpm.1 >/dev/null
           man --warnings -E UTF-8 -l -Tutf8 man/vcpm.json.5 >/dev/null
+
+      - name: Upload the binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: vcpm-linux-${{ matrix.compiler == 'g++' && 'gcc' || 'clang' }}
+          path: build/vcpm
+
+  # The macOS channel: the suite measures the host instead of guessing it
+  # (probe-and-skip laws — cmake, nasm, clang-tidy, modules; hermetic avif
+  # stubs; the Mach-O evidence branches), so a bare runner proves the real
+  # product. The deps below are the ones the suite CANNOT fabricate: ninja
+  # builds the graphs, zstd compresses the tar.zst channel, glslang rides
+  # the shader laws, pkgconf feeds the .pc channel.
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: brew install ninja zstd glslang pkgconf
+
+      - name: Build
+        run: make -j"$(sysctl -n hw.ncpu)"
+
+      - name: Test
+        run: make check
+
+      - name: Upload the binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: vcpm-macos-arm64
+          path: build/vcpm
