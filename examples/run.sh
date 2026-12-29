@@ -539,6 +539,17 @@ ex_asm_nasm() {
         skip "asm-nasm" "nasm not on PATH"
         return
     fi
+    # The example's nasmFormat is elf64 — the x86_64 object format; on
+    # any other host triple the object cannot link (ld says so, honestly,
+    # but the case should skip BEFORE the build, like test_assembly's
+    # arch gate). The fixture is x86_64-only by design.
+    case "$(uname -m)" in
+    x86_64 | amd64) ;;
+    *)
+        skip "asm-nasm" "the example's nasmFormat elf64 is x86_64-only"
+        return
+        ;;
+    esac
     assert "build exits 0" "$VCPM" build
     assert_out "the NASM object links and runs" "asm 42" "$VCPM" run
     case_end
