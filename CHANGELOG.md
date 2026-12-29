@@ -4,7 +4,17 @@ All notable changes to vcpm, documented for users. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
-## 0.16.0 — current
+## 0.16.1 — current
+
+### Fixed
+
+- **nasm `.inc` freshness**: editing an `%include`'d `.inc` now triggers
+  reassembly. nasm's `-MD` depfile names the main file alone — the
+  includes were invisible to it — so the nasm edge now declares its
+  source's sibling `.inc` files as regular inputs. Before this, a `.inc`
+  edit left the edge clean and the binary stale.
+
+## 0.16.0
 
 ### Changed
 
