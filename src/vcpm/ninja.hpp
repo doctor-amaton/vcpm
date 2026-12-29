@@ -893,9 +893,12 @@ inline result emit(const manifest::model& m, const toolchain& tc,
         // variable ($nasm_format): the target's "nasmFormat" override wins,
         // the inferred triple format (main.cpp's probe) is the fallback —
         // one rule, per-edge vocabulary. The depfile is nasm's OWN (-MD:
-        // Makefile format, %include tracked — probed), parsed by ninja's
-        // gcc deps law. Same msvc exclusion as the GAS rules (no GAS, no
-        // nasm under cl.exe; the text law: no gcc depfile flags there).
+        // Makefile format — but it names the MAIN FILE ALONE; %include is
+        // NOT tracked (probed, nasm 2.16.01): the .inc freshness rides the
+        // edge's DECLARED sibling inputs, not the depfile), parsed by
+        // ninja's gcc deps law. Same msvc exclusion as the GAS rules (no
+        // GAS, no nasm under cl.exe; the text law: no gcc depfile flags
+        // there).
         text += "rule nasm\n";
         {
             std::string cmd =
@@ -1419,8 +1422,29 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                                        " triple");
                         continue;
                     }
-                    text += "build " + obj + ": nasm " + source + oo_str +
-                            "\n";
+                    // THE .INC FRESHNESS LAW — nasm's -MD does NOT track
+                    // %include (probed: nasm 2.16.01's depfile names the
+                    // MAIN FILE ALONE), so the depfile cannot carry the
+                    // include's freshness. The emitter declares the
+                    // source's sibling .inc files as REGULAR inputs: an
+                    // edit dirties the edge, nasm re-runs, the new value
+                    // flows. The over-dep (a sibling .inc this source
+                    // never includes) is the honest cost of nasm's gap —
+                    // a missed .inc edit is a stale binary, a bug factory.
+                    const fs::path sp(source);
+                    std::string inc_inputs;
+                    if (!sp.parent_path().empty()) {
+                        std::vector<std::string> incs;
+                        std::error_code inc_ec;
+                        for (const auto& e : fs::directory_iterator(
+                                 sp.parent_path(), inc_ec))
+                            if (e.path().extension() == ".inc")
+                                incs.push_back(e.path().generic_string());
+                        std::sort(incs.begin(), incs.end()); // determinism
+                        for (const auto& i : incs) inc_inputs += " " + i;
+                    }
+                    text += "build " + obj + ": nasm " + source + inc_inputs +
+                            oo_str + "\n";
                     text += "  nasm_format = " + fmt + "\n";
                     // THE INCLUDE-SEARCH LAW (probed): nasm resolves %include
                     // relative to CWD — unlike gcc's quoted includes, which
@@ -1428,7 +1452,6 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                     // source's own directory rides -I, mirroring the
                     // quoted-include resolution (nested includes beyond the
                     // first level are not supported).
-                    const fs::path sp(source);
                     if (!sp.parent_path().empty())
                         text += "  nasm_includes = -I" +
                                 sp.parent_path().generic_string() + "\n";

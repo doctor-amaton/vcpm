@@ -309,7 +309,8 @@ nasm_val:
               "the nasm binary runs — got: " + trim(r.out));
 
     // t4: INCREMENTAL REASSEMBLY — editing the %include'd .inc flows the
-    // new value into the binary (nasm's -MD depfile tracks it).
+    // new value into the binary (the edge's DECLARED sibling .inc inputs
+    // carry the freshness — nasm's -MD does not track %include).
     write_file(root + "/src/consts.inc", "%define ADDVAL 100\n");
     const auto b2 = run("cd '" + root + "' && '" + g_vcpm + "' build");
     const auto r2 = run("'" + root + "/.build/bin/app'");
