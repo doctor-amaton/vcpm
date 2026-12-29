@@ -47,9 +47,10 @@ By default this installs to `/usr/local/bin`. To choose a prefix:
 make install PREFIX=/usr
 ```
 
-Two binaries are installed: `vcpm` and `vcpm-plugin-glsl`. Man pages are
+One binary is installed: `vcpm`. Man pages are
 installed alongside: `man vcpm` (commands) and `man vcpm.json` (manifest
-format).
+format). Plugins live in their own repos — `vcpm-plugin-<name>` on your
+`PATH` (see [docs/plugins.md](docs/plugins.md)).
 
 ## Quick start
 

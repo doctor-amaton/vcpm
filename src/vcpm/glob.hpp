@@ -1,5 +1,7 @@
 // src/vcpm/glob.hpp — THE glob law: one implementation, shared by the vcpm
-// core and its bundled plugins (vcpm-plugin-glsl includes this header too).
+// core and external plugins (vcpm-plugin-glsl vendors this header — the
+// wire protocol is the contract; the header is a convenience, vendored
+// with its provenance).
 //
 // WHY ONE HOME: pattern semantics that diverge between the core and a plugin
 // are a bug factory. The law, pinned by the suites:

@@ -461,7 +461,7 @@ static void test_defines_reach_compile_edges() {
 // ---------------------------------------------------------------------------
 // 4. self-hosting : the repo-root vcpm.json builds vcpm with vcpm.
 //    The proof sequence: the manifest validates -> `vcpm build` lands
-//    .build/bin/vcpm + .build/bin/vcpm-plugin-glsl -> the self-built CLI
+//    .build/bin/vcpm -> the self-built CLI
 //    works (--help, validate) -> a rebuild is a clean no-op -> the self-built
 //    CLI passes the contract suite (the deepest automatic proof).
 // ---------------------------------------------------------------------------
@@ -505,8 +505,6 @@ static void test_self_hosting() {
     CHECK_MSG(b.code == 0, "vcpm build at the repo root succeeds: " + b.out);
     CHECK_MSG(file_exists(root + "/.build/bin/vcpm"),
               "the self-built CLI exists");
-    CHECK_MSG(file_exists(root + "/.build/bin/vcpm-plugin-glsl"),
-              "the self-built GLSL plugin exists");
 
     // 4c: the self-built CLI works.
     auto h = run("cd " + root + " && ./.build/bin/vcpm --help");

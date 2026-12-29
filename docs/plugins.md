@@ -82,10 +82,12 @@ The rules of the wire:
 
 ## The GLSL plugin
 
-`vcpm-plugin-glsl` ships with vcpm: GLSL sources in, SPIR-V out. It
-supports vertex, fragment, and compute stages, and rides the same
-protocol any plugin does — it is the reference implementation, not a
-special case.
+`vcpm-plugin-glsl` lives in its own repo (the ecosystem law: plugins
+live in their own repos, with their own constraints): GLSL sources in,
+SPIR-V out. It supports vertex, fragment, and compute stages, and rides
+the same protocol any plugin does — it is the reference implementation,
+not a special case. Install it on your `PATH` (a bare `"glsl"` entry
+resolves there); the examples' plugin case skips honestly without it.
 
 ## Writing a plugin
 

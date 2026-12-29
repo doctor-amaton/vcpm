@@ -19,7 +19,7 @@ HEADERS := src/vcpm/json.hpp src/vcpm/glob.hpp src/vcpm/lockfile.hpp src/vcpm/co
 
 PREFIX ?= /usr/local
 
-all: $(BUILD)/vcpm $(BUILD)/vcpm-plugin-glsl $(BUILD)/test_manifest $(BUILD)/test_ninja $(BUILD)/test_install $(BUILD)/test_custom $(BUILD)/test_dogfood $(BUILD)/test_sysdeps $(BUILD)/test_globs $(BUILD)/test_plugins $(BUILD)/test_glsl_plugin $(BUILD)/test_plugin_sysdeps $(BUILD)/test_selfhost $(BUILD)/test_dist $(BUILD)/test_lockfile $(BUILD)/test_compdb $(BUILD)/test_prefix_install $(BUILD)/test_uninstall $(BUILD)/test_registries $(BUILD)/test_path_deps $(BUILD)/test_git_deps $(BUILD)/test_cross $(BUILD)/test_library_interop $(BUILD)/test_distro_packaging $(BUILD)/test_modern_cpp $(BUILD)/test_adoption $(BUILD)/test_assembly $(BUILD)/test_export $(BUILD)/test_transitive_graph $(BUILD)/test_when_fold $(BUILD)/test_topological $(BUILD)/test_lockfile_v2 $(BUILD)/test_env $(BUILD)/test_cchannel $(BUILD)/test_optchannel $(BUILD)/test_exports $(BUILD)/test_sbom_and_add $(BUILD)/test_evidence $(BUILD)/test_sbom $(BUILD)/test_config $(BUILD)/test_cli $(BUILD)/test_prebuilt $(BUILD)/test_favorite_color $(BUILD)/test_structure $(BUILD)/test_soname $(BUILD)/test_system_first $(BUILD)/test_channel_policy $(BUILD)/test_appimage
+all: $(BUILD)/vcpm $(BUILD)/test_manifest $(BUILD)/test_ninja $(BUILD)/test_install $(BUILD)/test_custom $(BUILD)/test_dogfood $(BUILD)/test_sysdeps $(BUILD)/test_globs $(BUILD)/test_plugins $(BUILD)/test_plugin_sysdeps $(BUILD)/test_selfhost $(BUILD)/test_dist $(BUILD)/test_lockfile $(BUILD)/test_compdb $(BUILD)/test_prefix_install $(BUILD)/test_uninstall $(BUILD)/test_registries $(BUILD)/test_path_deps $(BUILD)/test_git_deps $(BUILD)/test_cross $(BUILD)/test_library_interop $(BUILD)/test_distro_packaging $(BUILD)/test_modern_cpp $(BUILD)/test_adoption $(BUILD)/test_assembly $(BUILD)/test_export $(BUILD)/test_transitive_graph $(BUILD)/test_when_fold $(BUILD)/test_topological $(BUILD)/test_lockfile_v2 $(BUILD)/test_env $(BUILD)/test_cchannel $(BUILD)/test_optchannel $(BUILD)/test_exports $(BUILD)/test_sbom_and_add $(BUILD)/test_evidence $(BUILD)/test_sbom $(BUILD)/test_config $(BUILD)/test_cli $(BUILD)/test_prebuilt $(BUILD)/test_favorite_color $(BUILD)/test_structure $(BUILD)/test_soname $(BUILD)/test_system_first $(BUILD)/test_channel_policy $(BUILD)/test_appimage
 
 # The CLI is several translation units: main.cpp (the dispatch shell)
 # links with the organs (cli_util, resolution, install, build, export,
@@ -41,12 +41,6 @@ $(BUILD)/%.o: src/vcpm/%.cpp $(HEADERS) | $(BUILD)
 
 $(BUILD)/vcpm: $(CLI_OBJS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ $(CLI_OBJS)
-
-# The bundled GLSL plugin: first-party C++, same flags, vendored nlohmann.
-# It is a normal program speaking the plugin wire protocol — product knowledge
-# about GLSL lives HERE, never in the schema.
-$(BUILD)/vcpm-plugin-glsl: src/plugins/glsl_main.cpp third_party/nlohmann/json.hpp $(HEADERS) | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ src/plugins/glsl_main.cpp
 
 $(BUILD)/test_manifest: tests/test_manifest.cpp $(HEADERS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ tests/test_manifest.cpp
@@ -71,9 +65,6 @@ $(BUILD)/test_globs: tests/test_globs.cpp $(HEADERS) | $(BUILD)
 
 $(BUILD)/test_plugins: tests/test_plugins.cpp $(HEADERS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ tests/test_plugins.cpp
-
-$(BUILD)/test_glsl_plugin: tests/test_glsl_plugin.cpp $(HEADERS) $(BUILD)/vcpm-plugin-glsl | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ tests/test_glsl_plugin.cpp
 
 $(BUILD)/test_plugin_sysdeps: tests/test_plugin_sysdeps.cpp $(HEADERS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ tests/test_plugin_sysdeps.cpp
@@ -189,7 +180,7 @@ $(BUILD)/test_appimage: tests/test_appimage.cpp $(HEADERS) | $(BUILD)
 $(BUILD):
 	mkdir -p $(BUILD)
 
-check: $(BUILD)/test_manifest $(BUILD)/test_ninja $(BUILD)/test_install $(BUILD)/test_custom $(BUILD)/test_dogfood $(BUILD)/test_sysdeps $(BUILD)/test_globs $(BUILD)/test_plugins $(BUILD)/test_glsl_plugin $(BUILD)/test_plugin_sysdeps $(BUILD)/test_selfhost $(BUILD)/test_dist $(BUILD)/test_lockfile $(BUILD)/test_compdb $(BUILD)/test_prefix_install $(BUILD)/test_uninstall $(BUILD)/test_registries $(BUILD)/test_path_deps $(BUILD)/test_git_deps $(BUILD)/test_cross $(BUILD)/test_library_interop $(BUILD)/test_distro_packaging $(BUILD)/test_modern_cpp $(BUILD)/test_adoption $(BUILD)/test_assembly $(BUILD)/test_export $(BUILD)/test_transitive_graph $(BUILD)/test_when_fold $(BUILD)/test_topological $(BUILD)/test_lockfile_v2 $(BUILD)/test_env $(BUILD)/test_cchannel $(BUILD)/test_optchannel $(BUILD)/test_exports $(BUILD)/test_sbom_and_add $(BUILD)/test_evidence $(BUILD)/test_sbom $(BUILD)/test_config $(BUILD)/test_cli $(BUILD)/test_prebuilt $(BUILD)/test_favorite_color $(BUILD)/test_structure $(BUILD)/test_soname $(BUILD)/test_system_first $(BUILD)/test_channel_policy $(BUILD)/test_appimage $(BUILD)/vcpm
+check: $(BUILD)/test_manifest $(BUILD)/test_ninja $(BUILD)/test_install $(BUILD)/test_custom $(BUILD)/test_dogfood $(BUILD)/test_sysdeps $(BUILD)/test_globs $(BUILD)/test_plugins $(BUILD)/test_plugin_sysdeps $(BUILD)/test_selfhost $(BUILD)/test_dist $(BUILD)/test_lockfile $(BUILD)/test_compdb $(BUILD)/test_prefix_install $(BUILD)/test_uninstall $(BUILD)/test_registries $(BUILD)/test_path_deps $(BUILD)/test_git_deps $(BUILD)/test_cross $(BUILD)/test_library_interop $(BUILD)/test_distro_packaging $(BUILD)/test_modern_cpp $(BUILD)/test_adoption $(BUILD)/test_assembly $(BUILD)/test_export $(BUILD)/test_transitive_graph $(BUILD)/test_when_fold $(BUILD)/test_topological $(BUILD)/test_lockfile_v2 $(BUILD)/test_env $(BUILD)/test_cchannel $(BUILD)/test_optchannel $(BUILD)/test_exports $(BUILD)/test_sbom_and_add $(BUILD)/test_evidence $(BUILD)/test_sbom $(BUILD)/test_config $(BUILD)/test_cli $(BUILD)/test_prebuilt $(BUILD)/test_favorite_color $(BUILD)/test_structure $(BUILD)/test_soname $(BUILD)/test_system_first $(BUILD)/test_channel_policy $(BUILD)/test_appimage $(BUILD)/vcpm
 	./$(BUILD)/test_manifest ./$(BUILD)/vcpm
 	./$(BUILD)/test_ninja ./$(BUILD)/vcpm
 	./$(BUILD)/test_install ./$(BUILD)/vcpm
@@ -198,7 +189,6 @@ check: $(BUILD)/test_manifest $(BUILD)/test_ninja $(BUILD)/test_install $(BUILD)
 	./$(BUILD)/test_sysdeps ./$(BUILD)/vcpm
 	./$(BUILD)/test_globs ./$(BUILD)/vcpm
 	./$(BUILD)/test_plugins ./$(BUILD)/vcpm
-	./$(BUILD)/test_glsl_plugin ./$(BUILD)/vcpm
 	./$(BUILD)/test_plugin_sysdeps ./$(BUILD)/vcpm
 	./$(BUILD)/test_selfhost ./$(BUILD)/vcpm
 	./$(BUILD)/test_dist ./$(BUILD)/vcpm
@@ -240,22 +230,24 @@ check: $(BUILD)/test_manifest $(BUILD)/test_ninja $(BUILD)/test_install $(BUILD)
 # The examples suite: every documented example, built by the real vcpm
 # binary, with its observable result asserted. Skips are honest — a case
 # the machine cannot prove reports why, instead of passing silently.
-examples: $(BUILD)/vcpm $(BUILD)/vcpm-plugin-glsl
-	./examples/run.sh ./$(BUILD)/vcpm ./$(BUILD)/vcpm-plugin-glsl
+examples: $(BUILD)/vcpm
+	./examples/run.sh ./$(BUILD)/vcpm
 
 # Single-binary install — the npm `install -g` moment. The product
-# pair (vcpm + vcpm-plugin-glsl) lands in $(PREFIX)/bin; nothing else, ever.
-# The sacred law extends here: install/uninstall touch ONLY $(PREFIX)/bin
-# and $(PREFIX)/share/man — never the source tree, never .git.
-install: $(BUILD)/vcpm $(BUILD)/vcpm-plugin-glsl
+# (vcpm) lands in $(PREFIX)/bin; nothing else, ever. Plugins live in
+# their own repos (vcpm-plugin-<name> on PATH) — the ecosystem carries
+# them, not the install. The sacred law extends here: install/uninstall
+# touch ONLY $(PREFIX)/bin and $(PREFIX)/share/man — never the source
+# tree, never .git.
+install: $(BUILD)/vcpm
 	mkdir -p $(PREFIX)/bin
-	install -m 755 $(BUILD)/vcpm $(BUILD)/vcpm-plugin-glsl $(PREFIX)/bin/
+	install -m 755 $(BUILD)/vcpm $(PREFIX)/bin/
 	mkdir -p $(PREFIX)/share/man/man1 $(PREFIX)/share/man/man5
 	install -m 644 man/vcpm.1 $(PREFIX)/share/man/man1/
 	install -m 644 man/vcpm.json.5 $(PREFIX)/share/man/man5/
 
 uninstall:
-	rm -f $(PREFIX)/bin/vcpm $(PREFIX)/bin/vcpm-plugin-glsl
+	rm -f $(PREFIX)/bin/vcpm
 	rm -f $(PREFIX)/share/man/man1/vcpm.1 $(PREFIX)/share/man/man5/vcpm.json.5
 
 clean:

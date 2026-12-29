@@ -9,11 +9,6 @@
       "src": ["src/vcpm/main.cpp", "src/vcpm/cli_util.cpp", "src/vcpm/resolution.cpp", "src/vcpm/install.cpp", "src/vcpm/build.cpp", "src/vcpm/export.cpp", "src/vcpm/package.cpp", "src/vcpm/init.cpp", "src/vcpm/run.cpp", "src/vcpm/test.cpp", "src/vcpm/doctor.cpp", "src/vcpm/usage.cpp", "src/vcpm/config_cli.cpp", "src/vcpm/compdb_cli.cpp", "src/vcpm/validate.cpp", "src/vcpm/license_gate.cpp", "src/vcpm/sbom_cli.cpp", "src/vcpm/mutators.cpp"],
       "includeDirs": ["src", "third_party"]
     },
-    "vcpm-plugin-glsl": {
-      "type": "app",
-      "src": ["src/plugins/glsl_main.cpp"],
-      "includeDirs": ["src", "third_party"]
-    },
     "tests": {
       "type": "test",
       "src": ["tests/*.cpp"],
@@ -21,7 +16,7 @@
     }
   },
   "install": {
-    "targets": ["vcpm", "vcpm-plugin-glsl"]
+    "targets": ["vcpm"]
   },
   "scripts": {
     "test": "rc=0; for t in .build/bin/test_*; do [ -x \"$t\" ] || continue; \"$t\" .build/bin/vcpm || rc=1; done; exit $rc"

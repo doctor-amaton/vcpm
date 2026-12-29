@@ -3,8 +3,9 @@
 // THE LAW: vcpm distributes as ONE binary
 // on PATH — the npm `install -g` moment. The contract, in evidence:
 //
-//   1. `make install PREFIX=<dir>` lands EXECUTABLE vcpm AND
-//      vcpm-plugin-glsl at <dir>/bin/ — the product pair, no more, no less.
+//   1. `make install PREFIX=<dir>` lands EXECUTABLE vcpm at <dir>/bin/ —
+//      the product, no more, no less (plugins live in their own repos,
+//      vcpm-plugin-<name> on PATH — the install never carries them).
 //      A test binary must be runnable; the same honesty applies to a
 //      distributed binary: it must RUN, not merely exist.
 //   2. POSITION INDEPENDENCE — the installed binary works from ANY cwd:
@@ -107,28 +108,25 @@ static void find_root() {
 // 1. install lands the product pair, executable
 // ---------------------------------------------------------------------------
 
-static void test_install_lands_product_pair() {
+static void test_install_lands_the_product() {
     if (g_root.empty()) return; // honest skip, no phantom checks
     std::string prefix = g_tmp + "/prefix1";
     auto r = run("make -C " + g_root + " install PREFIX=" + prefix);
     CHECK_MSG(r.code == 0, "make install must exit 0: " + r.out);
     CHECK_MSG(file_exists(prefix + "/bin/vcpm"),
               "install must land bin/vcpm");
-    CHECK_MSG(file_exists(prefix + "/bin/vcpm-plugin-glsl"),
-              "install must land bin/vcpm-plugin-glsl — the product pair "
-              "rides together (bare plugin entries resolve through PATH)");
     // The installed binary must RUN, not merely exist (the sidecar lesson:
     // a test binary must be executable; a distributed binary must be too).
     auto h = run(prefix + "/bin/vcpm --help");
     CHECK_MSG(h.code == 0, "the installed vcpm must be executable: " + h.out);
     CHECK_MSG(h.out.find("usage:") != std::string::npos,
               "the installed vcpm must answer --help with usage");
-    // Nothing ELSE may land: install places the product pair, no more.
+    // Nothing ELSE may land: install places the product, no more.
     int extra = 0;
     std::error_code ec;
     for (auto& e : fs::directory_iterator(prefix + "/bin", ec)) {
         std::string name = e.path().filename().string();
-        if (name != "vcpm" && name != "vcpm-plugin-glsl") ++extra;
+        if (name != "vcpm") ++extra;
     }
     CHECK_EQ(extra, 0);
 }
@@ -185,7 +183,7 @@ static void test_install_is_idempotent() {
 // 4. uninstall removes exactly what install placed
 // ---------------------------------------------------------------------------
 
-static void test_uninstall_removes_product_pair() {
+static void test_uninstall_removes_the_product() {
     if (g_root.empty()) return;
     std::string prefix = g_tmp + "/prefix4";
     auto i = run("make -C " + g_root + " install PREFIX=" + prefix);
@@ -194,8 +192,6 @@ static void test_uninstall_removes_product_pair() {
     CHECK_MSG(u.code == 0, "make uninstall must exit 0: " + u.out);
     CHECK_MSG(!file_exists(prefix + "/bin/vcpm"),
               "uninstall must remove bin/vcpm");
-    CHECK_MSG(!file_exists(prefix + "/bin/vcpm-plugin-glsl"),
-              "uninstall must remove bin/vcpm-plugin-glsl");
     // The sacred law: uninstall touches ONLY what install placed. The source
     // tree must survive — it is the evidence, not the artifact.
     CHECK_MSG(file_exists(g_root + "/src/vcpm/main.cpp"),
@@ -252,10 +248,10 @@ int main(int argc, char** argv) {
     if (g_tmp.empty()) return harness::summary("test_dist");
     find_root();
 
-    test_install_lands_product_pair();
+    test_install_lands_the_product();
     test_installed_binary_is_position_independent();
     test_install_is_idempotent();
-    test_uninstall_removes_product_pair();
+    test_uninstall_removes_the_product();
     test_version_stamp();
 
     return harness::summary("test_dist");

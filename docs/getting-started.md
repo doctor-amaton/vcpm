@@ -28,7 +28,7 @@ make
 sudo make install        # or: make install PREFIX=/usr
 ```
 
-This installs `vcpm`, `vcpm-plugin-glsl`, and the man pages. Dependencies are
+This installs `vcpm` and the man pages. Dependencies are
 resolved with [vcpkg](https://vcpkg.io/), which must be on your `PATH` for
 vcpkg-channel deps. Set `VCPKG_ROOT` to your vcpkg checkout to enable version
 pinning against its registry. Without it, vcpkg-channel deps use bare names

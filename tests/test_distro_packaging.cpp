@@ -676,8 +676,6 @@ static void test_bootstrap_invariant() {
                                trim(m.out));
     CHECK_MSG(fs::exists(tmp + "/build/vcpm"),
               "the cold-built vcpm exists — got: " + trim(m.out));
-    CHECK_MSG(fs::exists(tmp + "/build/vcpm-plugin-glsl"),
-              "the bundled plugin cold-compiles — got: " + trim(m.out));
     const auto v = run("'" + tmp + "/build/vcpm' --version");
     CHECK_MSG(v.code == 0 && contains(v.out, "vcpm"),
               "the cold-built vcpm runs — got: " + trim(v.out));

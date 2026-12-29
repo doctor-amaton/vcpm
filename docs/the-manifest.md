@@ -223,7 +223,9 @@ Declare it in `plugins`, then use it as a target `type`:
 A bare name resolves to `vcpm-plugin-<name>` on your `PATH`; a path entry
 points at a repo-relative executable. Plugins use a simple stdio protocol
 (open config, closed protocol), and vcpm forwards the target's fields
-verbatim. `vcpm-plugin-glsl` (GLSL → SPIR-V) ships with vcpm.
+verbatim. Plugins live in their own repos — `vcpm-plugin-glsl` (GLSL →
+SPIR-V) is the reference implementation; install it on your `PATH` (see
+[plugins.md](plugins.md)).
 
 ## Next steps
 

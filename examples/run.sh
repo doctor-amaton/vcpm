@@ -14,7 +14,9 @@
 # never a fake pass.
 #
 # usage: examples/run.sh [vcpm-path] [glsl-plugin-path]
-#        defaults: <repo>/build/vcpm and <repo>/build/vcpm-plugin-glsl
+#        defaults: <repo>/build/vcpm; the glsl plugin is EXTERNAL
+#        (vcpm-plugin-glsl on PATH — its own repo; the plugin case skips
+#        honestly without it)
 
 set -u
 
