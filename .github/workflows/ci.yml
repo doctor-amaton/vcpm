@@ -16,7 +16,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build clang glslang-tools nasm cmake pkg-config
+          sudo apt-get install -y ninja-build clang glslang-tools nasm cmake pkg-config zstd
 
       - name: Build
         run: make CXX=${{ matrix.compiler }} -j"$(nproc)"

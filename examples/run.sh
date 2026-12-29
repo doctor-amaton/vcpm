@@ -572,12 +572,32 @@ ex_profiles() {
 # docs/build-shapes.md — "C++20 modules": interfaces compile, importers
 # ride declared deps on them, and the app runs. The ladder's
 # test_modern_cpp gates this channel per toolchain; this case proves the
-# guide's example end-to-end.
+# guide's example end-to-end — through the SAME capability probe (the
+# flag vcpm emits is -fmodules, riding cppflags; GCC 13 and Apple clang
+# cannot ride the whole invocation, and the case skips honestly).
 ex_modules() {
     use_example modules || return
-    assert "build exits 0" "$VCPM" build
-    assert_out "the module app runs" "mod 42" "$VCPM" run
-    case_end
+    local probe_dir probe_cxx
+    probe_dir="$(mktemp -d)"
+    printf 'export module probe;\nexport int probe_val() { return 1; }\n' \
+        > "$probe_dir/probe.cppm"
+    for probe_cxx in g++ clang++; do
+        command -v "$probe_cxx" > /dev/null 2>&1 || continue
+        # The FIRST compiler present IS vcpm's choice — its verdict decides.
+        if "$probe_cxx" -fmodules -std=c++20 -c "$probe_dir/probe.cppm" \
+            -o "$probe_dir/probe.o" > /dev/null 2>&1; then
+            rm -rf "$probe_dir"
+            assert "build exits 0" "$VCPM" build
+            assert_out "the module app runs" "mod 42" "$VCPM" run
+            case_end
+        else
+            rm -rf "$probe_dir"
+            skip "modules" "the toolchain cannot compile \`export module\` with -fmodules"
+        fi
+        return
+    done
+    rm -rf "$probe_dir"
+    skip "modules" "no C++ compiler on PATH"
 }
 
 # --- Phase 3: dependency channels (docs/dependencies.md) -------------------
