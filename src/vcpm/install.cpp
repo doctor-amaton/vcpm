@@ -1007,12 +1007,13 @@ bool write_generated_vcpkg_manifest(
             // lock when one exists and the baseline is probeable.
             const auto locked = lock_deps.find(kv.first);
             if (locked != lock_deps.end()) {
-                ++unpinned_locked;
                 if (!baseline.empty()) {
                     nlohmann::json ov;
                     ov["name"] = kv.first;
                     ov["version"] = locked->second;
                     overrides.push_back(std::move(ov));
+                } else {
+                    ++unpinned_locked; // rode bare — noted below
                 }
             }
         }
