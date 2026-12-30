@@ -76,6 +76,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
       - name: Download binaries
         uses: actions/download-artifact@v4
         with:
@@ -104,7 +106,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -x
-          gh release delete latest --cleanup-tag -y || true
+          # drop any previous rolling release + tag straight through the API —
+          # gh release delete shells out to git for --cleanup-tag, and that
+          # was the whole failure: no repo context, git dies, release never
+          # gets replaced
+          gh api -X DELETE "repos/${{ github.repository }}/releases/tags/latest" || true
+          gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/latest" || true
           gh release create latest dist/vcpm-linux-x86_64 dist/vcpm-macos-arm64 \
             --target "${GITHUB_SHA}" \
             --title "Rolling latest" \
