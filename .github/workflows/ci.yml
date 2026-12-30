@@ -43,14 +43,17 @@ jobs:
   # stubs; the Mach-O evidence branches), so a bare runner proves the real
   # product. The deps below are the ones the suite CANNOT fabricate: ninja
   # builds the graphs, zstd compresses the tar.zst channel, glslang rides
-  # the shader laws, pkgconf feeds the .pc channel.
+  # the shader laws, pkgconf feeds the .pc channel, and coreutils gives
+  # the never-hangs suite its `gtimeout` timer — Apple ships no `timeout`,
+  # and the probe degrades gracefully without it, but the failsafe is
+  # better present than absent.
   macos:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
       - name: Install build dependencies
-        run: brew install ninja zstd glslang pkgconf
+        run: brew install ninja zstd glslang pkgconf coreutils
 
       - name: Build
         run: make -j"$(sysctl -n hw.ncpu)"
