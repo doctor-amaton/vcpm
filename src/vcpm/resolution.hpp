@@ -31,6 +31,15 @@ namespace vcpm::cli {
 // stands; the block only ADDS names the project has not constrained.
 void merge_when_blocks(vcpm::manifest::model& m, const platform_id& plat);
 
+// ${triplet} — the include-path variable, resolved against the installed
+// vcpkg triplet: a manifest writes .dependencies/installed/${triplet}/...
+// and the build substitutes the one triplet directory scan_triplets finds —
+// the same value the libs-form -I synthesis rides, so the two never drift.
+// Honest death: ${triplet} with no installed triplet (it implies deps are
+// installed) or with more than one (ambiguous) is named, never guessed. A
+// manifest that never writes ${triplet} is a no-op — no scan, no demand.
+bool expand_triplet_vars(vcpm::manifest::model& m, const std::string& root_s);
+
 // Resolve the --target axis: flag beats env; no flag and no env = the
 // native build. On success the profile is live in the CLI globals; on
 // failure a diagnostic is already on stderr and the caller returns 1.

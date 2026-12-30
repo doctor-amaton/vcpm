@@ -727,6 +727,11 @@ project_generation generate_project(const std::string& manifest) {
     if (!write_export_maps(g.manifest, tc, g.root_s, active_triple))
         return g;
 
+    // ${triplet} — resolve the include-path variable against the installed
+    // triplet BEFORE the emitter sees the model: the emitter takes plain
+    // paths, the variable is a resolution concern, not an emission one.
+    if (!expand_triplet_vars(g.manifest, g.root_s)) return g;
+
     const auto emitted =
         vcpm::ninja::emit(g.manifest, tc, fs::path(g.root_s), g.ext_deps,
                           manifest, pr.plans, g_build_prefix, nasm_format,

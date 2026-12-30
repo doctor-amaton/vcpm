@@ -1036,6 +1036,68 @@ std::string probe_registry_baseline() {
     return trim(out);
 }
 
+// ${triplet} — the include-path variable. A manifest writes
+// .dependencies/installed/${triplet}/include/... and the build substitutes
+// the one installed triplet directory — the SAME value the libs-form -I
+// synthesis rides (resolve_external_deps), so the two can never drift.
+// Honest death: ${triplet} with no installed triplet (it implies deps are
+// installed — run `vcpm install`) or with more than one (ambiguous) is
+// named, never guessed. A manifest that never writes ${triplet} is a
+// no-op: no scan, no demand, no noise. The emitter only ever sees plain
+// paths — the variable dies here, at resolution.
+bool expand_triplet_vars(vcpm::manifest::model& m,
+                         const std::string& root_s) {
+    bool uses = false;
+    for (const auto& t : m.targets) {
+        for (const auto& d : t.include_dirs)
+            if (d.find("${triplet}") != std::string::npos) {
+                uses = true;
+                break;
+            }
+        if (!uses)
+            for (const auto& d : t.public_include_dirs)
+                if (d.find("${triplet}") != std::string::npos) {
+                    uses = true;
+                    break;
+                }
+        if (uses) break;
+    }
+    if (!uses) return true; // no ${triplet} anywhere — stay out of the way
+
+    const std::string installed_s =
+        (fs::path(root_s) / ".dependencies" / "installed").string();
+    const std::vector<std::string> triplets = scan_triplets(installed_s);
+    if (triplets.empty()) {
+        std::fprintf(stderr,
+                     "vcpm: error: includeDirs reference ${triplet} but no "
+                     "triplet is installed; run `vcpm install` first\n");
+        return false;
+    }
+    if (triplets.size() > 1) {
+        std::fprintf(stderr,
+                     "vcpm: error: ${triplet} is ambiguous: found %zu "
+                     "triplets under .dependencies/installed/; expected "
+                     "exactly one\n",
+                     triplets.size());
+        return false;
+    }
+    const std::string& triplet = triplets[0];
+    auto expand = [&triplet](std::vector<std::string>& dirs) {
+        for (auto& d : dirs) {
+            size_t pos = 0;
+            while ((pos = d.find("${triplet}", pos)) != std::string::npos) {
+                d.replace(pos, 10, triplet); // strlen("${triplet}")
+                pos += triplet.size();
+            }
+        }
+    };
+    for (auto& t : m.targets) {
+        expand(t.include_dirs);
+        expand(t.public_include_dirs);
+    }
+    return true;
+}
+
 // Link flags come from pkg-config, not filename archaeology. Every
 // top-level dep with a string spec is queried (--cflags, --libs) with
 // PKG_CONFIG_PATH pointed at .dependencies/installed/<triplet>/lib/pkgconfig.
