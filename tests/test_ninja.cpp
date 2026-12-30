@@ -884,6 +884,112 @@ static void test_emit_lang_cxx_routes_c_to_cxx_channel() {
 }
 
 // ---------------------------------------------------------------------------
+// THE FRAMEWORKS MERGE CHANNEL — the systemLibs precedent on Apple's link
+// concept. The parse law (closed shape, arrays of strings) and the emitter
+// law (-framework on link edges, outermost after systemLibs; msvc dies).
+// The fold itself rides merge_when_blocks' systemLibs loop — one code path,
+// pinned by the when-fold suites; here the emitter's input is the FOLDED
+// model (frameworks set on the target), which is what emit() consumes.
+// ---------------------------------------------------------------------------
+
+static void test_schema_when_frameworks_shape() {
+    auto ok = vcpm::manifest::validate(R"JSON({
+  "name": "f",
+  "targets": { "demo": { "type": "app", "src": ["a.cpp"],
+    "when": [ { "os": ["macos"], "frameworks": ["AppKit"] } ] } }
+})JSON", "vcpm.json");
+    CHECK_MSG(ok.ok, "when-block frameworks must be accepted");
+
+    auto not_array = vcpm::manifest::validate(R"JSON({
+  "name": "f",
+  "targets": { "demo": { "type": "app", "src": ["a.cpp"],
+    "when": [ { "os": ["macos"], "frameworks": "AppKit" } ] } }
+})JSON", "vcpm.json");
+    CHECK_MSG(!not_array.ok, "frameworks must be an array of strings");
+    CHECK_MSG(message_contains(not_array.errors, "frameworks"),
+              "diagnostic must name the frameworks field");
+
+    auto not_string = vcpm::manifest::validate(R"JSON({
+  "name": "f",
+  "targets": { "demo": { "type": "app", "src": ["a.cpp"],
+    "when": [ { "os": ["macos"], "frameworks": [7] } ] } }
+})JSON", "vcpm.json");
+    CHECK_MSG(!not_string.ok, "frameworks entries must be strings");
+}
+
+static void test_emit_frameworks_ride_link_edges() {
+    // The folded model: an app carrying frameworks + systemLibs. The
+    // emission law: -framework rides the SAME outermost layer as systemLibs,
+    // AFTER it (declaration order within the channel is the wire's truth).
+    std::string root = g_tmp + "/fw-link";
+    std::string manifest = R"JSON({
+  "name": "fixture",
+  "std": "c++20",
+  "targets": { "demo": { "type": "app", "src": ["app/*.cpp"] } }
+})JSON";
+    write_file(root + "/app/main.cpp", "int main() { return 0; }\n");
+    write_file(root + "/vcpm.json", manifest);
+    auto vr = vcpm::manifest::validate(manifest, "vcpm.json");
+    CHECK(vr.ok);
+    vr.manifest.targets[0].system_libs = {"foo"};
+    vr.manifest.targets[0].frameworks = {"AppKit", "CoreGraphics"};
+    auto r = vcpm::ninja::emit(vr.manifest, gcc_toolchain(),
+                               fs::path(root));
+    CHECK_MSG(r.ok, "frameworks manifest must emit");
+    CHECK_MSG(r.text.find(" -framework AppKit") != std::string::npos,
+              "frameworks must ride the link edge as -framework");
+    CHECK_MSG(r.text.find(" -framework CoreGraphics") != std::string::npos,
+              "every declared framework rides the link edge");
+    CHECK_MSG(r.text.find(" -lfoo -framework AppKit") != std::string::npos,
+              "frameworks ride OUTERMOST, after systemLibs (the order law)");
+
+    // The shared-lib edge carries them too (solink obeys the same law).
+    std::string root2 = g_tmp + "/fw-solink";
+    std::string manifest2 = R"JSON({
+  "name": "fixture",
+  "std": "c++20",
+  "targets": { "fwlib": { "type": "lib", "linkage": "shared",
+                          "src": ["src/*.cpp"] } }
+})JSON";
+    write_file(root2 + "/src/lib.cpp", "int fw() { return 1; }\n");
+    write_file(root2 + "/vcpm.json", manifest2);
+    auto vr2 = vcpm::manifest::validate(manifest2, "vcpm.json");
+    CHECK(vr2.ok);
+    vr2.manifest.targets[0].frameworks = {"AppKit"};
+    auto r2 = vcpm::ninja::emit(vr2.manifest, gcc_toolchain(),
+                                fs::path(root2));
+    CHECK_MSG(r2.ok, "shared-lib frameworks manifest must emit");
+    CHECK_MSG(r2.text.find(" -framework AppKit") != std::string::npos,
+              "solink edges must carry -framework too");
+}
+
+static void test_emit_frameworks_msvc_dies() {
+    // frameworks are an Apple-platform link concept — an msvc target
+    // carrying them dies at generation with a named diagnostic (the honest
+    // death law, the nasm-on-non-x86 precedent), never a silent drop.
+    std::string root = g_tmp + "/fw-msvc";
+    std::string manifest = R"JSON({
+  "name": "fixture",
+  "std": "c++20",
+  "targets": { "demo": { "type": "app", "src": ["app/*.cpp"] } }
+})JSON";
+    write_file(root + "/app/main.cpp", "int main() { return 0; }\n");
+    write_file(root + "/vcpm.json", manifest);
+    auto vr = vcpm::manifest::validate(manifest, "vcpm.json");
+    CHECK(vr.ok);
+    vr.manifest.targets[0].frameworks = {"AppKit"};
+    auto r = vcpm::ninja::emit(vr.manifest,
+                               vcpm::ninja::toolchain{"msvc", "", "cl.exe",
+                                                      "lib.exe"},
+                               fs::path(root));
+    CHECK_MSG(!r.ok, "msvc target carrying frameworks must die at emit");
+    bool named = false;
+    for (const auto& e : r.errors)
+        if (e.find("frameworks") != std::string::npos) named = true;
+    CHECK_MSG(named, "the msvc death must name the frameworks field");
+}
+
+// ---------------------------------------------------------------------------
 
 int main(int argc, char** argv) {
     if (argc > 1) {
@@ -907,6 +1013,7 @@ int main(int argc, char** argv) {
     test_schema_optimize_range();
     test_schema_still_rejects_unknown_fields();
     test_schema_lang_domain();
+    test_schema_when_frameworks_shape();
 
     // 2. emitter (pure)
     test_emit_deterministic();
@@ -923,6 +1030,8 @@ int main(int argc, char** argv) {
     test_emit_lib_dep_cycle_is_rejected();
     test_emit_c_rides_cc_by_default();
     test_emit_lang_cxx_routes_c_to_cxx_channel();
+    test_emit_frameworks_ride_link_edges();
+    test_emit_frameworks_msvc_dies();
 
     // 3. end-to-end
     test_e2e_build_and_run_static();

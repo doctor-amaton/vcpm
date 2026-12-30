@@ -35,8 +35,8 @@ namespace vcpm::manifest {
 // matches when EVERY predicate list present contains the target platform's
 // value — AND across predicate kinds, OR within a list; a block with NO
 // predicates matches unconditionally) and optional merge fields (src,
-// defines, systemLibs, asmFlags, exports, deps) that fold into the target
-// when it matches.
+// defines, systemLibs, frameworks, asmFlags, exports, deps) that fold into
+// the target when it matches.
 // The closed shape is enforced at parse time; the merge itself is a model-
 // level pass in resolution.cpp (merge_when_blocks), evaluated against the
 // probed target platform. The deps channel is FIRST-WINS; the systemLibs
@@ -48,6 +48,11 @@ struct when_block {
     std::vector<std::string> src;
     std::vector<std::string> defines;
     std::vector<std::string> system_libs;
+    // The frameworks merge channel — a matching block's frameworks fold
+    // into the TARGET's own link layer (append, the systemLibs precedent):
+    // Apple-platform framework names, emitted as -framework on link edges.
+    // An msvc target carrying them dies at emit (no msvc equivalent).
+    std::vector<std::string> frameworks;
     // The asm merge channel — a matching block's asmFlags fold into
     // the TARGET's own flags (append, declaration order within the channel:
     // the defines precedent).
@@ -107,6 +112,13 @@ struct target {
                                                 // (the when-merge channel; bare
                                                 // names → -l on link edges; a
                                                 // static archive has no link step)
+    std::vector<std::string> frameworks;       // Per-target Apple frameworks
+                                                // (the when-merge channel; bare
+                                                // names → -framework on link
+                                                // edges; a static archive has no
+                                                // link step — structural
+                                                // exclusion, the systemLibs
+                                                // precedent)
     // THE PER-TARGET SDK LANE — SDK selectivity wants PER-TARGET resolution,
     // NOT the global ext_deps bake. sdk_dep_names: the sdk-kind dep names
     // THIS target declares (object-form deps at parse; matching when-blocks
@@ -2030,10 +2042,10 @@ inline validation_result validate(std::string_view text, std::string_view origin
                 // built-in types only (a plugin target's fields are the
                 // plugin's business: open config, no shape judgment). Each
                 // block: predicates os/arch/triple (arrays of strings) and
-                // merge fields src/defines/systemLibs (arrays of strings) +
-                // deps (object name -> string spec). Unknown block members
-                // die HERE — the closed-schema law extends to the conditional
-                // axis; nothing leaks silently.
+                // merge fields src/defines/systemLibs/frameworks (arrays of
+                // strings) + deps (object name -> string spec). Unknown block
+                // members die HERE — the closed-schema law extends to the
+                // conditional axis; nothing leaks silently.
                 if (builtin_type && tv.contains("when")) {
                     const auto& wv = tv["when"];
                     if (!wv.is_array()) {
@@ -2081,6 +2093,10 @@ inline validation_result validate(std::string_view text, std::string_view origin
                             check_block_array("src", wb.src);
                             check_block_array("defines", wb.defines);
                             check_block_array("systemLibs", wb.system_libs);
+                            // The frameworks merge channel — the
+                            // systemLibs precedent (Apple framework names,
+                            // -framework on link edges; msvc dies at emit).
+                            check_block_array("frameworks", wb.frameworks);
                             // The asm merge channel (the defines
                             // precedent: append into the target's flags).
                             check_block_array("asmFlags", wb.asm_flags);
@@ -2138,6 +2154,7 @@ inline validation_result validate(std::string_view text, std::string_view origin
                                     key == "triple" || key == "src" ||
                                     key == "defines" || key == "deps" ||
                                     key == "systemLibs" ||
+                                    key == "frameworks" ||
                                     key == "asmFlags" || key == "exports")
                                     continue;
                                 diagnose(fit.value(),
@@ -2145,7 +2162,7 @@ inline validation_result validate(std::string_view text, std::string_view origin
                                              std::to_string(widx) + " of target \"" +
                                              tname + "\" (block fields: os, arch,"
                                              " triple, src, defines, deps, systemLibs,"
-                                             " asmFlags, exports)");
+                                             " frameworks, asmFlags, exports)");
                             }
                             tgt.when.push_back(std::move(wb));
                         }

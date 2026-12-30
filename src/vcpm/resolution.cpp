@@ -73,6 +73,13 @@ void merge_when_blocks(vcpm::manifest::model& m, const platform_id& plat) {
             tgt.system_libs.insert(tgt.system_libs.end(),
                                    wb.system_libs.begin(),
                                    wb.system_libs.end());
+            // The frameworks merge channel — the TARGET's own link
+            // layer, append (the systemLibs precedent, same loop: Apple
+            // framework names, -framework on link edges; a static archive
+            // has no link step — structural exclusion).
+            tgt.frameworks.insert(tgt.frameworks.end(),
+                                  wb.frameworks.begin(),
+                                  wb.frameworks.end());
             // The asm merge channel — the TARGET's own asm flags,
             // append (the defines precedent: declaration order within the
             // channel; the emitter rides them on the asm edges).

@@ -706,6 +706,21 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                            "be acyclic; break the cycle or the link order is "
                            "undefined");
     }
+    // THE FRAMEWORKS CHANNEL'S JURISDICTION — frameworks are an Apple-platform
+    // link concept (-framework); msvc has no equivalent. An msvc target
+    // carrying them dies HERE, naming the target (the nasm-on-non-x86
+    // precedent: honest death, never a silent drop). The when-fold ran
+    // before emit, so a block keyed on another platform never reaches this
+    // check — only a declaration that genuinely rides msvc does.
+    if (msvc) {
+        for (const auto& tgt : m.targets) {
+            if (!tgt.frameworks.empty())
+                errs.push_back("target \"" + tgt.name +
+                               "\": frameworks is an Apple-platform link"
+                               " concept — msvc has no equivalent; gate the"
+                               " block on os");
+        }
+    }
     if (!errs.empty()) {
         r.errors = std::move(errs);
         return r;
@@ -1588,6 +1603,12 @@ inline result emit(const manifest::model& m, const toolchain& tc,
                                     : solink_ldflags + " " + tgt.sdk_libs;
             for (const auto& lib : tgt.system_libs)
                 solink_ldflags += msvc ? (" " + lib + ".lib") : (" -l" + lib);
+            // Per-target frameworks (the when-merge channel) ride the
+            // SAME outermost layer as systemLibs — Apple's -framework, the
+            // posix emission; the msvc death happens at validation, so an
+            // msvc solink edge never carries these.
+            for (const auto& fw : tgt.frameworks)
+                solink_ldflags += " -framework " + fw;
             // The export map's flag rides LAST (the append-order
             // law — the map steers the whole link, whatever precedes it).
             if (!export_map.empty())
@@ -1678,6 +1699,12 @@ inline result emit(const manifest::model& m, const toolchain& tc,
             // is structural — no msvc toolchain exists to pin it).
             for (const auto& lib : tgt.system_libs)
                 ldflags += msvc ? (" " + lib + ".lib") : (" -l" + lib);
+            // Per-target frameworks (the when-merge channel) ride the
+            // SAME outermost layer — Apple's -framework, the posix
+            // emission; the msvc death happens at validation, so an msvc
+            // link edge never carries these.
+            for (const auto& fw : tgt.frameworks)
+                ldflags += " -framework " + fw;
             if (!ldflags.empty()) text += "  ldflags =" + ldflags + "\n";
         }
         text += "\n";
