@@ -81,6 +81,21 @@ static proc_result run(const std::string& cmdline) {
     return {code, out};
 }
 
+// THE NEVER-HANGS SAFEGUARD's timer, PROBED — never assumed. GNU
+// coreutils' `timeout` rides Linux; brew coreutils' `gtimeout` rides
+// macOS — Apple ships NEITHER under the bare name, so a macOS runner has
+// no `timeout` at all and an inline wrapper dies "command not found".
+// Absent both, the wrapper rides nothing: the law under test is "ask on a
+// non-TTY never blocks," and the fallback completion (code == 0) is the
+// real proof — the code is deterministic, proven not to block on the hosts
+// that DO ride a timer. The host-honesty law: measure the host's own
+// words, never its folklore.
+static std::string timeout_guard() {
+    if (run("command -v timeout").code == 0) return "timeout 30 ";
+    if (run("command -v gtimeout").code == 0) return "gtimeout 30 ";
+    return "";
+}
+
 static void write_file(const std::string& path, const std::string& contents) {
     fs::create_directories(fs::path(path).parent_path());
     std::ofstream out(path, std::ios::binary);
@@ -643,7 +658,8 @@ static void test_install_ask_non_tty_never_blocks() {
     std::string shim = make_shim(g_tmp + "/shim-instask");
     std::string rec = g_tmp + "/rec-instask";
     auto r = run("cd " + root + " && VCPKG_ROOT= " + shim_env(shim, rec) +
-                 " PKG_CONFIG_PATH=" + root + "/pcdir timeout 30 " + g_vcpm +
+                 " PKG_CONFIG_PATH=" + root + "/pcdir " + timeout_guard() +
+                 g_vcpm +
                  " install --no-preflight < /dev/null");
     CHECK_MSG(r.code != 124, "an ask on a non-TTY must never hang: " + r.out);
     CHECK_MSG(r.code == 0, "the fallback install must succeed: " + r.out);
@@ -663,7 +679,8 @@ static void test_install_ask_falls_back_to_global() {
     std::string shim = make_shim(g_tmp + "/shim-instaskg");
     std::string rec = g_tmp + "/rec-instaskg";
     auto r = run("cd " + root + " && VCPKG_ROOT= " + shim_env(shim, rec) +
-                 " PKG_CONFIG_PATH=" + root + "/pcdir timeout 30 " + g_vcpm +
+                 " PKG_CONFIG_PATH=" + root + "/pcdir " + timeout_guard() +
+                 g_vcpm +
                  " install --no-preflight < /dev/null");
     CHECK_MSG(r.code != 124, "must never hang: " + r.out);
     CHECK_MSG(r.code == 0, "the fallback install must succeed: " + r.out);
