@@ -32,7 +32,14 @@ one command to build.
 
 ## Installation
 
-Build and install from source:
+One line, prebuilt binary (Linux x86_64, macOS arm64), always the newest
+`main` build:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/doctor-amaton/vcpm/main/install.sh | sh
+```
+
+Or build and install from source:
 
 ```sh
 git clone https://github.com/doctor-amaton/vcpm.git
