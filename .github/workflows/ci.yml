@@ -66,3 +66,39 @@ jobs:
         with:
           name: vcpm-macos-arm64
           path: build/vcpm
+
+  # Rolling release: every push to main replaces the `latest` release with
+  # fresh binaries, so the one-line installer always has something to grab.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build-and-test, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download binaries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: vcpm-*
+          path: artifacts
+
+      - name: Stage assets
+        run: |
+          mkdir -p dist
+          for d in artifacts/*/; do
+            bin=$(find "$d" -type f -name vcpm | head -1)
+            case "$d" in
+              *gcc*) cp "$bin" dist/vcpm-linux-x86_64 ;;
+              *macos*) cp "$bin" dist/vcpm-macos-arm64 ;;
+            esac
+          done
+          ls -la dist
+
+      - name: Replace the rolling release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --cleanup-tag -y || true
+          gh release create latest dist/vcpm-linux-x86_64 dist/vcpm-macos-arm64 \
+            --title "Rolling latest" \
+            --notes "Always the newest main. Install: curl -fsSL https://raw.githubusercontent.com/doctor-amaton/vcpm/main/install.sh | sh"
