@@ -4,7 +4,17 @@ All notable changes to vcpm, documented for users. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
-## 0.16.1 — current
+## 0.16.2 — current
+
+### Added
+
+- **`frameworks` when-block channel**: Apple framework names fold into a
+  target's link layer — `-framework <name>` on the link/solink edges,
+  outermost after `systemLibs` (the order law). An msvc target carrying
+  them dies at generation with a named diagnostic: frameworks are an
+  Apple-platform link concept, msvc has no equivalent.
+
+## 0.16.1
 
 ### Fixed
 
