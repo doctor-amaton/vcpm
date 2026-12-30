@@ -462,7 +462,7 @@ static void test_compdb_manifest_positional() {
 static void test_version_pinned() {
     const auto r = run(g_vcpm + " --version");
     CHECK_EQ(r.code, 0);
-    CHECK_EQ(trim(r.out), std::string("vcpm 0.16.2"));
+    CHECK_EQ(trim(r.out), std::string("vcpm 0.16.3"));
 }
 
 // ---------------------------------------------------------------------------

@@ -4,7 +4,25 @@ All notable changes to vcpm, documented for users. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
-## 0.16.2 — current
+## 0.16.3 — current
+
+### Added
+
+- **`${triplet}` include-path variable**: a manifest writes
+  `.dependencies/installed/${triplet}/include/...` and the build resolves
+  `${triplet}` to the one installed triplet directory — the same value the
+  libs-form `-I` synthesis rides, so the two never drift. Honest death: no
+  triplet (deps not installed) or more than one (ambiguous) is named, never
+  guessed. A manifest that never writes `${triplet}` is a no-op.
+
+### Fixed
+
+- **the permissive-lock note told the truth**: `resolved permissively: no
+  probeable registry` fired even when the lock pins HAD been written into
+  the generated manifest (baseline probeable). The counter now moves only
+  when a locked dep actually rode bare.
+
+## 0.16.2
 
 ### Added
 
